@@ -1,0 +1,222 @@
+heart | Heart | 16 ["#1e1a2b","@pink","@red","#ffffff","@purple"] ..................aaaa....aaaa...abbbca..abbcca.abddbccaabbccccaabdbcccccccccceaabbccccccccccceaabcccccccccccceaacccccccccccceea.acccccccccccea...acccccccccea.....acccccccea.......acccccea.........acccea...........acea.............aa.......................
+heart svg 621 1694651945
+heart inks ["@red","#1e1a2b","@pink","@purple","#ffffff"] "#1e1a2b"
+heart 8 113 170705526 384 2772892548
+heart 12 194 572364975 425 2381751919
+heart 24 626 1027396498 707 433122853
+heart 32 1074 4124020713 627 409012705
+star | Star | 16 ["#1e1a2b","@yellow","#ffffff","@orange"] .......................aa.............abba............abba...........acbbba......aaaaacbbbaaaaa.abcccbbbbbbbbbda.abcbbbbbbbbbda...abbbbbbbbbda.....abbbbbbbda.....abbbbbbbbbda....abbbbddbbbda...abbbdaaaadbbda..abdaa....aadda...aa........aa..................
+star svg 598 2998132709
+star inks ["@yellow","#1e1a2b","@orange","#ffffff"] "#1e1a2b"
+star 8 108 2680474084 312 1210482243
+star 12 189 2927992195 390 2196222176
+star 24 621 2517667126 683 1648828413
+star 32 1069 4094754596 610 4169761988
+moon | Moon | 16 ["#1e1a2b","@yellow","#ffffff","@orange"] .....................aaa...a.......aabba..aba.....abbba..abcba...abcbba...aba....acbba.....a....abcbba..........abbbbba.........abbdbba.........abbbbbba....aa..abbbbbbbaaaabda..abbbbbbbbbbda...abbbdbbbbbdda....abbbbbbbdda......aabbdddaa.........aaaaa......
+moon svg 645 2855482290
+moon inks ["@yellow","#1e1a2b","@orange","#ffffff"] "#1e1a2b"
+moon 8 108 1366042406 313 939065182
+moon 12 189 3524506898 445 3293751505
+moon 24 621 1357661583 761 3413540255
+moon 32 1069 2415829728 656 232383626
+lightning | Lightning | 16 ["#1e1a2b","#ffffff","@yellow","@orange"] .......aaaaaa.........abcccda........abcccda........abcccda........abcccda........abcccccaaaa....abccccccccda....aaaaaccccda.........acccda..........accda..........accda...........acda...........acda............ada............ada.............aa............
+lightning svg 641 3947489607
+lightning inks ["#1e1a2b","@yellow","@orange","#ffffff"] "#1e1a2b"
+lightning 8 98 2071291262 287 1185837732
+lightning 12 189 3324326739 443 2181805713
+lightning 24 621 3729306765 718 2331950488
+lightning 32 1069 817957404 660 898456129
+flame | Flame | 16 ["#1e1a2b","@red","@orange","@yellow","#ffffff"] .......a..............aba.............abba...........abbba..a.....a.abbbbbaaba...abaabbcbbbbba...abbbbccbbbbbba.abbbbccccbbcbba.abbccccdccbbccbaabbcccddcccbccbaabbccddddcccccbaabbcdddedddccbba.abbcdeeeddcbba...abbdeeeedbba.....aabddddbaa........aaaaaa.....
+flame svg 742 4135736236
+flame inks ["@red","#1e1a2b","@orange","@yellow","#ffffff"] "#1e1a2b"
+flame 8 115 545465872 427 3211672065
+flame 12 196 2004879183 628 971170712
+flame 24 628 3853150604 877 2695321440
+flame 32 1076 1201954497 756 1263207073
+gem | Gem | 16 ["#1e1a2b","@teal","#ffffff","@blue","@purple"] ...................................aaaaaaaaaa.....abcbbbbbddda...abcbbbbbbdddda.abcbbbbbbbbddddaaddddddddddddddaabbbbddddddeeeea.abbbddddddeeea...abbbddddeeea.....abbddddeea.......abbddeea.........abddea...........adea.............aa.......................
+gem svg 588 2182518851
+gem inks ["@blue","@teal","#1e1a2b","@purple","#ffffff"] "#1e1a2b"
+gem 8 114 842901731 361 3097460391
+gem 12 195 517017286 465 3120728607
+gem 24 627 2786861471 718 4009567994
+gem 32 1075 2539227410 596 1060589314
+crown | Crown | 16 ["#1e1a2b","#ffffff","@red","@yellow","@orange"] .......................aa.............abca.......aa...acca...aa.abca..adda..abcaacca.abddda.accaadda.abddda.adeaabddaaddddaaddeaabddddddddddddeaabdddddddddddeeaaddddddddddddeeaaaaaaaaaaaaaaaaaaddbcddbcddbcdeaaddccddccddcceea.aaaaaaaaaaaaaa.................
+crown svg 635 687359206
+crown inks ["#1e1a2b","@yellow","@red","#ffffff","@orange"] "#1e1a2b"
+crown 8 95 2180618430 279 4073550139
+crown 12 196 1582821932 474 2189012275
+crown 24 628 2330607285 789 2875603118
+crown 32 1076 2123503099 648 558073463
+key | Key | 16 ["#1e1a2b","#ffffff","@yellow","@orange"] .........aaaaa..........abcccda........abcccccda.......abcaaccda.......accaaccda.......accccccda.......accccdda.......acccddda.......accdaaaa.......accda..........accdaa.........accdcdda.......accdaadda......accdcdaaa.......acdadda..........aa.aa..........
+key svg 628 4039101693
+key inks ["#1e1a2b","@yellow","@orange","#ffffff"] "#1e1a2b"
+key 8 108 3219120523 330 1551305348
+key 12 189 3313083730 444 2902400275
+key 24 621 839718349 691 1608820579
+key 32 1069 1353926076 643 959557390
+sword | Sword | 16 ["#1e1a2b","#ffffff","#c9cbe6","@yellow","@red"] ............aaaa...........abbba..........abbbca.........abbbca.........abbbca.........abbbca.........abbbca.....aa..abbbca.....addaabbbca......adddbbbca........adddbca..........addda..........aeeddda........aeeaaddda.......adea.adda........aa...aa........
+sword svg 684 3895300246
+sword inks ["#1e1a2b","#ffffff","@yellow","#c9cbe6","@red"] "#1e1a2b"
+sword 8 105 2728305211 317 451870927
+sword 12 196 1400314211 527 3560637003
+sword 24 628 2692039401 826 2037157564
+sword 32 1076 3163109410 694 1249205312
+dice | Dice | 16 ["#1e1a2b","@yellow","@orange","@red"] .......aa............aabbaa........aabbbbbbaa....aabbbbbbbbbbaa.abbaabbaabbaabbaaccbbbbbbbbbbddaaccccbbbbbbddddaacaacccbbddddddaacaacccccddddddaaccccccccddaaddaaccccaaccddaaddaaccccaaccdddddda.aacccccdddddaa....aaccccddaa........aacdaa............aa.......
+dice svg 517 1213186931
+dice inks ["#1e1a2b","@orange","@yellow","@red"] "#1e1a2b"
+dice 8 105 4012303317 309 1026447219
+dice 12 186 1728320269 430 3696661717
+dice 24 618 1066055173 665 2230559138
+dice 32 1066 3573944410 530 3757993067
+rocket | Rocket | 16 ["#1e1a2b","#ffffff","@red","@yellow","#c9cbe6"] .........aaaaaa........aabcccca.......abbbbccca......abbbbbbcca...aaaabbaabbbca..accabbaddabbea.acccabbaddabbea.accabbbbaabbea..acaabbbbbbbea....aaaabbbbeea......addabeeeaa.....adbbaaeeaaca....addba.aaacca...adddda.accca....addaa..acca......aa.....aa......
+rocket svg 665 3855755134
+rocket inks ["#1e1a2b","#ffffff","@red","@yellow","#c9cbe6"] "#1e1a2b"
+rocket 8 115 911784208 379 3391585602
+rocket 12 196 3276229646 512 3827374084
+rocket 24 628 2246963025 824 1672821606
+rocket 32 1076 1416301296 677 2444648429
+planet | Planet | 16 ["#1e1a2b","@pink","@purple","@yellow","@orange"] ......................aaaa..........aabbbcaa.aa....abbccccccadda...abccccccccada..abbcccccccccda..abcccccccccdea..acccccccccdea..adcccccccddea..addccccddddeca..adacddddeeecca..adddddeeeccca....aeeeeccccca......aaaacccaa..........aaaa.......................
+planet svg 635 3071360593
+planet inks ["@purple","#1e1a2b","@yellow","@orange","@pink"] "#1e1a2b"
+planet 8 116 4190984824 385 2291293889
+planet 12 197 717190839 496 1339777778
+planet 24 629 2220257571 717 3596020102
+planet 32 1077 98108077 648 3522664346
+snowflake | Snowflake | 16 ["#1e1a2b","#ffffff","@blue"] ......aaaa..........aaabbaaa.......abaabbaaba......aabbbbbbaa....aa.aabbbbaa.aa.abbaa.abba.aabba.abbbaaccaabbba..aa.bbcbbcbb.aa..aa.bbcbbcbb.aa..abbbaaccaabbba.abbaa.abba.aabba.aa.aabbbbaa.aa....aabbbbbbaa......abaabbaaba.......aaabbaaa..........aaaa......
+snowflake svg 670 1121238671
+snowflake inks ["#1e1a2b","#ffffff","@blue"] "#1e1a2b"
+snowflake 8 96 1378964119 249 1753489541
+snowflake 12 177 1593002736 512 1360669195
+snowflake 24 609 2622095451 787 3007917061
+snowflake 32 1057 526162934 691 3312112779
+leaf | Leaf | 16 ["#1e1a2b","@green","@yellow","@teal","@orange"] ........................aaaaaa........aabbbbbca......abbbbbbcda.....abbbcbbcdda.....abbbcbccdda....abbbbbcdddda....abcbbccccdda....abcbcddddda.....abbccdddda......abcdddddda......acdddddaa......aeaaaaaa.......aea............aeea.............aa.............
+leaf svg 588 876996230
+leaf inks ["#1e1a2b","@green","@teal","@yellow","@orange"] "#1e1a2b"
+leaf 8 105 529041657 335 2853512421
+leaf 12 196 1564289562 417 515161537
+leaf 24 628 1086382636 617 2043628558
+leaf 32 1076 1293401412 606 445310892
+flower | Flower | 16 ["#1e1a2b","@pink","@red","@yellow","@green"] .....aa..aa.........abbaabba......aabbbbbbbbaa...abbbcddddcbbba..abbddddddddbba...acddddddddca...abbddddddddcba..abbbcddddcbcca...aabbcbbbccaa......abbaacca.....aa..aaeeaa..aa.aeeaa.aeea.aaeea.aeeeaaeeaaeeea...aeeeeeeeeeea.....aaaeeeeaaa.........aaaa......
+flower svg 726 1567375413
+flower inks ["#1e1a2b","@pink","@yellow","@green","@red"] "#1e1a2b"
+flower 8 112 1205692756 376 98336026
+flower 12 193 2228663361 529 473210615
+flower 24 625 3522495787 918 3614317126
+flower 32 1073 1913481219 744 161610156
+cactus | Cactus | 16 ["#1e1a2b","@pink","@orange","@green","@teal"] .....aa..aa.........abbaabba........abbccbba........aabbbbaa.....aa.addddeea....addaadeddeea.aa.addaadddddeaaddaaddaadededeaadeaadddadddddeaddea.adddddddddddea...aaadededeeea.....aaaaaaaaaa......acccccccca.......acccccca........acccccca.........aaaaaa.....
+cactus svg 618 1739057162
+cactus inks ["#1e1a2b","@green","@orange","@teal","@pink"] "#1e1a2b"
+cactus 8 113 1643103510 292 3069597094
+cactus 12 194 4102859370 435 1163019234
+cactus 24 626 214763039 727 2507915482
+cactus 32 1074 2673903632 644 156262599
+mushroom | Mushroom | 16 ["#1e1a2b","@red","#ffffff","@purple","#c9cbe6"] .....aaaaaa........aabbbccbaa.....abbbbbcccbba...abccbbbbccbbba..accccbbbbbbbba.abccccbbbccbbbbaabbccbbbccccbbdaabbbbbbbccccbbdaadbbbbbbbccbddda.adddddddddddda...aaaaccceaaaa......acaccaea........acaccaea........acccceea........accceeea.........aaaaaa.....
+mushroom svg 625 2154179061
+mushroom inks ["@red","#1e1a2b","#ffffff","@purple","#c9cbe6"] "#1e1a2b"
+mushroom 8 105 944525376 318 3700852503
+mushroom 12 196 1524115932 515 2386573998
+mushroom 24 628 1970925304 751 2048843691
+mushroom 32 1076 1325796812 638 1168429939
+acorn | Acorn | 16 ["#1e1a2b","@orange","@red","@yellow","#ffffff"] .......aa..............aba..........aaaabaaa......aabcbbcbbbaa...abcbbcbbcbbcca.abbcbbcbbcbbbccaacbbcbbcbbcbccca.aaaaaaaaaaaaaa...adeedddddbba....adeddddddbba....addddddddbba.....addddddbba.......addddbba.........aadbaa............aa.......................
+acorn svg 699 1226724568
+acorn inks ["#1e1a2b","@orange","@yellow","@red","#ffffff"] "#1e1a2b"
+acorn 8 115 2183095012 383 4235982131
+acorn 12 196 4120917474 512 2997173484
+acorn 24 628 1458074601 766 538545140
+acorn 32 1076 4175426949 717 33939008
+cherries | Cherries | 16 ["#1e1a2b","@green","@red","#ffffff","@purple"] ..........aaaa.........aaabbbba.......abbabbbba......ababaabba......aba.abaaa.......aba.aba........aba...aba......aaaa...aba.....acccca.aaaa....acddcccacccca...acdcccacddccca..acccccacdcccca..acccceacccccea...aceeeacccceea....aaaa.aeeeea...........aaaa....
+cherries svg 634 3207240121
+cherries inks ["#1e1a2b","@red","@green","@purple","#ffffff"] "#1e1a2b"
+cherries 8 114 1225179705 351 2315509811
+cherries 12 195 1833240463 427 657163005
+cherries 24 627 762586702 722 235854292
+cherries 32 1075 3508151490 647 941541375
+cup | Cup | 16 ["@quiet","#1e1a2b","#ffffff","#c9cbe6","@red"] ....a...a..........a...a............a...a..........a...a.........................bbbbbbbbbb.....bcccccccccdb....bceecceeccdbbb..bceeeeeeccdbddb.bceeeeeeccdbbdb.bcceeeecccdbbdb.bccceeccccdbddb.bccccccccddbbb..bcccccccdddb.....bcddddddddb......bbbbbbbbb.....
+cup svg 609 2116812927
+cup inks ["#ffffff","#1e1a2b","#c9cbe6","@red","@quiet"] "#1e1a2b"
+cup 8 105 1074124247 303 606016033
+cup 12 195 1582843737 471 2970592576
+cup 24 627 4116144464 731 513596163
+cup 32 1075 2074544724 631 3632001075
+umbrella | Umbrella | 16 ["#1e1a2b","@accent","#ffffff","#c9cbe6","@orange"] .......a.............aabaa.........aacbbbcaa......abccbbbccba....abbccbbbccbba...abcccbbbccdba..abbcccbbbccdbba.abaacaaeaadaaba..a..a.aea.a..a........aea.............aea.............aea.........a...aea........aea.aaea.........aeeeea...........aaaa.........
+umbrella svg 551 3167035050
+umbrella inks ["#1e1a2b","@accent","#ffffff","@orange","#c9cbe6"] "#1e1a2b"
+umbrella 8 108 3149901513 301 1506116288
+umbrella 12 199 3072869332 420 354086652
+umbrella 24 631 1717358711 647 3925026464
+umbrella 32 1079 4171159527 565 3324815338
+cassette | Cassette | 16 ["#1e1a2b","@accent","#ffffff","@purple","#c9cbe6"] .................aaaaaaaaaaaaaa.abbbbbbbbbbbbbbaabccccccccccccbaabcddddddddddcbaabccccccccccccbaabccaaccccaaccbaabcaeeaaaaeeacbaabcaeeaaaaeeacbaabccaaccccaaccbaabbbbbbbbbbbbbbaabbbaaaaaaaabbbaabbaeeeeeeeeabba.aaaaaaaaaaaaaa.................................
+cassette svg 416 910231316
+cassette inks ["#1e1a2b","@accent","#ffffff","#c9cbe6","@purple"] "#1e1a2b"
+cassette 8 108 1108882687 246 641898637
+cassette 12 199 4281856331 467 351610532
+cassette 24 631 2051198142 473 1191105559
+cassette 32 1079 3211137907 425 4121552040
+gamepad | Game controller | 16 ["#1e1a2b","@accent","#ffffff"] ..................................aaaa....aaaa...abbbbaaaabbbba.abbabbbbbbbbcbbaabaaabbbbbbcbcbaabbabbabbabbcbbaabbbbbbbbbbbbbbaabbbbbbbbbbbbbbaabbbbaaaaaabbbbaabbba......abbbaabba........abba.aa..........aa.................................................
+gamepad svg 442 641564898
+gamepad inks ["@accent","#1e1a2b","#ffffff"] "#1e1a2b"
+gamepad 8 98 1183267025 226 3129008328
+gamepad 12 179 1176330750 297 305257999
+gamepad 24 611 1373648054 541 815509626
+gamepad 32 1059 424284068 455 1484534367
+robot | Robot | 16 ["#1e1a2b","@red","#c9cbe6","#ffffff","@teal"] ......aaaa............abba............acca........aaaaaaaaaaaa...adddddddddddca..adaaaaaaaaaaca.aadaeeaaaaeeacaaabdaeeaaaaeeacbaabdaaaaaaaaaacbaaadaeaaaaaaeacaa.adaaeeeeeeaaca..adccccccccccca...aaaaaaaaaaaa......accaacca.......adddddddca......aaaaaaaaaa...
+robot svg 476 4169356813
+robot inks ["#1e1a2b","#c9cbe6","#ffffff","@teal","@red"] "#1e1a2b"
+robot 8 106 1928363136 301 2327363342
+robot 12 194 3995717434 382 812062755
+robot 24 626 3515385743 528 2523203087
+robot 32 1074 3381784668 494 518217783
+ghost | Ghost | 16 ["#1e1a2b","#ffffff","#c9cbe6","@pink"] ......aaaaa.........aabbbbbaa......abbbbbbbbba....abbbbbbbbbbca...abbaabbbaabca...abbaabbbaabca...abbaabbbaabca..aabbbbbbbbbbca.abbaddbaabddbbaaabbbbbbaabbbbbba.aabbbbbbbbbbbca..abbbbbbbbbbcca..abbbbbbbbbcca..abbbbbbbbbcca..abbbcbabbccaa....aaaaa.aaaa.....
+ghost svg 543 1576859124
+ghost inks ["#ffffff","#1e1a2b","#c9cbe6","@pink"] "#1e1a2b"
+ghost 8 106 1001836574 330 3291981738
+ghost 12 187 264375497 420 1780868444
+ghost 24 619 963966055 636 352043906
+ghost 32 1067 3102142831 559 2088608437
+cat | Cat | 16 ["#1e1a2b","@orange","@pink","@red","#ffffff"] .................aa..........aa.abba........abbaabcbaaaaaaaabcbaabccbbdbbdbbccbaabbbbbdbbdbbbbdaabbbbbbbbbbbbbdaabbbaabbbaabbbdaabbbaabbbaabbbdaabbbbeeceebbbddaaddbeeeeeeebdddaabbbeeaeaeebbbda.abbeeeaeeebbda...abbeeeeebbda.....aaaaaaaaaa...................
+cat svg 669 468457350
+cat inks ["@orange","#1e1a2b","#ffffff","@red","@pink"] "#1e1a2b"
+cat 8 113 3576334568 388 3313313858
+cat 12 194 1857847321 470 740091855
+cat 24 626 935470982 844 2673708119
+cat 32 1074 237623349 680 3472871470
+paw | Paw | 16 ["#1e1a2b","@accent","#ffffff"] ....................aaa..aaa.......abbbaabbba......abbbaabbba....aaabbbaabbbaaa.abbaabbaabbaabbaabbbaaaaaaaabbbaabbbaaccbbaabbba.abbacbbbbbabba...aabbbbbbbbaa.....abbbbbbbba.....abbbbbbbbbba....abbbbbbbbbba....abbbaaaabbba.....aaa....aaa...................
+paw svg 407 2102613650
+paw inks ["@accent","#1e1a2b","#ffffff"] "#1e1a2b"
+paw 8 88 1770011250 255 3335416179
+paw 12 179 2282998703 332 3901452298
+paw 24 611 29534252 467 2429280836
+paw 32 1059 766678804 416 2337236942
+frog | Frog | 16 ["#1e1a2b","@green","#ffffff","@pink","@yellow"] ..................aaaa....aaaa...abbbbaaaabbbba.abcccbbbbbbcccbaabcaabbbbbbcaabaabcaabbbbbbcaabaabbbbbbbbbbbbbbaabbbbbabbabbbbbaaddabbbbbbbbaddaaddbaaaaaaaabddaabbbbbbbbbbbbbba.aeeeeeeeeeeeea...aeeeeeeeeeea.....aaaaaaaaaa...................................
+frog svg 468 1771257037
+frog inks ["@green","#1e1a2b","@yellow","#ffffff","@pink"] "#1e1a2b"
+frog 8 115 3497660781 348 1374153903
+frog 12 196 586690876 415 2394544084
+frog 24 628 468807434 518 800251383
+frog 32 1076 3686335887 480 2976233681
+fish | Fish | 16 ["#1e1a2b","@purple","@blue","@yellow","#ffffff"] ......................aaaaa..........abbbbba.....aa.aacccccaa...addaacccccccca..adddacdccccccca..adddcdccceeacca..addcdccceaacca..addcdcccccccaa.adddcdccccccccaadddaccdcccbbba.addaabbbbbbbba...aa.aabbbbbaa..........aaaaa....................................
+fish svg 533 2380828319
+fish inks ["@blue","#1e1a2b","@yellow","@purple","#ffffff"] "#1e1a2b"
+fish 8 116 273506710 341 295009135
+fish 12 197 928285840 478 3863779161
+fish 24 629 2705423947 633 4124794996
+fish 32 1077 1808368880 552 810513826
+whale | Whale | 16 ["@teal","#1e1a2b","@blue","#ffffff","@purple"] ..aa.aa..........a..a..a............a....bb..bb.....a...bccbbccb..bbbb...bccccb..bccccbb..bccb..bcdcccccbbcccb..bccccccccccccb..bcbbcccccccccb..bcbbcccccccccb..bccccccccccceb..bddcccccccceeb..bddddddccceeb....bdddddddeeb......bbbbbbbbb.....................
+whale svg 603 3240870141
+whale inks ["@blue","#1e1a2b","#ffffff","@teal","@purple"] "#1e1a2b"
+whale 8 114 987025362 357 2360505285
+whale 12 195 711571091 464 4009629262
+whale 24 627 1931659736 691 2672521026
+whale 32 1075 271476454 616 1036866386
+<svg viewBox='0 0 16 16' shape-rendering='crispEdges'><path fill='#1e1a2b' d='M2 1h4v1h1v1h2v-1h1v-1h4v1h1v1h1v5h-1v1h-1v1h-1v1h-1v1h-1v1h-1v1h-1v1h-2v-1h-1v-1h-1v-1h-1v-1h-1v-1h-1v-1h-1v-1h-1v-5h1v-1h1z'/><path fill='@red' d='M5 2h1v1h1v1h4v-1h1v-1h2v1h1v1h-1v3h-1v2h-1v1h-1v1h-1v1h-1v1h-1v1h-1v-1h-1v-1h-1v-1h-1v-1h-1v-1h-1v-1h-1v-1h1v-1h1v-1h1v-1h1z'/><path fill='@pink' d='M2 2h3v2h-1v-1h-2zM10 2h2v1h-1v1h-2v-1h1zM1 3h1v2h1v1h-1v1h-1zM3 4h1v1h-1z'/><path fill='@purple' d='M14 4h1v4h-1v1h-1v-2h1zM12 9h1v1h-1zM11 10h1v1h-1zM10 11h1v1h-1zM9 12h1v1h-1zM8 13h1v1h-1z'/><path fill='#ffffff' d='M2 3h2v1h-1v1h-1z'/></svg>
+<svg viewBox='0 0 16 16' shape-rendering='crispEdges'><path fill='#1e1a2b' d='M7 1h2v1h1v2h1v1h4v1h1v1h-1v1h-1v1h-1v1h1v2h1v2h-1v1h-2v-1h-2v-1h-4v1h-2v1h-2v-1h-1v-2h1v-2h1v-1h-1v-1h-1v-1h-1v-1h1v-1h4v-1h1v-2h1z'/><path fill='@yellow' d='M7 2h2v2h1v2h4v1h-1v1h-1v1h-1v1h1v2h1v1h-2v-1h-2v-1h-2v1h-2v1h-2v1h-1v-2h1v-2h1v-1h-1v-1h1v-1h1v-1h2zM1 6h1v1h-1zM2 7h1v1h-1z'/><path fill='@orange' d='M14 6h1v1h-1zM13 7h1v1h-1zM12 8h1v1h-1zM11 9h1v1h-1zM12 10h1v2h-1zM7 11h2v1h-2zM5 12h1v1h-1zM10 12h1v1h-1zM13 12h1v2h-2v-1h1zM3 13h1v1h-1z'/><path fill='#ffffff' d='M6 4h1v2h-1zM2 6h3v1h-1v1h-1v-1h-1z'/></svg>
+<svg viewBox='0 0 16 16' shape-rendering='crispEdges'><path fill='#1e1a2b' d='M5 1h3v2h-1v2h-1v2h1v2h1v1h4v-1h2v1h1v1h-1v2h-1v1h-1v1h-2v1h-5v-1h-2v-1h-1v-1h-1v-2h-1v-5h1v-2h1v-1h1v-1h2zM11 1h1v1h1v1h1v1h-1v1h-1v1h-1v-1h-1v-1h-1v-1h1v-1h1z'/><path fill='@yellow' d='M5 2h2v1h-1v2h-1v2h1v2h1v1h1v1h4v1h-1v1h-1v1h-3v1h-2v-1h-2v-1h-1v-2h-1v-5h1v1h1v-2h1v-1h-1v-1h2zM11 2h1v1h-1zM10 3h1v1h-1zM12 3h1v1h-1zM2 4h1v1h-1zM11 4h1v1h-1zM4 8h-1v1h1zM12 10h1v1h-1zM6 12h-1v1h1z'/><path fill='@orange' d='M3 8h1v1h-1zM13 10h1v1h-1zM12 11h1v2h-1v1h-2v-1h1v-1h1zM5 12h1v1h-1zM7 14h3v1h-3z'/><path fill='#ffffff' d='M11 3h1v1h-1zM3 4h1v1h-1zM2 5h1v2h-1z'/></svg>
+<svg viewBox='0 0 16 16' shape-rendering='crispEdges'><path fill='#1e1a2b' d='M9 0h5v1h1v1h1v4h-1v1h-1v1h-1v1h-4v2h1v2h-1v1h-2v1h-1v1h-2v-1h-1v1h-2v-1h-1v-2h1v-1h1v-1h1v-1h1v-1h1v-1h1v-1h1v-5h1v-1h1z'/><path fill='@yellow' d='M10 1h3v1h1v4h-2v1h-2v1h-2v1h-1v1h-1v1h-1v1h-1v1h-1v1h-1v1h-1v-2h1v-1h1v-1h1v-1h1v-1h1v-1h1v-1h1v-3h1v-2h1zM12 3h-2v2h2zM6 11h1v1h-1zM4 13h1v1h-1z'/><path fill='@orange' d='M13 1h1v1h-1zM14 2h1v4h-1zM12 6h2v1h-1v1h-3v-1h2zM8 8h1v1h-1zM7 9h1v1h-1zM6 10h1v1h-1zM5 11h1v1h-1zM7 11h2v2h-2zM4 12h1v1h-1zM3 13h1v1h-1zM5 13h1v2h-2v-1h1zM2 14h1v1h-1z'/><path fill='#ffffff' d='M9 1h1v1h-1zM8 2h1v2h-1z'/></svg>
+<svg viewBox='0 0 16 16' shape-rendering='crispEdges'><path fill='#1e1a2b' d='M8 1h6v1h1v6h-1v1h-1v2h-1v1h-2v1h-6v2h-1v1h-2v-1h-1v-1h1v-1h1v-1h1v-6h1v-2h1v-1h1v-1h2z'/><path fill='@green' d='M8 2h5v1h-1v1h-1v1h-1v1h-1v-2h-1v2h1v1h-1v1h-1v1h-1v-2h-1v2h1v1h-1v1h-1v-5h1v-2h1v-1h2z'/><path fill='@teal' d='M13 3h1v5h-1v1h-1v2h-2v1h-5v-1h1v-1h2v-2h4v-1h-2v-1h2v-2h1z'/><path fill='@yellow' d='M13 2h1v1h-1zM12 3h1v1h-1zM8 4h1v2h-1zM11 4h1v2h-2v-1h1zM9 6h1v1h2v1h-4v-1h1zM5 7h1v2h-1zM7 8h1v2h-2v-1h1zM5 10h1v1h-1zM4 11h1v1h-1z'/><path fill='@orange' d='M3 12h1v1h-1zM2 13h1v2h-2v-1h1z'/></svg>
+<svg viewBox='0 0 16 16' shape-rendering='crispEdges'><path fill='#1e1a2b' d='M6 0h4v3h4v1h1v2h1v4h-1v2h-1v1h-2v1h1v2h-10v-2h1v-1h-2v-1h-1v-2h-1v-4h1v-2h1v-1h4z'/><path fill='#c9cbe6' d='M7 2h2v1h-2zM13 4h1v8h-11v-1h10zM5 13h2v1h-2zM9 13h2v1h-2zM11 14h1v1h-1z'/><path fill='#ffffff' d='M2 4h11v1h-10v7h-1zM4 14h7v1h-7z'/><path fill='@teal' d='M4 6h2v2h-2zM10 6h2v2h-2zM4 9h1v1h-1zM11 9h1v1h-1zM5 10h6v1h-6z'/><path fill='@red' d='M7 1h2v1h-2zM1 7h1v2h-1zM14 7h1v2h-1z'/></svg>
+<svg viewBox='0 0 16 16' shape-rendering='crispEdges'><path fill='#1e1a2b' d='M2 0h2v1h-2zM5 0h2v1h-2zM1 1h1v1h-1zM4 1h1v3h1v1h2v1h2v-1h-1v-1h-1v-1h1v-1h2v1h2v-1h2v1h1v1h-1v1h-1v7h-1v1h-1v1h-1v1h-9v-1h-1v-1h-1v-7h1v-1h1v-1h2zM7 1h1v1h-1z'/><path fill='@blue' d='M9 3h2v1h2v-1h2v1h-1v1h-1v5h-1v1h-1v1h-1v1h-3v-1h-4v-1h-2v-5h1v1h1v-1h-1v-1h4v1h2v1h2v-1h1v-1h-1v-1h-1zM4 8h-2v2h2z'/><path fill='#ffffff' d='M2 6h1v1h-1zM1 11h2v1h4v1h2v1h-7v-1h-1z'/><path fill='@teal' d='M2 0h2v1h-2zM5 0h2v1h-2zM1 1h1v1h-1zM4 1h1v3h-1zM7 1h1v1h-1z'/><path fill='@purple' d='M12 10h1v2h-1v1h-1v1h-2v-1h1v-1h1v-1h1z'/></svg>
+<svg viewBox='0 0 32 32' shape-rendering='crispEdges'><path fill='#1e1a2b' d='M14 0h12v4h-2v2h-2v2h-2v2h6v4h-2v2h-2v2h-2v2h-2v2h-2v2h-2v2h-2v2h-2v2h-2v2h-4v-4h2v-4h2v-4h2v-4h-8v-4h2v-2h2v-2h2v-2h2v-2h2v-2h2z'/><path fill='@yellow' d='M16 2h6v2h-2v2h-2v2h-2v2h2v2h4v2h-2v2h-2v2h-2v2h-2v2h-2v2h-2v-4h2v-6h-6v-2h2v-2h2v-2h2v-2h2v-2h2zM8 24h2v2h-2z'/><path fill='@orange' d='M22 2h2v2h-2zM20 4h2v2h-2zM18 6h2v2h-2zM16 8h2v2h-2zM22 12h2v2h-2zM20 14h2v2h-2zM18 16h2v2h-2zM16 18h2v2h-2zM14 20h2v2h-2zM12 22h2v2h-2zM10 24h2v2h-2zM8 26h2v2h-2zM6 28h2v2h-2z'/><path fill='#ffffff' d='M14 2h2v2h-2zM12 4h2v2h-2zM10 6h2v2h-2zM8 8h2v2h-2zM6 10h2v2h-2zM4 12h2v2h-2z'/></svg>
+<svg viewBox='0 0 32 32' shape-rendering='crispEdges'><path fill='#1e1a2b' d='M14 0h4v2h2v2h4v2h4v2h2v2h2v4h-2v2h-2v6h-2v2h-2v2h-2v2h-4v2h-4v-2h-4v-2h-2v-2h-2v-2h-2v-6h-2v-2h-2v-4h2v-2h2v-2h4v-2h6z'/><path fill='@orange' d='M16 2h2v4h-2zM8 6h2v2h2v4h2v2h-4v-2h-2zM12 6h4v2h2v4h2v2h-4v-2h-2v-4h-2zM18 6h6v4h2v2h-2v2h-2v-2h-2v-4h-2zM4 8h2v4h2v2h-4v-2h-2v-2h2zM22 16h4v6h-2v2h-2v2h-4v-2h2v-2h2zM16 26h2v2h-2z'/><path fill='@yellow' d='M6 16h2v4h2v-2h2v-2h10v6h-2v2h-2v2h-2v2h-2v-2h-4v-2h-2v-2h-2z'/><path fill='@red' d='M10 6h2v2h-2zM16 6h2v2h-2zM6 8h2v4h-2zM12 8h2v4h-2zM18 8h2v4h-2zM24 8h4v2h2v4h-6v-2h2v-2h-2zM2 12h2v2h-2zM8 12h2v2h-2zM14 12h2v2h-2zM20 12h2v2h-2z'/><path fill='#ffffff' d='M8 16h4v2h-2v2h-2z'/></svg>
+12 ["#1e1a2b","@teal","#ffffff","@blue","@purple"] ...............aaaaaa.....bcbbbbdd...bcbbbbbddd.addbbbbbdddaabbbddddeeea.abbddddeea...abbddeea.....abddea.......adda.........aa.................
+12 ["#1e1a2b","@pink","@purple","@yellow","@orange"] ...............aaaaaa.a...abbccccada..abccccccda.abcccccccda.acccccccde..dcccccddea.adcdddeeeca.addddeecca...aeecccca.....aaaaaa................
+all 61610 3179571196

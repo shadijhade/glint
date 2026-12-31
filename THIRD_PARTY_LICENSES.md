@@ -744,3 +744,11 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
+
+## Arithmetic of the Theme Studio (compiled into its program)
+
+| Source | Version | Used for | License |
+| :--- | :--- | :--- | :--- |
+| [LLVM libc](https://github.com/llvm/llvm-project/tree/release/21.x/libc) (`atan.cpp`, `atan2.cpp`, `atan_utils.h`, `double_double.h`) | 21 | The arc tangent as the studio's script had it, to the last bit: `crates/glint-studio/src/making/math.rs` takes the same steps in Rust | Apache-2.0 WITH LLVM-exception |
+
+The text of the Apache License 2.0 is under [pdu](#pdu). LLVM's exceptions to it are at <https://llvm.org/LICENSE.txt>.

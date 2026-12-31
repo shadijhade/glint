@@ -1,0 +1,595 @@
+whole bay 1 1 15 -	[{"glint":"theme","version":1,"name":"","font":"Corbel","style":{"scene":"sea","corners":"slight","icons":"glass","emblem":"own:boat","stickers":[{"draw":"own:boat","at":"bottom-end","x":20,"y":6,"size":60}],"glowStrength":21,"sceneStrength":100,"seeThrough":16,"glowShape":"corners","light":{"window":"#f4f6f1 to #fff7ef at 120","sheet":"#fffcf9","text":"#303e4f","accent":"#376f9c","folder":"#fbb100"},"dark":{"window":"#1e2228","sheet":"#182635","text":"#cfd5d8","accent":"#8cc2e0","quiet":"#91a1ad","folder":"#ffbc33"},"drawings":{"boat":"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 20'><path fill='#1f6fa8' d='M0 9h40v9z'/></svg>"}}}]
+whole bay 1 1 60 -	[{"glint":"theme","version":1,"name":"","font":"Candara","style":{"scene":"sea","corners":"slight","icons":"sketch","emblem":"own:boat","stickers":[{"draw":"own:boat","at":"bottom-end","x":20,"y":6,"size":60}],"glowStrength":77,"sceneStrength":32,"seeThrough":0,"glowShape":"lamp","tones":"muted","light":{"window":"#a5dcf1 to #ffebc5 at 120","sheet":"#f3fcff","text":"#000c1d","accent":"#00834a","folder":"#f7b300"},"dark":{"window":"#00142a","sheet":"#002647","text":"#f3faff","accent":"#8ddb91","quiet":"#b3d5ee","folder":"#ffbd00"},"drawings":{"boat":"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 20'><path fill='#1f6fa8' d='M0 9h40v9z'/></svg>"}},"headFont":"Segoe Print"}]
+whole bay 1 1 100 -	[{"glint":"theme","version":1,"name":"","style":{"corners":"slight","seeThrough":0,"weatherStrength":29,"glowFrom":"own","glowStrength":59,"glowShape":"lamp","film":"grain","strokes":"windows","marks":"line","lines":"clear","depth":"deep","rows":"ruled","tiles":"card","headWeight":"regular","head":"large","headBand":false,"light":{"window":"#f4efc5 to #ffc8c1 at 225","sheet":"#fffbe7","text":"#000e04","accent":"#288403","folder":"#fb5c9a","glow":"#8fe6c1"},"dark":{"window":"#01180c to #042839 at 225","sheet":"#0b2c1c","text":"#eeffef","accent":"#8cdc8d","quiet":"#bcdcc1","folder":"#fe66b2","glow":"#57e1b7"}},"headFont":"Palatino Linotype"}]
+whole ember 1 2 15 -	[{"glint":"theme","version":1,"name":"","mode":"dark","headFont":"Georgia","style":{"scene":"own","corners":"square","icons":"line","bar":"bottom","dark":{"window":"#272023","sheet":"#352c2f","text":"#fef5f1","accent":"#f7788a to #f3b86b at 90","pink":"#f786a2","folder":"#eec36e"},"drawings":{"scene":"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 20'><path fill='#3a1a22' d='M0 9h40v9z'/></svg>"}}}]
+whole ember 1 2 60 -	[{"glint":"theme","version":1,"name":"","mode":"dark","headFont":"Segoe Print","style":{"scene":"own","corners":"slight","icons":"sketch","bar":"bottom","glowStrength":28,"sceneStrength":44,"seeThrough":11,"glowShape":"whole","dark":{"window":"#04040e","sheet":"#0f0d1c","text":"#fff5fd","accent":"#b977fe to #f37d9e at 90","pink":"#fb7faf","folder":"#f07a87"},"drawings":{"scene":"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 20'><path fill='#28203b' d='M0 9h40v9z'/></svg>"}}}]
+whole ember 1 2 100 -	[{"glint":"theme","version":1,"name":"","mode":"dark","style":{"scene":"planets","corners":"round","icons":"neon","bar":"bottom","sceneStrength":83,"seeThrough":79,"weatherStrength":22,"glowFrom":"own","glowStrength":56,"glowShape":"corners","tones":"two","strokes":"thin","marks":"line","depth":"deep","headCase":"upper","headWeight":"thin","film":"scan","weather":"stars","head":"large","headChips":false,"stickers":[{"draw":"art:astronaut","at":"bottom-end","x":20,"y":6,"size":76,"on":"head"}],"dark":{"window":"#22202e","sheet":"#242131","text":"#d2c7cf","accent":"#c270ff to #ff7293 at 90","pink":"#ff7cae","folder":"#ff6b76","glow":"#c281ef"}},"font":"Bahnschrift"}]
+whole den 1 3 15 -	[{"glint":"theme","version":1,"name":"","mode":"light","style":{"pattern":"waves","sheet":"islands","corners":"full","light":{"window":"#291808","sheet":"#f7eddb","text":"#2d1e10","accent":"#406e2f","red":"#af301f","folder":"#eead00"}}}]
+whole den 1 3 60 -	[{"glint":"theme","version":1,"name":"","mode":"light","style":{"sheet":"islands","scene":"forest","sceneStrength":88,"seeThrough":76,"weatherStrength":25,"glowFrom":"own","glowShape":"lamp","weather":"rain","light":{"window":"#171f0f","sheet":"#dfece2","text":"#1b2512","accent":"#803660","red":"#ab3800","folder":"#5dc97d","glow":"#f1bbf8"}}}]
+whole den 1 3 100 -	[{"glint":"theme","version":1,"name":"","mode":"light","style":{"sheet":"islands","tabs":"top","bar":"top","barShape":"strip","barAlign":"start","scene":"shapes","sceneStrength":54,"seeThrough":52,"weatherStrength":14,"glowFrom":"own","glowStrength":55,"glowShape":"corners","tones":"pastel","strokes":"thick","corners":"full","motion":"springy","buttons":"dots","light":{"window":"#310f18 to #432344 at 200","sheet":"#fde2de","text":"#150609","accent":"#744160","red":"#a83837","folder":"#ec6e63","glow":"#e9c0f4"}},"font":"Trebuchet MS"}]
+whole unnamed 1 4 15 -	[{"glint":"theme","version":1,"name":"","style":{"light":{"window":"#d5d2d8","sheet":"#f9f9f9","text":"#0e0a12"},"dark":{"window":"#09070b","sheet":"#17151b","text":"#faf8fc"}}}]
+whole unnamed 1 4 60 -	[{"glint":"theme","version":1,"name":"","style":{"scene":"sunset","sceneStrength":90,"seeThrough":52,"weatherStrength":16,"glowFrom":"own","glowStrength":62,"glowShape":"horizon","icons":"neon","strokes":"thin","marks":"outline","corners":"round","depth":"deep","headCase":"upper","headWeight":"thin","light":{"window":"#d1ced4","sheet":"#f3f3f3","accent":"#d90071","folder":"#f4b000","weather":"none","glow":"#fbb8ea"},"dark":{"window":"#060508","sheet":"#0d0b10","accent":"#ff65b9","folder":"#ffbd00","weather":"stars","glow":"#e371ec"}},"font":"Bahnschrift"}]
+whole unnamed 1 4 100 -	[{"glint":"theme","version":1,"name":"","style":{"scene":"planets","sceneStrength":74,"seeThrough":59,"weatherStrength":21,"glowFrom":"own","glowStrength":63,"glowShape":"corners","icons":"neon","strokes":"thin","marks":"line","corners":"round","depth":"deep","headCase":"upper","headWeight":"thin","light":{"window":"#b1c5dd to #c4ecda at 160","sheet":"#ecedf0","text":"#000b18","accent":"#9e1ef7","folder":"#fc5f5d","weather":"none","glow":"#c7cdff"},"dark":{"window":"#00050d to #04180d at 160","sheet":"#000d19","text":"#f7fafe","accent":"#ac90ff","folder":"#ff6c62","weather":"stars","glow":"#81a1ff"}},"font":"Bahnschrift"}]
+whole port 1 5 15 -	[{"glint":"theme","version":1,"name":"","font":"Candara","headFont":"Impact","codeFont":"Consolas","textWeight":"semibold","stripes":true,"backdrop":"solid","style":{"stickers":[{"draw":"own:gull","at":"top-end","x":4,"y":6,"size":40,"on":"head"},{"draw":"cat","at":"bottom","size":30},{"draw":"own:boat","on":"sidebar","isFlipped":true},{"on":"top"}],"headCover":"scene","headWeight":"thin","headAlign":"center","head":"large","glowFrom":"own","emblem":"own:boat","folderSign":"own:folder-music","pattern":"own","patternStrength":44,"barHides":["new","disk"],"tabs":"folder","backdropFx":"aurora","emitters":[{"draw":"own:gull","on":"head"}],"moods":{"music":{"headDrawing":"own:head-music"}},"glowStrength":30,"glowShape":"whole","light":{"window":"#e9e6db to #cddacf at 90","sheet":"#fbf9f1","title":"#734125","text":"#150c01","accent":"#a25300","folder":"#d4af41","patternColor":"#b39a6a","line":"#d3c9ac"},"dark":{"glow":"#fcd66b to #4db96b","scene":"own","window":"#03040f to #170816 at 90","sheet":"#0d0f1d","head":"#2e3d5d","toolbar":"#5c2533","text":"#f4f6ff","accent":"#facb58","weather":"stars","folder":"#f3ca4f"},"drawings":{"head":"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 20'><path fill='#2e3d5e' d='M0 9h40v9z'/></svg>","head-dark":"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 20'><path fill='#161b2d' d='M0 9h40v9z'/></svg>","boat":"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 20'><path fill='#bf6b12' d='M0 9h40v9z'/></svg>","scene":"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 20'><mask id='fade'><path fill='#ffffff' d='M0 0h40v20z'/></mask><g mask='url(#fade)'><path fill='#bdd7ea' d='M0 9h40v9z'/><path fill='#ffffff' d='M3 3h4v4z'/><path fill='#4fa868' d='M1 1h1'/><path fill='@accent' d='M9 9h3v3z'/></g></svg>","pattern-dark":"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 20'><path fill='#394256' d='M0 9h40v9z'/></svg>","folder-music":"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 20'><path fill='#a69941' d='M0 9h40v9z'/></svg>","gull":"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 20'><path fill='#9ea5b5' d='M0 9h40v9z'/></svg>","left":"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 20'><path fill='#bbfffc' d='M0 9h40v9z'/></svg>","boat-2":"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 20'><path fill='#008866' d='M0 9h40v9z'/></svg>"}}}]
+whole port 1 5 60 -	[{"glint":"theme","version":1,"name":"","font":"Candara","headFont":"Segoe Print","codeFont":"Consolas","textWeight":"semibold","stripes":true,"backdrop":"solid","style":{"stickers":[{"draw":"own:gull","at":"top-end","x":4,"y":6,"size":40,"on":"head"},{"draw":"cat","at":"bottom","size":30},{"draw":"own:boat","on":"sidebar","isFlipped":true},{"on":"top"}],"headCover":"scene","headAlign":"center","head":"large","glowFrom":"own","emblem":"own:boat","folderSign":"own:folder-music","pattern":"own","patternStrength":35,"barHides":["new","disk"],"tabs":"folder","backdropFx":"aurora","emitters":[{"draw":"own:gull","on":"head"}],"moods":{"music":{"headDrawing":"own:head-music"}},"glowStrength":19,"glowShape":"lamp","icons":"sketch","tones":"pastel","light":{"window":"#ece4d9 to #fafbeb","sheet":"#fdf8f1","title":"#7a3b2e","text":"#2b1d12","accent":"#7d4ba2","folder":"#c1679e","patternColor":"#c9a27a","line":"#e0cdb4"},"dark":{"glow":"#f08bb8 to #50c772","scene":"own","window":"#030812 to #141222","sheet":"#080f1c","head":"#15314a","toolbar":"#491431","text":"#e8edf5","accent":"#e384c5","weather":"stars","folder":"#ea7cad"},"drawings":{"head":"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 20'><path fill='#22405c' d='M0 9h40v9z'/></svg>","head-dark":"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 20'><path fill='#101d2c' d='M0 9h40v9z'/></svg>","boat":"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 20'><path fill='#b8562b' d='M0 9h40v9z'/></svg>","scene":"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 20'><mask id='fade'><path fill='#ffffff' d='M0 0h40v20z'/></mask><g mask='url(#fade)'><path fill='#b9d9e6' d='M0 9h40v9z'/><path fill='#fff' d='M3 3h4v4z'/><path fill='#7a5' d='M1 1h1'/><path fill='@accent' d='M9 9h3v3z'/></g></svg>","pattern-dark":"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 20'><path fill='#334455' d='M0 9h40v9z'/></svg>","gull":"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 20'><path fill='#9aa7b4' d='M0 9h40v9z'/></svg>","left":"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 20'><path fill='#c0ffee' d='M0 9h40v9z'/></svg>","boat-2":"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 20'><path fill='#118844' d='M0 9h40v9z'/></svg>"}}}]
+whole port 1 5 100 -	[{"glint":"theme","version":1,"name":"","headFont":"Palatino Linotype","codeFont":"Consolas","textWeight":"semibold","stripes":true,"backdrop":"solid","style":{"headWeight":"regular","headAlign":"center","glowFrom":"own","folderSign":"own:folder-music","barHides":["new","disk"],"tabs":"folder","backdropFx":"aurora","emitters":[{"draw":"own:gull","on":"head"}],"moods":{"music":{"headDrawing":"own:head-music"}},"scene":"rooftops","sceneStrength":86,"seeThrough":59,"weatherStrength":26,"glowStrength":35,"tones":"muted","strokes":"windows","marks":"line","corners":"slight","lines":"clear","rows":"ruled","tiles":"card","headBand":false,"light":{"window":"#f6ded0 to #e0e6cc at 225","sheet":"#fffbf9","title":"#52504a","text":"#0b0a0d","accent":"#4c7089","folder":"#9286af","line":"#cac6d0","weather":"none","glow":"#b0d7f3"},"dark":{"window":"#0d0e0c to #041b1b at 225","sheet":"#1c1c1a","head":"#3e3e38","toolbar":"#273e41","text":"#f8f9f4","accent":"#a5a2e7","folder":"#ac96db","weather":"snow"},"drawings":{"folder-music":"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 20'><path fill='#7671b9' d='M0 9h40v9z'/></svg>","left":"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 20'><path fill='#ffe5e5' d='M0 9h40v9z'/></svg>","boat-2":"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 20'><path fill='#912e60' d='M0 9h40v9z'/></svg>"}}}]
+whole terminal 1 6 15 -	[{"glint":"theme","version":1,"name":"","mode":"dark","font":"Consolas","style":{"sheet":"open","film":"scan","glowFrom":"accent","icons":"line","corners":"slight","lines":"clear","weather":"code","seeThrough":10,"dark":{"window":"#001100","sheet":"#001a00","text":"#33ff66","accent":"#66ff88","folder":"#55ee77","red":"#44dd66","orange":"#55ee66","yellow":"#66ff66","green":"#33ff66","teal":"#44ee77","blue":"#22dd55","purple":"#55ff77","pink":"#66ee88"}}}]
+whole terminal 1 6 60 -	[{"glint":"theme","version":1,"name":"","mode":"dark","font":"Consolas","style":{"sheet":"open","film":"scan","glowFrom":"accent","icons":"line","weather":"code","seeThrough":10,"dark":{"window":"#0a0300","sheet":"#100500","text":"#ffca9d","accent":"#ffc897","folder":"#ffb166","red":"#ffa345","orange":"#ffba7f","yellow":"#ffcfaa","green":"#ffca9d","teal":"#ffb975","blue":"#ff9f3b","purple":"#ffcea4","pink":"#ffbf80"}}}]
+whole terminal 1 6 100 -	[{"glint":"theme","version":1,"name":"","mode":"dark","style":{"sheet":"open","film":"scan","glowFrom":"own","icons":"flat","corners":"slight","depth":"none","seeThrough":52,"scene":"shapes","sceneStrength":50,"weatherStrength":10,"glowStrength":53,"glowShape":"corners","tones":"two","headWeight":"heavy","headBand":false,"dark":{"window":"#110803","sheet":"#1d1007","text":"#ffd8b7","accent":"#d3f787","folder":"#7fe497","red":"#a8cc3a","orange":"#badb35","yellow":"#cdea31","green":"#c0ea1a","teal":"#b1dd4a","blue":"#a5ca06","purple":"#c4ec46","pink":"#b7df67","glow":"#ffe3ad"}}}]
+whole bay,ember 3 5 50 -	[{"glint":"theme","version":1,"name":"","font":"Corbel","style":{"scene":"sea","corners":"full","icons":"glass","emblem":"own:boat","stickers":[{"draw":"own:boat","at":"bottom-end","x":20,"y":6,"size":60}],"glowStrength":87,"sceneStrength":35,"seeThrough":15,"glowShape":"corners","light":{"window":"#efe3e4 to #ded4e0 at 200","sheet":"#fff9f7","text":"#262537","accent":"#8754a6 to #955da2 at 90","pink":"#db2873","folder":"#f79d00"},"dark":{"window":"#1c171e to #090f1c at 200","sheet":"#201f30","text":"#f2ebf2","accent":"#cc9ae5 to #84d29c at 90","quiet":"#a7a9b8","pink":"#f876af","folder":"#f79d00"},"drawings":{"boat":"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 20'><path fill='#1f6fa8' d='M0 9h40v9z'/></svg>"}}},{"glint":"theme","version":1,"name":"","font":"Corbel","style":{"scene":"sea","corners":"round","icons":"glass","bar":"bottom","light":{"window":"#e7e0e5 to #ebe4e0 at 120","sheet":"#fbf7f6","text":"#2c242f","accent":"#a74f85 to #ba6878 at 90","pink":"#d03d71","folder":"#e6a553"},"dark":{"window":"#19161c","sheet":"#211d25","text":"#f3eaee","accent":"#df86b6 to #c4c87b at 90","pink":"#f382a8","quiet":"#a6a0aa","folder":"#e6a553"}},"mode":"dark"},{"glint":"theme","version":1,"name":"","style":{"scene":"own","corners":"slight","icons":"line","bar":"bottom","light":{"window":"#cfcfe2 to #d2d4d7 at 120","sheet":"#f1f0f5","text":"#2d2235","accent":"#b14092 to #c3627c at 90","pink":"#da296f","folder":"#eba33e"},"dark":{"window":"#07081c","sheet":"#130e21","text":"#f3eaf2","accent":"#e879c3 to #becb6f at 90","pink":"#fc7ba7","quiet":"#a69faf","folder":"#eba33e"},"drawings":{"scene":"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 20'><path fill='#3a1a22' d='M0 9h40v9z'/></svg>"}},"mode":"dark","headFont":"Georgia"}]
+whole port,dock 2 9 100 -	[{"glint":"theme","version":1,"name":"","font":"Candara","headFont":"Ink Free","codeFont":"Consolas","textWeight":"semibold","stripes":true,"style":{"stickers":[{"draw":"own:gull","at":"top-end","x":4,"y":6,"size":40,"on":"head"},{"draw":"cat","at":"bottom","size":30},{"draw":"own:boat","on":"sidebar","isFlipped":true},{"on":"top"}],"headCover":"scene","headAlign":"center","head":"large","emblem":"own:boat","folderSign":"own:folder-music","barHides":["new","disk"],"tabs":"folder","backdropFx":"aurora","emitters":[{"draw":"own:gull","on":"head"}],"moods":{"music":{"headDrawing":"own:head-music"}},"pattern":"grid","patternStrength":35,"seeThrough":31,"weatherStrength":16,"glowFrom":"own","glowStrength":41,"icons":"sketch","marks":"line","lines":"clear","light":{"window":"#edebd7","sheet":"#fffcf1","accent":"#007c64 to #2a747f at 45","text":"#1c1617","folder":"#f1b900","glow":"#ace1b3"},"dark":{"window":"#00241a","accent":"#00e3ca","head":"#292c4d","purple":"#9259f3","sheet":"#002c20","text":"#f3f2f4","folder":"#ebbc0c"},"drawings":{"head":"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 20'><path fill='#373a5d' d='M0 9h40v9z'/></svg>","head-dark":"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 20'><path fill='#1a1a2c' d='M0 9h40v9z'/></svg>","boat":"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 20'><path fill='#be7e00' d='M0 9h40v9z'/></svg>","gull":"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 20'><path fill='#a2a4b5' d='M0 9h40v9z'/></svg>","left":"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 20'><path fill='#cef9ff' d='M0 9h40v9z'/></svg>"}},"mode":"light"},{"glint":"theme","version":1,"name":"","headFont":"Arial Black","stripes":false,"backdrop":"solid","style":{"stickers":[{"draw":"own:boat","size":12},{"draw":"own:gull"}],"headWeight":"heavy","glowFrom":"own","emblem":"own:boat-2","folderSign":"own:boat","pattern":"own","patternStrength":80,"barHides":["disk"],"backdropFx":"aurora","emitters":[{"draw":"own:gull","on":"head"}],"moods":{"music":{"headDrawing":"own:head-music"}},"sheet":"open","rows":"ruled","lines":"none","depth":"none","light":{"window":"#fbead8 to #fff6f5 at 200","sheet":"#fffefe","accent":"#995700 to #4f7941 at 45","text":"#13191b","folder":"#eb667c"},"dark":{"scene":"own","window":"#3d2410 to #4f2526 at 200","accent":"#ff904b","weather":"stars","sheet":"#442c19","text":"#eff3f4","folder":"#e269a6"},"drawings":{"scene":"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 20'><mask id='fade'><path fill='#ffffff' d='M0 0h40v20z'/></mask><g mask='url(#fade)'><path fill='#bcdbcd' d='M0 9h40v9z'/><path fill='#ffffff' d='M3 3h4v4z'/><path fill='#c28a27' d='M1 1h1'/><path fill='@accent' d='M9 9h3v3z'/></g></svg>","pattern-dark":"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 20'><path fill='#2a4947' d='M0 9h40v9z'/></svg>","boat-2":"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 20'><path fill='#3c5a58' d='M0 9h40v9z'/></svg>","boat":"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 20'><path fill='#6a5154' d='M0 9h40v9z'/></svg>","gull":"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 20'><path fill='#101010' d='M0 9h40v9z'/></svg>"}},"mode":"light"}]
+whole den,bay,every 3 2 80 -	[{"glint":"theme","version":1,"name":"","mode":"light","style":{"sheet":"islands","scene":"sea","emblem":"own:boat","stickers":[{"draw":"own:boat","at":"bottom-end","x":20,"y":6,"size":60}],"light":{"window":"#241a12","sheet":"#f6eddc","text":"#140a03","accent":"#2f6b4a","red":"#a83a2a"},"drawings":{"boat":"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 20'><path fill='#1f6fa8' d='M0 9h40v9z'/></svg>"}}},{"glint":"theme","version":1,"name":"","font":"Corbel","style":{"corners":"round","icons":"glass","emblem":"own:boat","stickers":[{"draw":"own:boat","at":"bottom-end","x":20,"y":6,"size":60}],"glowFrom":"own","pattern":"waves","patternStrength":39,"seeThrough":31,"weatherStrength":21,"glowStrength":36,"light":{"window":"#c8f5f7 to #bce9ff at 160","sheet":"#fafbf2","text":"#201f3a","accent":"#655abc","title":"#b7ebef to #ece7bb at 75","sidebar":"#d0f8f9 to #dffce6 at 120","toolbar":"#fafce9","preview":"#f8f9ed to #f4f6e7","selection":"#cfd0e8 to #e7d1e9 at 0","panel":"#fafbf2","card":"#f4f6e9","quiet":"#61607b","line":"#d4d5e5","folder":"#e8bb2d","red":"#cf2a15","orange":"#d47100","yellow":"#ab8900","green":"#0a964a","teal":"#088b85","blue":"#3459d4","purple":"#7a3ad3","pink":"#ce3174","glow":"#cccbff"},"dark":{"window":"#151133 to #1d0128 at 160","sheet":"#1c173e","text":"#ebedfc","accent":"#9999ef to #cf92e3","quiet":"#a3a7c7","title":"#110e2c","sidebar":"#171438 to #220f2c","toolbar":"#69293b to #413073 at 270","preview":"#1d1942","selection":"#333355","panel":"#231c48","card":"#262356","line":"#373653","folder":"#89d499","red":"#fc786a","orange":"#fba047","yellow":"#e6ca37","green":"#3dd879","teal":"#2fcbc3","blue":"#76aefe","purple":"#ba8af9","pink":"#f975b0"},"drawings":{"boat":"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 20'><path fill='#5158a1' d='M0 9h40v9z'/></svg>"}}},{"glint":"theme","version":1,"name":"","style":{"pattern":"dots","glowFrom":"own","weather":"petals","scene":"none","icons":"glass","corners":"square","depth":"hard","lines":"bold","light":{"window":"#ffffff","sheet":"#ffffff","text":"#18202a","accent":"#804fbf","red":"#c62828","title":"#e7effa to #f9ebe1 at 45","sidebar":"#ffffff","toolbar":"#ffffff","preview":"#ffffff to #fffcf9","selection":"#d6cde7 to #e4d3f5 at 0","glow":"#ffb347","panel":"#ffffff","card":"#ffffff","quiet":"#55606e","line":"#cbd3dd","folder":"#e8a923","orange":"#d86a10","yellow":"#a98600","green":"#2e8b3d","teal":"#11857c","blue":"#2457c5","purple":"#6d3fc9","pink":"#c2387f","patternColor":"#7d8fa6","weatherColor":"#e58fb1"},"dark":{"window":"#232830 to #302839 at 160","title":"#1d2227","sidebar":"#272e36 to #2e2734","toolbar":"#8a2f5f to #583775 at 270","preview":"#2a313b","accent":"#b68eee to #f679bc","selection":"#3a2d50","glow":"#9d54d3 to #da4494 at 30","sheet":"#282f37","panel":"#303944","card":"#2f3945","text":"#e9eef5","quiet":"#9aa6b5","line":"#2e3947","folder":"#f2c14e","red":"#ff7b72","orange":"#ffa657","yellow":"#e3c341","green":"#56d364","teal":"#39c5bb","blue":"#79b8ff","purple":"#bc8cff","pink":"#f778ba","patternColor":"#44566b","weatherColor":"#ffd1e3"}}}]
+many unnamed 3 1 0 -	234:844311207 290:2864060199 128:678516233
+many unnamed 3 1 45 -	454:2117413707 306:1767711104 421:751566967
+many unnamed 3 1 75 -	406:2744743799 613:475474636 502:506122258
+many bay 3 2 8 -	591:2158930126 645:2627112510 554:213721993
+many bay 3 2 55 -	656:1593388376 721:2630713410 647:1625819126
+many bay 3 2 88 -	772:1063986879 724:3554436601 763:1596185027
+many ember 3 3 20 -	409:3013927251 409:3624798645 481:4294665528
+many ember 3 3 62 -	483:1655694139 512:1469445058 397:1874401996
+many ember 3 3 100 -	506:2175054779 519:2687367970 626:2325390567
+many den 3 4 31 -	310:4278045505 311:2161641539 250:1206735111
+many den 3 4 75 -	506:2870975181 460:1944415576 478:3283788421
+many den 3 4 0 -	218:1007420928 218:694215323 218:3098132350
+many ship 3 5 45 -	538:1478192103 663:1407545819 553:1230895444
+many ship 3 5 88 -	763:3037091290 847:3360485935 971:4147726766
+many ship 3 5 8 -	565:2807782389 529:187553837 473:1907472173
+many raft 3 6 55 -	491:3403107388 590:3197889334 508:1848083715
+many raft 3 6 100 -	444:3110004844 563:2123992164 699:3462849745
+many raft 3 6 20 -	585:2883489416 510:2533828633 599:2856011638
+many port 3 7 62 -	1932:2747354593 1266:2943769415 1993:4007942512
+many port 3 7 0 -	2311:1105781573 2296:2130715204 2317:3568103414
+many port 3 7 31 -	2348:623289557 2266:3595836028 2363:710284309
+many dock 3 8 75 -	1414:1707395156 914:2875027529 1083:1862015373
+many dock 3 8 8 -	1271:3112144667 1274:459774129 1299:3369133050
+many dock 3 8 45 -	1037:911412576 1261:454147116 1338:4058374919
+many gray 3 9 88 -	540:2633529925 450:4094530557 637:357651680
+many gray 3 9 20 -	181:2567722044 251:2215782158 254:1339034737
+many gray 3 9 55 -	560:1500188583 377:3718142648 438:1440883929
+many terminal 3 10 100 -	639:874044631 768:558147125 659:4029029756
+many terminal 3 10 31 -	456:3037271780 561:1738280348 471:482073593
+many terminal 3 10 62 -	569:2667612156 579:2368478450 586:171349193
+many shelf 3 11 0 -	533:3972624141 574:165873063 607:1870679898
+many shelf 3 11 45 -	571:1827588543 675:3817451368 687:273431468
+many shelf 3 11 75 -	694:1085710205 786:1101550956 818:441446279
+many odd 3 12 8 -	327:3291613012 505:2788606561 466:1095478840
+many odd 3 12 55 -	520:2318074059 566:3131578125 570:613976448
+many odd 3 12 88 -	619:2412941787 620:1832482079 717:2028697483
+many poster 3 13 20 -	640:2739213867 618:2138775289 657:1794294113
+many poster 3 13 62 -	603:4264766647 561:2126398486 787:3443162429
+many poster 3 13 100 -	670:2923839308 731:4007968538 602:1787888358
+many olive 3 14 31 -	433:642722057 304:2590873560 336:4001954077
+many olive 3 14 75 -	462:284473679 382:3218748976 495:3480789664
+many olive 3 14 0 -	276:3167907490 312:3830756869 305:3567936197
+many moss 3 15 45 -	504:3146859670 399:3407669563 421:3503948626
+many moss 3 15 88 -	630:3889612854 663:3021574216 598:2497542946
+many moss 3 15 8 -	360:323960545 345:2857637569 402:2356079746
+many plain 3 16 55 -	411:3575027103 504:194196624 355:883200236
+many plain 3 16 100 -	610:2482004329 834:1952001153 864:940829725
+many plain 3 16 20 -	96:2386078118 176:2089795758 176:3376987071
+many harbor 3 17 62 -	700:3964033018 643:1331490301 753:3453838234
+many harbor 3 17 0 -	674:1942788354 674:438072166 675:3790382486
+many harbor 3 17 31 -	691:8750878 739:3823316053 715:4222513299
+many night 3 18 75 -	443:3446992252 497:3381103532 395:913588669
+many night 3 18 8 -	164:3289998788 175:2423594215 146:1243671693
+many night 3 18 45 -	204:1501634014 378:434822760 310:2333299571
+many open 3 19 88 -	1100:3692430962 961:2751082233 907:1008037230
+many open 3 19 20 -	764:2657931580 687:4199078882 772:403575964
+many open 3 19 55 -	960:30904961 777:4283472234 907:3913749764
+many every 3 20 100 -	1381:1779779507 1527:907313599 1411:1728949184
+many every 3 20 31 -	1417:2887838317 1346:1384195661 1397:3070795695
+many every 3 20 62 -	1406:112460825 1390:3578907832 1391:1693886601
+many dunes 3 21 0 -	288:2822828193 323:1919502572 182:786378237
+many dunes 3 21 45 -	390:503396839 431:1558450109 467:4246019821
+many dunes 3 21 75 -	395:86731750 355:1421251285 650:2529385726
+many levels 3 22 8 -	807:94052336 703:2719020937 771:4013201515
+many levels 3 22 55 -	557:3729231442 833:785449786 877:402117223
+many levels 3 22 88 -	736:1164677294 661:471136662 559:2036042938
+many mixed 3 23 20 -	698:1702776547 661:2352159324 711:2882900823
+many mixed 3 23 62 -	723:1843338960 807:2063602336 997:1332355085
+many mixed 3 23 100 -	928:178599456 940:4076410472 1143:2987241483
+many morning 3 24 31 -	748:797608870 668:3193852540 713:3276772489
+many morning 3 24 75 -	819:3063436103 685:2289682015 765:478675147
+many morning 3 24 0 -	667:1765338698 685:266067488 685:2402197795
+many noon 3 25 45 -	655:1997277254 704:2690314751 632:1224723861
+many noon 3 25 88 -	701:3930777910 818:4017198519 705:2552797538
+many noon 3 25 8 -	704:458125631 711:1026948582 706:4260953904
+many evening 3 26 55 -	720:2577560823 731:3041074757 693:4119713532
+many evening 3 26 100 -	709:2200199150 753:3437436207 711:4048347159
+many evening 3 26 20 -	718:47543952 716:2089399218 693:2678107239
+many late 3 27 62 -	747:2628519330 708:1614875244 619:4059095673
+many late 3 27 0 -	705:437170824 705:1605054804 704:3212582004
+many late 3 27 31 -	706:306920178 702:3521111892 722:78542880
+many arms 3 28 75 -	10625:4053812954 10735:4044631199 10849:1380179019
+many arms 3 28 8 -	10680:3861249214 10665:1635869149 10685:3147172539
+many arms 3 28 45 -	10680:3964054777 10649:261189472 10688:816142864
+many house 3 29 88 -	1884:3997336474 1987:3642512042 1952:944441725
+many house 3 29 20 -	5233:1930010494 2005:1906058273 5277:1358636156
+many house 3 29 55 -	1849:14402438 5324:4014914214 1996:1303398694
+many any1 3 30 100 -	1201:1580022926 1517:4106715282 1171:1698686746
+many any1 3 30 31 -	1119:1300893681 1480:836941268 1464:3847024087
+many any1 3 30 62 -	1265:97036174 1363:752303540 1412:2379452453
+many any2 3 31 0 -	1622:2352778283 1661:2815835532 1551:4101635952
+many any2 3 31 45 -	1601:2054675793 1138:3080464313 1164:2592490723
+many any2 3 31 75 -	1544:954732986 1259:4270862406 1199:2307876810
+many any3 3 32 8 -	687:2169034661 727:3556827441 746:3346318084
+many any3 3 32 55 -	796:616203509 799:3752678868 564:3832586669
+many any3 3 32 88 -	571:3008464993 741:2623425077 703:3556184398
+many any4 3 33 20 -	1190:887930321 1217:2757460047 1239:2420927779
+many any4 3 33 62 -	1250:3505930261 1107:1378941159 1223:1994387745
+many any4 3 33 100 -	1214:2795628965 1199:1216066021 948:3361779109
+many unnamed,bay 2 41 8 -	486:1788238643 269:1550690433
+many unnamed,raft 2 45 55 -	446:1997451328 322:2235404307
+many unnamed,olive 2 53 31 -	347:91149079 442:1477863155
+many unnamed,mixed 2 62 20 -	633:414774540 298:2681398852
+many bay,ember 2 42 20 -	947:314273993 687:1193492995
+many bay,port 2 46 62 -	1363:3887631443 1592:2278060316
+many bay,moss 2 54 45 -	476:91554974 397:1602516489
+many bay,morning 2 63 31 -	420:887353519 844:2336947684
+many ember,den 2 43 31 -	437:3684338125 503:892219160
+many ember,dock 2 47 75 -	997:2534926989 545:4018744101
+many ember,plain 2 55 55 -	286:2898486734 475:453666462
+many ember,noon 2 64 45 -	1113:3115122868 821:2996760611
+many den,ship 2 44 45 -	377:2026204615 378:2548787417
+many den,gray 2 48 88 -	286:3182474270 274:3256987577
+many den,harbor 2 56 62 -	283:3682918370 434:3794036649
+many den,evening 2 65 55 -	629:91283590 647:2821718049
+many ship,raft 2 45 55 -	657:3270208942 401:1999238288
+many ship,terminal 2 49 100 -	835:716519288 829:2786442175
+many ship,night 2 57 75 -	455:3637873029 350:1446819428
+many ship,late 2 66 62 -	565:2861056513 565:1850307173
+many raft,port 2 46 62 -	1375:2579904443 1599:3623145619
+many raft,shelf 2 50 0 -	519:606200171 471:1263275566
+many raft,open 2 58 88 -	530:2360696181 684:743724780
+many raft,arms 2 67 75 -	10938:893986062 10322:1628838261
+many port,dock 2 47 75 -	1682:1998098055 2161:4154534207
+many port,odd 2 51 8 -	2161:524438632 700:1438212232
+many port,every 2 59 100 -	3133:1083548093 2623:3761588159
+many port,house 2 68 88 -	4355:2759661308 2872:2340479134
+many dock,gray 2 48 88 -	570:794403431 725:3330705929
+many dock,poster 2 52 20 -	769:2706796707 1011:4282060490
+many dock,dunes 2 60 0 -	767:2047992025 874:1451027861
+many dock,any1 2 69 100 -	1435:3644857707 1434:2788882767
+many gray,terminal 2 49 100 -	668:824668919 655:449095401
+many gray,olive 2 53 31 -	377:1746286014 442:1359309748
+many gray,levels 2 61 8 -	771:4274450786 358:2634758306
+many gray,any2 2 70 0 -	772:3077836295 1450:2920733639
+many terminal,shelf 2 50 0 -	650:1955942380 493:3274801046
+many terminal,moss 2 54 45 -	718:3196311703 740:2130873784
+many terminal,mixed 2 62 20 -	731:3236075970 454:2330977169
+many terminal,any3 2 71 8 -	763:1250138777 820:3358198464
+many shelf,odd 2 51 8 -	496:3668367148 362:1273746958
+many shelf,plain 2 55 55 -	371:2088379176 306:975420853
+many shelf,morning 2 63 31 -	526:3296624346 666:4098096215
+many shelf,any4 2 72 20 -	874:3023312739 694:3011801340
+many odd,poster 2 52 20 -	612:1267789715 791:1317396388
+many odd,harbor 2 56 62 -	418:724940922 579:1592706392
+many odd,noon 2 64 45 -	1048:516520409 1016:679580789
+many odd,unnamed 2 73 31 -	364:1260460834 197:629292384
+many poster,olive 2 53 31 -	638:1819102506 500:1046585414
+many poster,night 2 57 75 -	580:2353732211 757:3429660782
+many poster,evening 2 65 55 -	918:3857210218 646:2163577206
+many poster,bay 2 74 45 -	663:3692930064 573:1128610951
+many olive,moss 2 54 45 -	499:2265314995 494:4276453965
+many olive,open 2 58 88 -	483:1101260747 500:2800838634
+many olive,late 2 66 62 -	618:2747434041 433:2640867606
+many olive,ember 2 75 55 -	358:178768513 386:1464055490
+many moss,plain 2 55 55 -	368:898085981 377:2409250008
+many moss,every 2 59 100 -	1266:41786819 1258:1267678411
+many moss,arms 2 67 75 -	10693:2309691268 10299:925871383
+many moss,den 2 76 62 -	254:59429827 325:2044858130
+many plain,harbor 2 56 62 -	316:2678618284 398:3724177426
+many plain,dunes 2 60 0 -	287:455831270 270:3844397506
+many plain,house 2 68 88 -	3913:78656659 1728:3816732454
+many plain,ship 2 77 75 -	440:3525454550 473:1951378990
+many harbor,night 2 57 75 -	603:462517139 428:525615291
+many harbor,levels 2 61 8 -	885:4170213764 451:3168293669
+many harbor,any1 2 69 100 -	1297:2964681706 920:375445551
+many harbor,raft 2 78 88 -	889:1106232143 794:1406202961
+many night,open 2 58 88 -	385:2548459874 500:2857242084
+many night,mixed 2 62 20 -	633:337807986 316:1632054063
+many night,any2 2 70 0 -	868:300136234 1522:3929081531
+many night,port 2 79 100 -	936:3918243445 682:3550000736
+many open,every 2 59 100 -	1494:3363998199 1436:1962041880
+many open,morning 2 63 31 -	548:793715331 738:461241983
+many open,any3 2 71 8 -	942:1921424700 978:506730782
+many open,dock 2 80 0 -	999:3337368812 1564:3818005459
+many every,dunes 2 60 0 -	353:849947893 1217:103608515
+many every,noon 2 64 45 -	1494:564992953 1399:1240164202
+many every,any4 2 72 20 -	836:1327361196 1602:14285133
+many every,gray 2 81 8 -	1213:2510177566 249:1955901567
+many dunes,levels 2 61 8 -	756:2396462837 303:2734149426
+many dunes,evening 2 65 55 -	629:2428097728 603:4132764934
+many dunes,unnamed 2 73 31 -	197:2934448098 274:2480543564
+many dunes,terminal 2 82 20 -	687:3497878921 421:4270014880
+many levels,mixed 2 62 20 -	829:90589457 330:1981508749
+many levels,late 2 66 62 -	802:3243815598 1178:2080169196
+many levels,bay 2 74 45 -	704:709331259 418:1414174162
+many levels,shelf 2 83 31 -	723:2608926503 545:3388077637
+many mixed,morning 2 63 31 -	749:3749020428 784:3141611432
+many mixed,arms 2 67 75 -	10667:4107019217 10668:4023327559
+many mixed,ember 2 75 55 -	981:308408861 964:960539821
+many mixed,odd 2 84 45 -	353:4124055008 342:1615380277
+many morning,noon 2 64 45 -	1048:2021254107 1053:1281107455
+many morning,house 2 68 88 -	4182:3142152418 1814:1847586859
+many morning,den 2 76 62 -	246:3702285770 356:3319313749
+many morning,poster 2 85 55 -	683:2125108198 598:776659861
+many noon,evening 2 65 55 -	1068:841731267 1091:3554447835
+many noon,any1 2 69 100 -	1294:1808534307 959:2145631009
+many noon,ship 2 77 75 -	726:3597379161 823:232719472
+many noon,olive 2 86 62 -	662:533389700 401:2818370857
+many evening,late 2 66 62 -	693:1616607366 1033:3464084783
+many evening,any2 2 70 0 -	1381:3968378326 1598:1606286249
+many evening,raft 2 78 88 -	1144:3589403962 1031:4100263946
+many evening,moss 2 87 75 -	917:1500858821 1041:4263638283
+many late,arms 2 67 75 -	10742:941591521 10472:3464716522
+many late,any3 2 71 8 -	911:857214694 843:4069463797
+many late,port 2 79 100 -	621:4071155442 762:3241098779
+many late,plain 2 88 88 -	797:19989247 639:2103280636
+many arms,house 2 68 88 -	7258:201149179 8659:3609473647
+many arms,any4 2 72 20 -	7703:3646602718 3973:1916302821
+many arms,dock 2 80 0 -	7971:2653339956 4706:2400492476
+many arms,harbor 2 89 100 -	7767:895034266 3808:1013413082
+many house,any1 2 69 100 -	2086:147128545 4598:2468888792
+many house,unnamed 2 73 31 -	4311:1728010339 4241:3863040378
+many house,gray 2 81 8 -	5220:838686775 231:1288820581
+many house,night 2 90 0 -	1174:2157257088 5171:3726261282
+many any1,any2 2 70 0 -	1420:1288430351 1562:3808789355
+many any1,bay 2 74 45 -	842:1403395281 936:363198702
+many any1,terminal 2 82 20 -	571:1843161941 858:712641385
+many any1,open 2 91 8 -	1127:1124502548 920:3974903436
+many any2,any3 2 71 8 -	1318:3626276047 1160:3498192950
+many any2,ember 2 75 55 -	1166:37215008 819:3754204661
+many any2,shelf 2 83 31 -	740:1461211531 1337:2426469977
+many any2,every 2 92 20 -	1199:855771938 1767:624759142
+many any3,any4 2 72 20 -	1100:2469301480 747:281984710
+many any3,den 2 76 62 -	366:2640236690 531:371231058
+many any3,odd 2 84 45 -	459:2814253279 712:623044202
+many any3,dunes 2 93 31 -	216:2610260977 561:546294404
+many any4,unnamed 2 73 31 -	964:2433395825 449:1765972464
+many any4,ship 2 77 75 -	915:4113722023 1243:2546194078
+many any4,poster 2 85 55 -	773:3446504169 609:194000183
+many any4,levels 2 94 45 -	977:1094750225 1044:560144450
+many unnamed,den,odd 7 100 0 -	240:1009141551 381:1103388497 297:824085366 341:3406630294 181:2762345193 357:2722539992 234:1861648055
+many raft,gray,harbor,mixed 7 101 31 -	436:792314220 599:3734492417 487:2724589052 922:3285109698 494:3010087414 646:2674269106 508:2972441999
+many shelf,olive,levels,arms,den 7 102 62 -	556:2269598454 562:2150562755 10828:742594194 10175:2443472137 646:2255150850 472:1425558865 3711:1632235382
+many plain,open,late,any4,gray,poster 7 103 100 -	419:99964915 956:621451662 1136:3722729684 774:1814610424 374:2512036837 388:2192049073 943:1281934941
+many dunes,morning,any3 7 104 20 -	352:2075205596 767:370395880 454:4199514675 270:1313436645 902:1971546967 648:4196571547 988:994477758
+many evening,house,den,terminal 7 105 55 -	965:552050394 1625:3817888788 532:3845840761 549:2429901542 326:2830976624 5255:3613862669 589:67508130
+many any2,unnamed,gray,moss,morning 7 106 88 -	896:2346239335 303:3728699524 377:2050727288 892:2516983907 1071:3089282201 817:2616372330 398:3064738953
+many ember,raft,olive,every,house,any4 7 107 8 -	528:2584084280 460:4093791929 1234:2255866578 1162:643520092 1982:2270038182 976:141541359 377:1486709397
+many dock,shelf,open 7 108 45 -	1202:2886962601 610:1435313848 1757:1262766256 1539:1795859903 892:4082061459 569:3885537144 1195:3030388931
+many unnamed 1 0 100 -	608:69600671
+many unnamed,bay 1 7 100 -	544:3822320796
+many bay 1 1 88 colors	625:3770673708
+many bay,den 1 8 88 colors	315:2632330886
+many ember 1 2 75 background	415:56693510
+many ember,raft 1 9 75 background	545:3811697834
+many den 1 3 62 colors+background	373:1964785488
+many den,dock 1 10 62 colors+background	249:1117394968
+many ship 1 4 55 shapes	691:2000778124
+many ship,terminal 1 11 55 shapes	485:2203945852
+many raft 1 5 100 colors+shapes	514:451766821
+many raft,odd 1 12 100 colors+shapes	497:916312561
+many port 1 6 88 background+shapes	1611:1598040922
+many port,olive 1 13 88 background+shapes	1058:359011652
+many dock 1 7 75 background+shapes+colors	1229:3913954238
+many dock,plain 1 14 75 background+shapes+colors	1200:3319261671
+many gray 1 8 62 files	258:2090630411
+many gray,night 1 15 62 files	181:3712340996
+many terminal 1 9 55 colors+files	561:3257157745
+many terminal,every 1 16 55 colors+files	633:3171765579
+many shelf 1 10 100 files+background	730:1961975939
+many shelf,levels 1 17 100 files+background	571:495909542
+many odd 1 11 88 files+colors+background	382:1522232715
+many odd,morning 1 18 88 files+colors+background	379:3624443892
+many poster 1 12 75 shapes+files	687:7954774
+many poster,evening 1 19 75 shapes+files	1168:3142629104
+many olive 1 13 62 shapes+files+colors	453:52254234
+many olive,arms 1 20 62 shapes+files+colors	538:1893230846
+many moss 1 14 55 files+background+shapes	499:376355543
+many moss,any1 1 21 55 files+background+shapes	622:3750920811
+many plain 1 15 100 colors+background+shapes+files	154:1199804223
+many plain,any3 1 22 100 colors+background+shapes+files	365:2145736409
+many harbor 1 16 88 bars	813:2608418045
+many harbor,unnamed 1 23 88 bars	473:3737637635
+many night 1 17 75 colors+bars	383:2960513528
+many night,ember 1 24 75 colors+bars	286:713214608
+many open 1 18 62 background+bars	735:3318928155
+many open,ship 1 25 62 background+bars	747:913543298
+many every 1 19 55 background+bars+colors	1394:2349141147
+many every,port 1 26 55 background+bars+colors	2000:3781690690
+many dunes 1 20 100 shapes+bars	575:80777179
+many dunes,gray 1 27 100 shapes+bars	199:2648651648
+many levels 1 21 88 colors+shapes+bars	480:2765265361
+many levels,shelf 1 28 88 colors+shapes+bars	416:231531534
+many mixed 1 22 75 shapes+bars+background	770:3278930495
+many mixed,poster 1 29 75 shapes+bars+background	650:1633188176
+many morning 1 23 62 shapes+bars+colors+background	764:3827091396
+many morning,moss 1 30 62 shapes+bars+colors+background	749:1791660110
+many noon 1 24 55 files+bars	638:3904586043
+many noon,harbor 1 31 55 files+bars	738:2305904011
+many evening 1 25 100 files+bars+colors	646:3964434503
+many evening,open 1 32 100 files+bars+colors	668:1229512409
+many late 1 26 88 bars+background+files	711:37722966
+many late,dunes 1 33 88 bars+background+files	926:2759290026
+many arms 1 27 75 colors+background+files+bars	10661:4174630937
+many arms,mixed 1 34 75 colors+background+files+bars	6842:1549258765
+many house 1 28 62 files+bars+shapes	3035:1757164345
+many house,noon 1 35 62 files+bars+shapes	5321:2196473349
+many any1 1 29 55 files+bars+colors+shapes	1292:2018774943
+many any1,late 1 36 55 files+bars+colors+shapes	1248:3201374800
+many any2 1 30 100 background+shapes+files+bars	1543:225022731
+many any2,house 1 37 100 background+shapes+files+bars	1741:1221167189
+many any3 1 31 88 background+shapes+files+bars+colors	568:3723302805
+many any3,any4 1 38 88 background+shapes+files+bars+colors	645:1410133271
+many any4 1 32 75 text	1177:2322931641
+many any4,bay 1 39 75 text	842:373894334
+many unnamed 1 33 62 colors+text	272:4104354372
+many unnamed,den 1 40 62 colors+text	229:4045722355
+many bay 1 34 55 text+background	687:1899319564
+many bay,raft 1 41 55 text+background	498:289494530
+many ember 1 35 100 text+colors+background	470:1107025036
+many ember,dock 1 42 100 text+colors+background	440:3746740371
+many den 1 36 88 shapes+text	399:2974168749
+many den,terminal 1 43 88 shapes+text	300:1688708495
+many ship 1 37 75 shapes+text+colors	728:1869030806
+many ship,odd 1 44 75 shapes+text+colors	574:1992996294
+many raft 1 38 62 text+background+shapes	625:1254866813
+many raft,olive 1 45 62 text+background+shapes	360:2565473128
+many port 1 39 55 colors+background+shapes+text	2239:3005448510
+many port,plain 1 46 55 colors+background+shapes+text	2172:348686617
+many dock 1 40 100 text+files	618:532696968
+many dock,night 1 47 100 text+files	679:113311162
+many gray 1 41 88 text+colors+files	430:1354072566
+many gray,every 1 48 88 text+colors+files	485:760786884
+many terminal 1 42 75 background+files+text	421:1165708130
+many terminal,levels 1 49 75 background+files+text	368:2838798584
+many shelf 1 43 62 background+files+text+colors	575:3608086741
+many shelf,morning 1 50 62 background+files+text+colors	489:962997704
+many odd 1 44 55 text+shapes+files	466:3261578464
+many odd,evening 1 51 55 text+shapes+files	910:2645040379
+many poster 1 45 100 colors+shapes+files+text	672:1622490027
+many poster,arms 1 52 100 colors+shapes+files+text	7449:181109940
+many olive 1 46 88 shapes+files+text+background	305:640096311
+many olive,any1 1 53 88 shapes+files+text+background	628:2876454380
+many moss 1 47 75 shapes+files+text+colors+background	323:3129371752
+many moss,any3 1 54 75 shapes+files+text+colors+background	617:2861749550
+many plain 1 48 62 bars+text	442:2787444600
+many plain,unnamed 1 55 62 bars+text	239:4164377277
+many harbor 1 49 55 bars+text+colors	676:3320262744
+many harbor,ember 1 56 55 bars+text+colors	868:3710480284
+many night 1 50 100 text+background+bars	247:4269986959
+many night,ship 1 57 100 text+background+bars	215:3549922889
+many open 1 51 88 colors+background+bars+text	666:763606266
+many open,port 1 58 88 colors+background+bars+text	1260:1821835064
+many every 1 52 75 bars+text+shapes	1408:2778811508
+many every,gray 1 59 75 bars+text+shapes	1368:158275653
+many dunes 1 53 62 bars+text+colors+shapes	286:1682249102
+many dunes,shelf 1 60 62 bars+text+colors+shapes	282:2340400981
+many levels 1 54 55 background+shapes+bars+text	772:899355762
+many levels,poster 1 61 55 background+shapes+bars+text	819:1037444076
+many mixed 1 55 100 background+shapes+bars+text+colors	477:855532040
+many mixed,moss 1 62 100 background+shapes+bars+text+colors	459:3233622525
+many morning 1 56 88 text+files+bars	673:2955753212
+many morning,harbor 1 63 88 text+files+bars	773:3222005446
+many noon 1 57 75 colors+files+bars+text	634:1085529139
+many noon,open 1 64 75 colors+files+bars+text	633:4291599423
+many evening 1 58 62 files+bars+text+background	720:2738922475
+many evening,dunes 1 65 62 files+bars+text+background	948:2342164914
+many late 1 59 55 files+bars+text+colors+background	723:3481286172
+many late,mixed 1 66 55 files+bars+text+colors+background	658:3843554117
+many arms 1 60 100 shapes+files+bars+text	6970:1983886003
+many arms,noon 1 67 100 shapes+files+bars+text	6651:3605758131
+many house 1 61 88 shapes+files+bars+text+colors	2971:1253579170
+many house,late 1 68 88 shapes+files+bars+text+colors	2994:1032368624
+many any1 1 62 75 files+bars+text+background+shapes	1484:1581249599
+many any1,any2 1 69 75 files+bars+text+background+shapes	1754:2219587845
+many any2 1 63 62 colors+background+shapes+files+bars+text	1491:1955178280
+many any2,any4 1 70 62 colors+background+shapes+files+bars+text	1491:2940241124
+many any3 1 64 55 stickers	713:1602671451
+many any3,bay 1 71 55 stickers	774:2977070775
+many any4 1 65 100 colors+stickers	1053:377250706
+many any4,den 1 72 100 colors+stickers	963:737696211
+many unnamed 1 66 88 background+stickers	439:3600991557
+many unnamed,raft 1 73 88 background+stickers	360:1039128105
+many bay 1 67 75 background+stickers+colors	627:1341972785
+many bay,dock 1 74 75 background+stickers+colors	608:1685129648
+many ember 1 68 62 shapes+stickers	537:772925722
+many ember,terminal 1 75 62 shapes+stickers	409:669039827
+many den 1 69 55 colors+shapes+stickers	377:3081705430
+many den,odd 1 76 55 colors+shapes+stickers	365:1862290126
+many ship 1 70 100 shapes+stickers+background	680:3353288666
+many ship,olive 1 77 100 shapes+stickers+background	508:52078927
+many raft 1 71 88 shapes+stickers+colors+background	638:3158092201
+many raft,plain 1 78 88 shapes+stickers+colors+background	557:3646796600
+many port 1 72 75 files+stickers	1668:647409808
+many port,night 1 79 75 files+stickers	1786:2701078039
+many dock 1 73 62 files+stickers+colors	922:3024205146
+many dock,every 1 80 62 files+stickers+colors	1343:2653362932
+many gray 1 74 55 stickers+background+files	179:4002509115
+many gray,levels 1 81 55 stickers+background+files	335:3795846579
+many terminal 1 75 100 colors+background+files+stickers	580:128333755
+many terminal,morning 1 82 100 colors+background+files+stickers	541:3788736396
+many shelf 1 76 88 files+stickers+shapes	671:58958306
+many shelf,evening 1 83 88 files+stickers+shapes	649:3889176961
+many odd 1 77 75 files+stickers+colors+shapes	451:2615281233
+many odd,arms 1 84 75 files+stickers+colors+shapes	702:1392880020
+many poster 1 78 62 background+shapes+files+stickers	606:909086961
+many poster,any1 1 85 62 background+shapes+files+stickers	1015:3623674479
+many olive 1 79 55 background+shapes+files+stickers+colors	324:1528916470
+many olive,any3 1 86 55 background+shapes+files+stickers+colors	329:4029411797
+many moss 1 80 100 bars+stickers	499:1022849331
+many moss,unnamed 1 87 100 bars+stickers	312:131029607
+many plain 1 81 88 colors+bars+stickers	365:1318041854
+many plain,ember 1 88 88 colors+bars+stickers	359:1884698985
+many harbor 1 82 75 bars+stickers+background	699:2146837301
+many harbor,ship 1 89 75 bars+stickers+background	610:1157345249
+many night 1 83 62 bars+stickers+colors+background	249:1167448514
+many night,port 1 90 62 bars+stickers+colors+background	157:3642419594
+many open 1 84 55 shapes+bars+stickers	904:4189201018
+many open,gray 1 91 55 shapes+bars+stickers	741:1179061391
+many every 1 85 100 shapes+bars+stickers+colors	1370:513328194
+many every,shelf 1 92 100 shapes+bars+stickers+colors	1450:1695368493
+many dunes 1 86 88 bars+stickers+background+shapes	392:2587141079
+many dunes,poster 1 93 88 bars+stickers+background+shapes	315:4280632678
+many levels 1 87 75 colors+background+shapes+bars+stickers	680:1084168012
+many levels,moss 1 94 75 colors+background+shapes+bars+stickers	634:3203434983
+many mixed 1 88 62 bars+stickers+files	746:3044979839
+many mixed,harbor 1 95 62 bars+stickers+files	825:4073309073
+many morning 1 89 55 bars+stickers+colors+files	674:4103629278
+many morning,open 1 96 55 bars+stickers+colors+files	650:640027513
+many noon 1 90 100 background+files+bars+stickers	733:1053796832
+many noon,dunes 1 97 100 background+files+bars+stickers	995:3921894480
+many evening 1 91 88 background+files+bars+stickers+colors	672:73393381
+many evening,mixed 1 98 88 background+files+bars+stickers+colors	688:3156503461
+many late 1 92 75 bars+stickers+shapes+files	691:3554265992
+many late,noon 1 99 75 bars+stickers+shapes+files	1041:1233567076
+many arms 1 93 62 colors+shapes+files+bars+stickers	10773:2132148970
+many arms,house 1 100 62 colors+shapes+files+bars+stickers	10772:3719262381
+many house 1 94 55 shapes+files+bars+stickers+background	5265:2653863129
+many house,any2 1 101 55 shapes+files+bars+stickers+background	5255:3849397721
+many any1 1 95 100 shapes+files+bars+stickers+colors+background	1323:3415012119
+many any1,any4 1 102 100 shapes+files+bars+stickers+colors+background	1323:4164396891
+many any2 1 96 88 text+stickers	1232:3687813235
+many any2,bay 1 103 88 text+stickers	1406:2192871735
+many any3 1 97 75 text+stickers+colors	655:2213322906
+many any3,den 1 104 75 text+stickers+colors	521:1718729125
+many any4 1 98 62 stickers+background+text	1194:788340080
+many any4,raft 1 105 62 stickers+background+text	898:2718345193
+many unnamed 1 99 55 colors+background+text+stickers	197:3857705046
+many unnamed,dock 1 106 55 colors+background+text+stickers	134:1898697852
+many bay 1 100 100 text+stickers+shapes	738:2821154675
+many bay,terminal 1 107 100 text+stickers+shapes	587:4274742631
+many ember 1 101 88 text+stickers+colors+shapes	472:3155469308
+many ember,odd 1 108 88 text+stickers+colors+shapes	634:3644628153
+many den 1 102 75 background+shapes+text+stickers	294:1262534525
+many den,olive 1 109 75 background+shapes+text+stickers	357:342127064
+many ship 1 103 62 background+shapes+text+stickers+colors	487:1270612583
+many ship,plain 1 110 62 background+shapes+text+stickers+colors	514:1812833838
+many raft 1 104 55 stickers+files+text	588:1677517020
+many raft,night 1 111 55 stickers+files+text	590:885730100
+many port 1 105 100 colors+files+text+stickers	1691:4197872803
+many port,every 1 112 100 colors+files+text+stickers	1540:3951658505
+many dock 1 106 88 files+text+stickers+background	1327:951107922
+many dock,levels 1 113 88 files+text+stickers+background	1271:1331624193
+many gray 1 107 75 files+text+stickers+colors+background	197:779863660
+many gray,morning 1 114 75 files+text+stickers+colors+background	211:2893805356
+many terminal 1 108 62 shapes+files+text+stickers	549:1418638975
+many terminal,evening 1 115 62 shapes+files+text+stickers	586:671481813
+many shelf 1 109 55 shapes+files+text+stickers+colors	724:614204668
+many shelf,arms 1 116 55 shapes+files+text+stickers+colors	792:333138718
+many odd 1 110 100 files+text+stickers+background+shapes	556:3599244767
+many odd,any1 1 117 100 files+text+stickers+background+shapes	756:3226189136
+many poster 1 111 88 colors+background+shapes+files+text+stickers	603:348251628
+many poster,any3 1 118 88 colors+background+shapes+files+text+stickers	576:3725372712
+many olive 1 112 75 text+stickers+bars	394:906736453
+many olive,unnamed 1 119 75 text+stickers+bars	388:3086195693
+many moss 1 113 62 text+stickers+colors+bars	354:3777593430
+many moss,ember 1 120 62 text+stickers+colors+bars	302:2892861866
+many plain 1 114 55 background+bars+text+stickers	338:4010895248
+many plain,ship 1 121 55 background+bars+text+stickers	288:1002342890
+many harbor 1 115 100 background+bars+text+stickers+colors	699:2738509280
+many harbor,port 1 122 100 background+bars+text+stickers+colors	814:3979175531
+many night 1 116 88 text+stickers+shapes+bars	379:92522509
+many night,gray 1 123 88 text+stickers+shapes+bars	219:3601452660
+many open 1 117 75 colors+shapes+bars+text+stickers	776:482103881
+many open,shelf 1 124 75 colors+shapes+bars+text+stickers	761:20816342
+many every 1 118 62 shapes+bars+text+stickers+background	1318:4067517202
+many every,poster 1 125 62 shapes+bars+text+stickers+background	1345:1300877904
+many dunes 1 119 55 shapes+bars+text+stickers+colors+background	152:4166534361
+many dunes,moss 1 126 55 shapes+bars+text+stickers+colors+background	117:2098304705
+many levels 1 120 100 files+bars+text+stickers	613:1374412159
+many levels,harbor 1 127 100 files+bars+text+stickers	567:57992103
+many mixed 1 121 88 files+bars+text+stickers+colors	605:3834254374
+many mixed,open 1 128 88 files+bars+text+stickers+colors	482:165978169
+many morning 1 122 75 bars+text+stickers+background+files	674:4134030601
+many morning,dunes 1 129 75 bars+text+stickers+background+files	616:1286350069
+many noon 1 123 62 colors+background+files+bars+text+stickers	685:1742024843
+many noon,mixed 1 130 62 colors+background+files+bars+text+stickers	688:3422429622
+many evening 1 124 55 files+bars+text+stickers+shapes	701:3529341620
+many evening,late 1 131 55 files+bars+text+stickers+shapes	1018:2354140944
+many late 1 125 100 files+bars+text+stickers+colors+shapes	675:3178705569
+many late,house 1 132 100 files+bars+text+stickers+colors+shapes	654:2883856698
+many arms 1 126 88 background+shapes+files+bars+text+stickers	10654:2429224616
+many arms,any2 1 133 88 background+shapes+files+bars+text+stickers	10541:3433270077
+many house 1 127 75 background+shapes+files+bars+text+stickers+colors	5255:465711857
+many house,any4 1 134 75 background+shapes+files+bars+text+stickers+colors	5255:1230243519
+many any:1,any:2001 2 1 75 -	1656:1640379401 1339:4001452954
+many any:2,any:2002,any:3002 2 2 45 -	1511:1971331846 1400:1326900880
+many any:3 2 3 8 -	788:1481564270 672:361521258
+many any:4,any:2004 2 4 88 shapes+bars+text	1061:4188443158 1063:3046126104
+many any:5,any:2005,any:3005 2 5 55 -	1399:2379366627 1419:1564739408
+many any:6 2 6 20 -	1412:200784374 1497:592536103
+many any:7,any:2007 2 7 100 -	1291:1218371780 966:378952454
+many any:8,any:2008,any:3008 2 8 62 files+text+stickers	1119:1191481576 1108:3929335843
+many any:9 2 9 31 -	1041:823064083 1335:3194522600
+many any:10,any:2010 2 10 0 -	1319:2107578961 1323:1170949561
+many any:11,any:2011,any:3011 2 11 75 -	1291:3180138322 1313:1994699790
+many any:12 2 12 45 shapes+files+bars	1170:1530150073 1220:765781480
+many any:13,any:2013 2 13 8 -	1397:2847961812 1203:1530907498
+many any:14,any:2014,any:3014 2 14 88 -	1335:291847507 1124:1152509191
+many any:15 2 15 55 -	1398:2403040080 1636:2779462610
+many any:16,any:2016 2 16 20 bars+stickers	1622:3568545688 1255:1827721300
+many any:17,any:2017,any:3017 2 17 100 -	1760:688869127 1698:1206635114
+many any:18 2 18 62 -	1290:2767787779 1119:3597409116
+many any:19,any:2019 2 19 31 -	1151:91117747 1158:2651445725
+many any:20,any:2020,any:3020 2 20 0 shapes	1661:3787592136 1451:3894986708
+many any:21 2 21 75 -	827:1811840553 940:3192822701
+many any:22,any:2022 2 22 45 -	1423:682329460 1480:674238231
+many any:23,any:2023,any:3023 2 23 8 -	1340:1310444192 1505:1249719038
+many any:24 2 24 88 files+bars+text	1099:2164369050 1292:1212340928
+many any:25,any:2025 2 25 55 -	1378:1471096585 1231:1762816395
+many any:26,any:2026,any:3026 2 26 20 -	1121:2650468324 1286:1561080810
+many any:27 2 27 100 -	1323:2916913481 1203:519883257
+many any:28,any:2028 2 28 62 shapes+files+text+stickers	1274:1720771024 1456:2182487712
+many any:29,any:2029,any:3029 2 29 31 -	1190:4120084838 976:1255681409
+many any:30 2 30 0 -	1308:3311455219 1288:2255888693
+many any:31,any:2031 2 31 75 -	1422:3774181572 1390:1997668227
+many any:32,any:2032,any:3032 2 32 45 text	1501:857596875 1601:2227949654
+many any:33 2 33 8 -	1271:319801658 1161:2785747229
+many any:34,any:2034 2 34 88 -	1856:9651544 1448:450573723
+many any:35,any:2035,any:3035 2 35 55 -	900:290176814 1275:3274050111
+many any:36 2 36 20 shapes+bars+stickers	1350:2919478688 1304:2288680454
+many any:37,any:2037 2 37 100 -	1180:3989758493 1321:2799098947
+many any:38,any:2038,any:3038 2 38 62 -	1510:367515308 1380:1719196704
+many any:39 2 39 31 -	753:3553259928 1187:1564329880
+many any:40,any:2040 2 40 0 files	1404:187172320 1604:335324959
+many any:41,any:2041,any:3041 2 41 75 -	1464:3493282230 1501:2389438520
+many any:42 2 42 45 -	843:397847376 1146:318272534
+many any:43,any:2043 2 43 8 -	1427:2712181790 1706:11250847
+many any:44,any:2044,any:3044 2 44 88 shapes+files+bars+text	1624:3406250989 1291:2684023336
+many any:45 2 45 55 -	1047:564347401 960:3417162110
+many any:46,any:2046 2 46 20 -	1270:524424690 1338:3781925284
+many any:47,any:2047,any:3047 2 47 100 -	882:2411023077 1502:1412323352
+many any:48 2 48 62 bars+text+stickers	1043:2187693343 1002:3138007863
+many any:49,any:2049 2 49 31 -	1166:1265301577 1122:4239570096
+many any:50,any:2050,any:3050 2 50 0 -	1111:2237855517 1469:2665204513
+many any:51 2 51 75 -	1057:880659248 1451:2832318905
+many any:52,any:2052 2 52 45 shapes+text	1487:712836565 1533:1916686490
+many any:53,any:2053,any:3053 2 53 8 -	1525:2027233106 1360:188515251
+many any:54 2 54 88 -	1332:1828192740 1344:3699405179
+many any:55,any:2055 2 55 55 -	1299:1738537242 1206:1534607506
+many any:56,any:2056,any:3056 2 56 20 files+bars+stickers	1458:3273285023 1514:1029197872
+many any:57 2 57 100 -	1021:382294463 1103:1214723981
+many any:58,any:2058 2 58 62 -	1231:2241702051 1402:2998324276
+many any:59,any:2059,any:3059 2 59 31 -	1413:3220215731 1342:3858880677
+many any:60 2 60 0 shapes+files	1047:1551340785 1053:1560814991
+many bay 2 0.5 33.3 -	589:576997479 539:4105105303
+many olive,every 2 0.5 33.3 -	1363:3442833766 1222:1750151121
+many bay 2 -3 66.6 -	731:1758551719 634:694788378
+many olive,every 2 -3 66.6 -	1282:3198517698 1331:1945884000
+many bay 2 4294967303.5 45 -	561:1656554085 516:325425730
+many olive,every 2 4294967303.5 45 -	1336:190681205 1309:4070278301
+many bay 2 1e+21 30 -	644:2694986483 647:1869222712
+many olive,every 2 1e+21 30 -	1352:2232006930 1327:2715226440
+many bay 2 1.5e-7 72.4 -	706:2984861735 794:216770280
+many olive,every 2 1.5e-7 72.4 -	1368:1268191922 1222:3800580195
+many bay 2 7 -20 -	538:1915182067 534:3978593394
+many olive,every 2 7 -20 -	428:3797488465 1363:2772150908
+many bay 2 7 170 -	651:760710447 707:872705534
+many olive,every 2 7 170 -	373:1919202172 1309:3081082459
+many - 5 1 50 -	
+many bay 0 1 50 -	
+many unnamed 34 77 96 -	589:467307282 590:3791373991 588:2133101529 692:3887746215 585:2765637801 766:825761193 643:1367501328 742:3371869594 517:2361036808 596:1655402423 729:675854533 741:280918567 756:2310221540 701:1587999669 630:3298898214 859:1118533957 727:321609487 703:2570830912 595:4282424459 529:2095790468 532:732374758 515:1304458929 597:2148657368 701:1221412209 626:552426495 730:3369756134 655:964509637 656:3787127708 785:191057880 750:880298171 710:797594327 507:806173907 587:1486174087 661:3459088209
+many shelf,olive 16 77 96 -	613:1511425883 671:2114200505 597:1615429998 543:1224229116 437:2107197593 560:2192225988 578:4101008100 616:1199947908 349:3413714285 693:3192125792 394:3990873202 544:1399024054 577:1184528820 424:3482620396 629:140068522 690:3492712268

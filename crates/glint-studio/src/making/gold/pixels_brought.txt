@@ -1,0 +1,207 @@
+thrown 0 15 5 8 8 ["#824ee5","#561a3f","#43d931","#1a4d06","#776e8c"] ................abcdeabcaecdaaececdaaecdcdeabcde................
+sizes 0 15 2984630042 28 1497589426 59 1364845508 118 4244251688 199 1579425493 311 3578342962 5 1299190311
+thrown 1 8 13 12 12 ["#ad6761","#9c968d","#c8aed7"] ....abbb........bbbc.......bbbbb........bbbb........bbbb........bbbb........bbbb........bbbbb......bbbbb........bbbbb.......bbbbb.......abbb....
+thrown 2 21 25 16 16 ["#492f57","#b25f00","#b4d9a4","#f60225","#f06317"] ....aaab...cc.......aaabb.bc........a.a............bb.b.cc.d........b.b.c..d.........b.cc.cdd.......bb.....d........ceb.e..d........cc...d..........ccc..d...........cc..dd..........cedddde..........deeee.........dddee.eaa.......d..e.ee........dddde...a....
+thrown 3 36 1 24 4 2913447899
+thrown 4 9 6 32 1049 1180980635
+thrown 5 9 40 8 8 ["#2c9bf1"] ...aa......aa......aa......aa......aa......aa......aa......aa...
+thrown 6 27 12 12 12 ["#1531fe","#4bee4f"] ................................................aaaaabbbbbbbaaaaabbbbbbbaaaaabbbbbbbaaaaabbbbbbb................................................
+thrown 7 40 14 16 16 ["#4234e0"] ................................................................................aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa................................................................................
+thrown 8 22 19 24 611 3322422177
+thrown 9 21 8 32 1079 3315320274
+thrown 10 32 2 8 8 ["#4adafb","#0ae826","#1e3017"] ........................abb..cccabbb.ccc........................
+sizes 10 15 300651302 28 1896719408 49 614722049 98 3719412453 169 1078773162 291 1001082874 5 1299190311
+thrown 11 13 28 12 12 ["#8087e4"] ....aaaa........aa..........aaa.........a..a........aaaa.........aa.........aaaa........a.aa........aaa.........aa.a........aaa.........aaa.....
+thrown 12 32 22 16 16 ["#e3494d"] ................................................................................................aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa................................................................................................
+thrown 13 20 10 24 591 4183815610
+thrown 14 7 27 32 1079 1874095860
+thrown 15 26 3 8 8 ["#6e1d04"] ........................aaaaaaaaaaaaaaaa........................
+thrown 16 30 1 12 none
+thrown 17 10 22 16 16 ["#56b91d","#f6d91b","#1db79e"] ......aaab............aaaaa...........baaca..........bbbbb...........bbbbb...........bbccc...........bbbac............bbbc............cccb............aaaa............baac............aaaba...........aaaba...........cccb............cccb............cccb......
+thrown 18 6 4 24 611 2364273215
+thrown 19 14 5 32 1069 3224994824
+thrown 20 17 22 8 8 ["#7739c5","#39a66d","#b43afb","#1df7c6"] ..aabc....ccdd...cccdd....bbaab...d.aa.....baa.....bb....aaabba.
+sizes 20 15 4054581970 38 2912464985 69 2158343687 108 2785821775 189 1378019824 301 2029732999 5 1299190311
+thrown 21 10 23 12 12 ["#1ce6cd"] a......a.........................aa.a......a........a..a....aaaaaaaaaaaaaaaaaaaaaaaaa..........a.......................................a........
+thrown 22 35 33 16 16 ["#034abe","#a218e4"] ................................................aaaaaaaaaaaaaaaabbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb................................................
+thrown 23 30 1 24 4 2913447899
+thrown 24 33 6 32 1079 1217345916
+thrown 25 23 12 8 8 ["#6eee4d"] ........................aaaaaaaaaaaaaaaa........................
+thrown 26 31 27 12 12 ["#2550c0","#0f5883"] .....aa..........bb..........ba..........bab.........bb..........ba..........ba..........ab.........baa..........bab.........bab.........bab....
+thrown 27 18 7 16 16 ["#4201df","#7a961e","#7f71e1","#a4c6cb"] ................................................................................a........bb.....aaaaccccbbbdddddaaaaccccbbbdddddaaaaccccbbbdddddaaaaccccbbbddddd................................................................................................
+thrown 28 20 33 24 591 2959875598
+thrown 29 23 9 32 1049 119947499
+thrown 30 11 23 8 8 ["#fe320c"] aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+sizes 30 15 957971501 18 1986654617 39 1791887361 78 2474002435 159 167476312 271 4073449996 5 1299190311
+thrown 31 20 4 12 12 ["#e8a8b8","#702a5f","#2f16f7","#832738","#22155d"] ............................................................abccbddebbdaabccbbdebbda............................................................
+thrown 32 8 26 16 16 ["#ed7667","#863953"] .......aa..............aa..............aa..............aa.............aaa..............aa..............aa..............aa..............bb..............bb..............bbb.............bb..............bb..............bb..............bb..............bb.......
+thrown 33 31 10 24 611 1506484528
+thrown 34 10 5 32 1059 1710682955
+thrown 35 26 21 8 8 ["#03ba12"] ........aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa........
+thrown 36 15 24 12 12 ["#0bfc45","#49aeb6","#44389b","#4b4461"] ...a.bb..........bb..........bb..........cc..........dd.b........dd.........bdd.......dbdbb...cd.....dd..........bb..........bb..........aa.....
+thrown 37 33 23 16 16 ["#5232ff","#a83cd0","#a3ac52"] ..........................aaaa..aaaaaaaaaaaaaaaabbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbcccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc..........c.....................
+thrown 38 2 30 24 4 2913447899
+thrown 39 12 23 32 1059 1507867139
+thrown 40 34 32 8 98 1256129806
+sizes 40 15 328551557 18 2873753505 59 1263726993 98 1256129806 179 2997676290 291 3574727975 5 1299190311
+thrown 41 29 25 12 179 2558211041
+thrown 42 20 40 16 291 3713680803
+thrown 43 5 22 24 591 3819032278
+thrown 44 16 34 32 1059 1499257260
+thrown 45 6 35 8 4 2913447899
+thrown 46 10 38 12 169 681722857
+thrown 47 1 10 16 4 2913447899
+thrown 48 16 16 24 611 1049498201
+thrown 49 7 10 32 1059 2103869023
+thrown 50 8 28 8 88 598310979
+sizes 50 15 4205469780 28 2822638489 39 3872854112 88 598310979 169 2677260948 281 2951974612 5 1299190311
+thrown 51 23 17 12 179 3235185399
+thrown 52 15 25 16 281 2036248844
+thrown 53 29 30 24 621 1289254324
+thrown 54 2 13 32 1059 3111413430
+thrown 55 36 12 8 78 478524507
+thrown 56 10 4 12 169 1975972992
+thrown 57 15 17 16 291 3277470681
+thrown 58 34 11 24 611 648895427
+thrown 59 38 8 32 1069 804640359
+thrown 60 7 17 8 98 196930877
+sizes 60 15 1567007842 28 3629838314 59 759276973 98 196930877 179 2573944002 291 2329306828 5 1299190311
+thrown 61 24 24 12 159 1664899327
+thrown 62 7 32 16 271 4166247518
+thrown 63 1 6 24 611 3353701725
+thrown 64 8 12 32 1059 4159485457
+thrown 65 40 30 8 88 3231391951
+thrown 66 6 37 12 159 3502582407
+thrown 67 31 16 16 271 1683351864
+thrown 68 38 1 24 601 3931016237
+thrown 69 35 23 32 1069 2548738396
+thrown 70 17 33 8 108 3146271
+sizes 70 15 731376817 28 3764823866 59 317659028 108 3146271 189 1324365964 301 1680419297 5 1299190311
+thrown 71 2 12 12 169 337176420
+thrown 72 20 38 16 271 2746122576
+thrown 73 25 3 24 4 2913447899
+thrown 74 18 39 32 1049 1544617605
+thrown 75 23 32 8 88 3631466049
+thrown 76 11 36 12 179 2972765646
+thrown 77 13 8 16 281 1208103013
+thrown 78 30 29 24 601 691747741
+thrown 79 25 13 32 1069 2918350555
+thrown 80 22 21 8 108 43076534
+sizes 80 15 3566666016 28 1285554316 59 3285094829 108 43076534 189 2538950677 301 2567887260 5 1299190311
+thrown 81 14 22 12 169 2427551655
+thrown 82 31 40 16 281 870155666
+thrown 83 15 27 24 621 750844369
+thrown 84 1 36 32 4 2913447899
+thrown 85 3 8 8 98 1568357882
+thrown 86 29 32 12 159 2052868289
+thrown 87 5 13 16 281 1611585914
+thrown 88 9 7 24 611 3676582502
+thrown 89 25 21 32 1039 2152132679
+thrown 90 20 28 8 88 921928985
+sizes 90 15 627631988 28 3041745087 49 274092386 88 921928985 169 761692203 281 2268841491 5 1299190311
+thrown 91 5 39 12 169 2806159979
+thrown 92 18 14 16 271 3023267146
+thrown 93 17 15 24 621 1200577112
+thrown 94 22 29 32 1059 863613339
+thrown 95 39 29 8 98 3330030959
+thrown 96 3 10 12 159 1294081457
+thrown 97 29 22 16 301 178522928
+thrown 98 21 4 24 591 3633535979
+thrown 99 29 16 32 1059 555853611
+thrown 100 25 19 8 88 4162689980
+sizes 100 15 2852051653 28 2534974751 49 1941235561 88 4162689980 169 3465727541 281 3933125747 5 1299190311
+thrown 101 28 23 12 189 3840763869
+thrown 102 7 27 16 271 3304962094
+thrown 103 26 38 24 601 1582996804
+thrown 104 21 23 32 1039 2650467644
+thrown 105 27 22 8 88 251557086
+thrown 106 33 2 12 159 3892814543
+thrown 107 9 32 16 281 832247736
+thrown 108 31 40 24 591 1789256880
+thrown 109 17 12 32 1069 171209978
+thrown 110 30 20 8 88 2057858634
+sizes 110 15 2608649082 28 45939187 39 1615625390 88 2057858634 169 119333651 281 3552923113 5 1299190311
+thrown 111 16 37 12 159 2385986485
+thrown 112 3 11 16 4 2913447899
+thrown 113 35 13 24 591 3896621072
+thrown 114 6 9 32 1039 2911631448
+thrown 115 19 24 8 88 1384418460
+thrown 116 26 14 12 179 1215418037
+thrown 117 37 21 16 271 468791206
+thrown 118 2 16 24 621 2560249859
+thrown 119 3 32 32 1069 247735796
+thrown 120 6 18 8 88 3802860833
+sizes 120 15 1064595249 18 2692570233 49 3422661162 88 3802860833 169 2032985538 281 2421384794 5 1299190311
+thrown 121 29 15 12 169 1894179649
+thrown 122 28 39 16 281 1054029560
+thrown 123 20 5 24 591 851435302
+thrown 124 8 8 32 1079 1974932278
+thrown 125 12 15 8 98 2778334369
+thrown 126 28 39 12 169 3780902199
+thrown 127 10 40 16 271 2412507322
+thrown 128 28 29 24 631 4090389045
+thrown 129 25 19 32 1039 2779271671
+thrown 130 25 18 8 88 3253643037
+sizes 130 15 1457273620 28 3670139709 49 1122590052 88 3253643037 169 3567170248 281 1166075085 5 1299190311
+thrown 131 32 9 12 179 4065719305
+thrown 132 12 15 16 271 2341992228
+thrown 133 10 36 24 631 1149066947
+thrown 134 7 20 32 1069 3058410490
+thrown 135 34 32 8 78 233911292
+thrown 136 17 9 12 4 2913447899
+thrown 137 29 40 16 291 1395228186
+thrown 138 10 27 24 601 2431796374
+thrown 139 15 5 32 1049 2874173839
+thrown 140 23 24 8 78 2789207453
+sizes 140 15 477799315 18 358294647 39 626181327 78 2789207453 159 2545116670 271 1185469952 5 1299190311
+thrown 141 7 36 12 159 1564924153
+thrown 142 20 29 16 301 234072635
+thrown 143 11 6 24 611 2375228882
+thrown 144 32 18 32 1049 2472371289
+thrown 145 30 24 8 88 2060189878
+thrown 146 6 34 12 179 2432909240
+thrown 147 7 35 16 301 2186320358
+thrown 148 15 23 24 621 3329357199
+thrown 149 31 15 32 1039 3532829330
+halves 8 8 ["#d62018","#1e5ac8"] ........................aaaabbbbaaaabbbb........................
+halves 12 12 ["#d62018","#1e5ac8"] ................................................aaaaaabbbbbbaaaaaabbbbbbaaaaaabbbbbbaaaaaabbbbbb................................................
+halves 16 16 ["#d62018","#1e5ac8"] ................................................................................aaaaaaaabbbbbbbbaaaaaaaabbbbbbbbaaaaaaaabbbbbbbbaaaaaaaabbbbbbbbaaaaaaaabbbbbbbbaaaaaaaabbbbbbbb................................................................................
+halves 5 5 ["#d62018","#1e5ac8"] ..........aabbb..........
+short 3 143 8 ["#5061e7"] aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+short 3 141 8 ["#000050"] aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+short 3 140 8 ["#000000"] aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+short 3 139 8 ["#000000"] aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+short 3 72 8 ["#000000"] aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+short 3 74 8 ["#000000"] aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+short 3 7 8 ["#000000"] aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+short 3 4 8 ["#000000"] aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+short 3 3 8 ["#000000"] aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+short 3 0 8 ["#000000"] aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+short 4 215 8 ["#5c70f0","#a0e0cc"] aaaaaaaaaaaaaaaaaaaaaaaabbbbaaababbbbaaaaabbbaaaaaaaaaaaaaaaaaaa
+short 4 213 8 ["#0000a0","#5c70f0","#a0e0cc"] aaabbabbaaabbbbbbbbbbbbbccccabbcaccccaaaaacccaaaaaaaaaaaaaaaaaaa
+short 4 212 8 ["#000000","#5c70f0","#a0e0cc"] aaabbabbaaabbbbbbbbbbbbbccccabbcaccccaaaaacccaaaaaaaaaaaaaaaaaaa
+short 4 211 8 ["#000000","#5c70f0","#a0e0cc"] aaabbabbaaabbbbbbbbbbbbbccccabbcaccccaaaaacccaaaaaaaaaaaaaaaaaaa
+short 4 108 8 ["#000000","#5c70f0"] aaabbabbaaabbbbbbbbbbbbbaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+short 4 110 8 ["#000000","#5c70f0"] aaabbabbaaabbbbbbbbbbbbbaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+short 4 7 8 ["#000000"] aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+short 4 4 8 ["#000000"] aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+short 4 3 8 ["#000000"] aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+short 4 0 8 ["#000000"] aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+short 11 1455 8 ["#8087e4"] aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+short 11 1453 8 ["#000080","#8087e4"] aabbbbaaabbbbbaaabbbbbaaaabbbbaaabbbbbaaabbbbbaaabbbbbaaabbbbaaa
+short 11 1452 8 ["#000000","#8087e4"] aabbbbaaabbbbbaaabbbbbaaaabbbbaaabbbbbaaabbbbbaaabbbbbaaabbbbaaa
+short 11 1451 8 ["#000000","#8087e4"] aabbbbaaabbbbbaaabbbbbaaaabbbbaaabbbbbaaabbbbbaaabbbbbaaabbbbaaa
+short 11 728 8 ["#000000","#8087e4"] aabbbbaaaabbbbaaaabbbbaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+short 11 730 8 ["#000000","#8087e4"] aabbbbaaaabbbbaaaabbbbaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+short 11 7 8 ["#000000"] aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+short 11 4 8 ["#000000"] aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+short 11 3 8 ["#000000"] aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+short 11 0 8 ["#000000"] aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+none 0 none
+none 1 none
+none 2 none
+none 3 8 ["#ffffff"] aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+none 4 8 ["#808080"] aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+none 5 none
+none 6 8 ["#c8c8c8"] ........................aaaaaaaaaaaaaaaa........................
+none 7 8 ["#c8c8c8"] ...aa......aa......aa......aa......aa......aa......aa......aa...

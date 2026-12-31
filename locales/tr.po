@@ -4535,6 +4535,7 @@ msgid "It goes with the files"
 msgstr "Dosyalarla birlikte gider"
 
 #: crates/glint-model/src/style/craft/blocks.rs crates/glint-model/src/style.rs
+#: crates/glint-studio/src/making/effects/alive/sky.rs
 msgid "Clouds"
 msgstr "Bulutlar"
 
@@ -4726,6 +4727,7 @@ msgstr "Közler"
 #. something that drifts over the window: fireflies in the night.
 #: crates/glint-model/src/style/craft/specks.rs crates/glint-model/src/style.rs
 #: crates/glint-studio/src/making/drawn/reeds.rs
+#: crates/glint-studio/src/making/effects/alive/lights.rs
 msgid "Fireflies"
 msgstr "Ateş böcekleri"
 
@@ -4807,6 +4809,7 @@ msgid "Burns out"
 msgstr "Yanıp söner"
 
 #: crates/glint-model/src/style/fill.rs
+#: crates/glint-studio/src/making/pixels/tools.rs
 msgid "Circle"
 msgstr "Daire"
 
@@ -5166,6 +5169,7 @@ msgid "Black and white"
 msgstr "Siyah beyaz"
 
 #: crates/glint-model/src/style/shader.rs
+#: crates/glint-studio/src/making/effects/alive/lights.rs
 msgid "Northern lights"
 msgstr "Kuzey ışıkları"
 
@@ -5753,6 +5757,7 @@ msgid "Pill"
 msgstr "Hap"
 
 #: crates/glint-model/src/style.rs
+#: crates/glint-studio/src/making/pixels/tools.rs
 msgid "Line"
 msgstr "Çizgi"
 
@@ -5783,6 +5788,7 @@ msgid "Windows"
 msgstr "Windows"
 
 #: crates/glint-model/src/style.rs crates/glint-model/src/wallpaper.rs
+#: crates/glint-studio/src/making/pixels/tools.rs
 msgid "Fill"
 msgstr "Doldur"
 
@@ -6021,6 +6027,7 @@ msgstr ""
 "biçiminde girin"
 
 #: crates/glint-studio/src/making/arms/charges.rs
+#: crates/glint-studio/src/making/pixels/begins.rs
 msgid "Acorn"
 msgstr "Meşe palamudu"
 
@@ -6070,6 +6077,7 @@ msgid "Eagle"
 msgstr "Kartal"
 
 #: crates/glint-studio/src/making/arms/charges.rs
+#: crates/glint-studio/src/making/pixels/begins.rs
 msgid "Fish"
 msgstr "Balık"
 
@@ -6106,10 +6114,13 @@ msgid "Crescent"
 msgstr "Hilal"
 
 #: crates/glint-studio/src/making/arms/charges.rs
+#: crates/glint-studio/src/making/pixels/begins.rs
 msgid "Crown"
 msgstr "Taç"
 
 #: crates/glint-studio/src/making/arms/charges.rs
+#: crates/glint-studio/src/making/pixels/begins.rs
+#: crates/glint-studio/src/making/pixels/tools.rs
 msgid "Snowflake"
 msgstr "Kar tanesi"
 
@@ -6118,6 +6129,7 @@ msgid "Harp"
 msgstr "Arp"
 
 #: crates/glint-studio/src/making/arms/charges.rs
+#: crates/glint-studio/src/making/pixels/begins.rs
 msgid "Heart"
 msgstr "Kalp"
 
@@ -6130,6 +6142,7 @@ msgid "Horseshoe"
 msgstr "At nalı"
 
 #: crates/glint-studio/src/making/arms/charges.rs
+#: crates/glint-studio/src/making/pixels/begins.rs
 msgid "Key"
 msgstr "Anahtar"
 
@@ -6146,6 +6159,7 @@ msgid "Ship"
 msgstr "Gemi"
 
 #: crates/glint-studio/src/making/arms/charges.rs
+#: crates/glint-studio/src/making/pixels/begins.rs
 #: crates/glint-views/src/components/menus/custom.rs
 msgid "Star"
 msgstr "Yıldız"
@@ -6727,6 +6741,98 @@ msgstr "İpliklerin genişliği"
 msgid "Threads that each one crosses"
 msgstr "Her ipliğin geçtiği iplik sayısı"
 
+#: crates/glint-studio/src/making/effects/alive/lights.rs
+msgid "Small lights that come and go, each in its own time"
+msgstr "Her biri kendi zamanında yanıp sönen küçük ışıklar"
+
+#: crates/glint-studio/src/making/effects/alive/lights.rs
+msgid "Firelight"
+msgstr "Ateş ışığı"
+
+#: crates/glint-studio/src/making/effects/alive/lights.rs
+msgid "The glow of a fire under the window, and sparks over it"
+msgstr "Pencerenin altında bir ateşin parıltısı, üstünde kıvılcımlar"
+
+#: crates/glint-studio/src/making/effects/alive/lights.rs
+msgid "Sky lanterns"
+msgstr "Dilek fenerleri"
+
+#: crates/glint-studio/src/making/effects/alive/lights.rs
+msgid "Paper lanterns that rise, near ones and far ones"
+msgstr "Kimi yakında kimi uzakta, yükselen kâğıt fenerler"
+
+#: crates/glint-studio/src/making/effects/alive/lights.rs
+msgid "Curtains of light that wander over the sky"
+msgstr "Gökyüzünde gezinen ışık perdeleri"
+
+#: crates/glint-studio/src/making/effects/alive/sky.rs
+msgid "Clouds that pass by, the near ones faster than the far ones"
+msgstr "Geçip giden bulutlar; yakındakiler uzaktakilerden daha hızlı"
+
+#: crates/glint-studio/src/making/effects/alive/sky.rs
+msgid "Birds"
+msgstr "Kuşlar"
+
+#: crates/glint-studio/src/making/effects/alive/sky.rs
+msgid "A flock on its way, and some that are late"
+msgstr "Yolunda giden bir sürü ve geride kalan birkaç kuş"
+
+#: crates/glint-studio/src/making/effects/alive/sky.rs
+msgid "Hot-air balloons"
+msgstr "Sıcak hava balonları"
+
+#: crates/glint-studio/src/making/effects/alive/sky.rs
+msgid "They float, in the theme's colors"
+msgstr "Temanın renklerinde süzülürler"
+
+#: crates/glint-studio/src/making/effects/alive/sky.rs
+msgid "Small worlds"
+msgstr "Küçük dünyalar"
+
+#: crates/glint-studio/src/making/effects/alive/sky.rs
+msgid "Planets that float, a moon with craters, and stars that twinkle"
+msgstr "Süzülen gezegenler, kraterli bir ay ve göz kırpan yıldızlar"
+
+#: crates/glint-studio/src/making/effects/alive/water.rs
+msgid "Aquarium"
+msgstr "Akvaryum"
+
+#: crates/glint-studio/src/making/effects/alive/water.rs
+msgid "Fish that swim by, both ways, with plants and bubbles"
+msgstr "İki yöne yüzen balıklar, bitkiler ve kabarcıklar"
+
+#: crates/glint-studio/src/making/effects/alive/water.rs
+msgid "Jellyfish"
+msgstr "Denizanaları"
+
+#: crates/glint-studio/src/making/effects/alive/water.rs
+msgid "They float, and shine from within"
+msgstr "Süzülür ve içten parlarlar"
+
+#: crates/glint-studio/src/making/effects/alive/wings.rs
+msgid "Butterflies"
+msgstr "Kelebekler"
+
+#: crates/glint-studio/src/making/effects/alive/wings.rs
+msgid "A few of them, in the theme's colors"
+msgstr "Temanın renklerinde birkaç tane"
+
+#: crates/glint-studio/src/making/effects/alive/wings.rs
+msgid "Paper planes"
+msgstr "Kâğıt uçaklar"
+
+#: crates/glint-studio/src/making/effects/alive/wings.rs
+msgid "Folded from paper, and on their way across the window"
+msgstr "Kâğıttan katlanmış, pencereyi boydan boya geçiyorlar"
+
+#: crates/glint-studio/src/making/effects/alive/wings.rs
+msgid "The little train"
+msgstr "Küçük tren"
+
+#: crates/glint-studio/src/making/effects/alive/wings.rs
+msgid "It goes by along the folder's header, with its lights on"
+msgstr "Işıkları yanık, klasör başlığı boyunca geçer"
+
 #: crates/glint-studio/src/making/effects/light.rs
 msgid "At dusk"
 msgstr "Alacakaranlıkta"
@@ -7277,6 +7383,126 @@ msgstr "Yalnızca tek renk"
 #: crates/glint-studio/src/making/photo.rs
 msgid "Behind glass"
 msgstr "Cam arkasında"
+
+#: crates/glint-studio/src/making/pixels/begins.rs
+msgid "Moon"
+msgstr "Ay"
+
+#: crates/glint-studio/src/making/pixels/begins.rs
+msgid "Lightning"
+msgstr "Şimşek"
+
+#: crates/glint-studio/src/making/pixels/begins.rs
+msgid "Flame"
+msgstr "Alev"
+
+#: crates/glint-studio/src/making/pixels/begins.rs
+msgid "Gem"
+msgstr "Mücevher"
+
+#: crates/glint-studio/src/making/pixels/begins.rs
+msgid "Sword"
+msgstr "Kılıç"
+
+#: crates/glint-studio/src/making/pixels/begins.rs
+msgid "Dice"
+msgstr "Zar"
+
+#: crates/glint-studio/src/making/pixels/begins.rs
+msgid "Rocket"
+msgstr "Roket"
+
+#: crates/glint-studio/src/making/pixels/begins.rs
+msgid "Planet"
+msgstr "Gezegen"
+
+#: crates/glint-studio/src/making/pixels/begins.rs
+msgid "Leaf"
+msgstr "Yaprak"
+
+#: crates/glint-studio/src/making/pixels/begins.rs
+msgid "Flower"
+msgstr "Çiçek"
+
+#: crates/glint-studio/src/making/pixels/begins.rs
+msgid "Cactus"
+msgstr "Kaktüs"
+
+#: crates/glint-studio/src/making/pixels/begins.rs
+msgid "Mushroom"
+msgstr "Mantar"
+
+#: crates/glint-studio/src/making/pixels/begins.rs
+msgid "Cherries"
+msgstr "Kirazlar"
+
+#: crates/glint-studio/src/making/pixels/begins.rs
+msgid "Cup"
+msgstr "Fincan"
+
+#: crates/glint-studio/src/making/pixels/begins.rs
+msgid "Umbrella"
+msgstr "Şemsiye"
+
+#: crates/glint-studio/src/making/pixels/begins.rs
+msgid "Cassette"
+msgstr "Kaset"
+
+#: crates/glint-studio/src/making/pixels/begins.rs
+msgid "Game controller"
+msgstr "Oyun kolu"
+
+#: crates/glint-studio/src/making/pixels/begins.rs
+msgid "Robot"
+msgstr "Robot"
+
+#: crates/glint-studio/src/making/pixels/begins.rs
+msgid "Ghost"
+msgstr "Hayalet"
+
+#: crates/glint-studio/src/making/pixels/begins.rs
+msgid "Cat"
+msgstr "Kedi"
+
+#: crates/glint-studio/src/making/pixels/begins.rs
+msgid "Paw"
+msgstr "Pati"
+
+#: crates/glint-studio/src/making/pixels/begins.rs
+msgid "Frog"
+msgstr "Kurbağa"
+
+#: crates/glint-studio/src/making/pixels/begins.rs
+msgid "Whale"
+msgstr "Balina"
+
+#: crates/glint-studio/src/making/pixels/tools.rs
+msgid "No mirror"
+msgstr "Aynalama yok"
+
+#: crates/glint-studio/src/making/pixels/tools.rs
+msgid "Two halves"
+msgstr "İki yarım"
+
+#: crates/glint-studio/src/making/pixels/tools.rs
+msgid "Four quarters"
+msgstr "Dört çeyrek"
+
+#: crates/glint-studio/src/making/pixels/tools.rs
+msgid "Pinwheel"
+msgstr "Fırıldak"
+
+#: crates/glint-studio/src/making/pixels/tools.rs
+msgid "Pen"
+msgstr "Kalem"
+
+#: crates/glint-studio/src/making/pixels/tools.rs
+msgid "Eraser"
+msgstr "Silgi"
+
+#: crates/glint-studio/src/making/pixels/tools.rs
+msgid "Rectangle"
+msgstr "Dikdörtgen"
 
 #: crates/glint-studio/src/making/take.rs
 msgid "Windows Terminal"

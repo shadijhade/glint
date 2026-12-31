@@ -1,0 +1,2144 @@
+far 0	false
+far 25	false
+far 25.0001	true
+far -25	false
+far -26	true
+far 180	true
+colors unnamed still	39:1336463814
+colors unnamed turn 90	234:3262364163
+colors unnamed turn -14	234:1113322329
+colors unnamed apart 60	106:1765114324
+colors unnamed warmth 1.5	234:1637290912
+colors unnamed warmth -1.5	234:129064686
+colors unnamed light 1.2	143:796436450
+colors unnamed light -1.2	142:866745261
+colors unnamed tint 1.4	176:1001685740
+colors unnamed tint -1.4	158:1163414797
+colors unnamed strength 0.9	144:4136710857
+colors unnamed strength -0.9	144:1233774339
+colors unnamed contrast 1.2	140:4259824483
+colors unnamed contrast -1.2	140:3730192130
+colors unnamed blend	142:666848862
+colors unnamed gone	106:665974426
+colors unnamed any 1	252:3206659012
+colors unnamed any 2	234:884345608
+colors unnamed any 3	252:1530933565
+colors unnamed any 4	178:404325332
+colors unnamed any 5	270:1702464941
+drawings unnamed 0 127	39:1336463814
+drawings unnamed 70 127	39:1336463814
+drawings unnamed -150 127	39:1336463814
+drawings unnamed 33 5	39:1336463814
+drawings unnamed 120 57	39:1336463814
+colors bay still	537:2271860490
+colors bay turn 90	575:3389357460
+colors bay turn -14	575:775356928
+colors bay apart 60	537:2915484303
+colors bay warmth 1.5	575:2798014534
+colors bay warmth -1.5	575:1621102562
+colors bay light 1.2	556:2501361816
+colors bay light -1.2	537:1026476495
+colors bay tint 1.4	537:562007093
+colors bay tint -1.4	537:3871493334
+colors bay strength 0.9	575:918546505
+colors bay strength -0.9	575:2724133585
+colors bay contrast 1.2	537:2706990090
+colors bay contrast -1.2	537:2642807595
+colors bay blend	555:3351591272
+colors bay gone	519:2830305482
+colors bay any 6	575:52648961
+colors bay any 7	594:1782950769
+colors bay any 8	575:2031543292
+colors bay any 9	591:65129671
+colors bay any 10	576:944516495
+drawings bay 0 127	537:2271860490
+drawings bay 70 127	537:2202098448
+drawings bay -150 127	537:36212768
+drawings bay 33 10	537:2271860490
+drawings bay 120 114	537:3182182635
+colors ember still	395:1083962306
+colors ember turn 90	414:2928838555
+colors ember turn -14	414:3798950878
+colors ember apart 60	395:3913131407
+colors ember warmth 1.5	414:2340220638
+colors ember warmth -1.5	414:1431206324
+colors ember light 1.2	395:3920175153
+colors ember light -1.2	395:1694495452
+colors ember tint 1.4	395:2357454465
+colors ember tint -1.4	395:543099269
+colors ember strength 0.9	414:4217771679
+colors ember strength -0.9	414:3513896315
+colors ember contrast 1.2	395:2547774103
+colors ember contrast -1.2	395:2537038901
+colors ember blend	413:3718168835
+colors ember gone	395:1083962306
+colors ember any 11	414:1780952406
+colors ember any 12	414:2869031943
+colors ember any 13	414:66233185
+colors ember any 14	414:135309939
+colors ember any 15	414:517504010
+drawings ember 0 127	395:1083962306
+drawings ember 70 127	395:2300934115
+drawings ember -150 127	395:3124958963
+drawings ember 33 15	395:2401431523
+drawings ember 120 43	395:92474064
+colors den still	202:2860097797
+colors den turn 90	221:4019086419
+colors den turn -14	221:2036042653
+colors den apart 60	202:2218672850
+colors den warmth 1.5	221:3012269983
+colors den warmth -1.5	221:107795420
+colors den light 1.2	202:3609957817
+colors den light -1.2	202:66338373
+colors den tint 1.4	202:1207205050
+colors den tint -1.4	202:1579815215
+colors den strength 0.9	221:574131447
+colors den strength -0.9	221:3457342542
+colors den contrast 1.2	202:1214992748
+colors den contrast -1.2	202:283203692
+colors den blend	220:2130117332
+colors den gone	202:2860097797
+colors den any 16	221:2352170052
+colors den any 17	239:213315923
+colors den any 18	202:156252774
+colors den any 19	232:2318103027
+colors den any 20	221:3036878948
+drawings den 0 127	202:2860097797
+drawings den 70 127	202:2860097797
+drawings den -150 127	202:2860097797
+drawings den 33 20	202:2860097797
+drawings den 120 100	202:2860097797
+colors ship still	458:3170180406
+colors ship turn 90	496:1180274624
+colors ship turn -14	496:62416972
+colors ship apart 60	458:1570422311
+colors ship warmth 1.5	496:3788702754
+colors ship warmth -1.5	496:1331347262
+colors ship light 1.2	477:2215301980
+colors ship light -1.2	458:2561398255
+colors ship tint 1.4	458:772563797
+colors ship tint -1.4	458:2069482258
+colors ship strength 0.9	496:2580662705
+colors ship strength -0.9	496:1974981529
+colors ship contrast 1.2	458:2103569550
+colors ship contrast -1.2	458:2169606963
+colors ship blend	476:2411555060
+colors ship gone	440:24990286
+colors ship any 21	496:3633340919
+colors ship any 22	478:1939102857
+colors ship any 23	496:1684658162
+colors ship any 24	496:3818220277
+colors ship any 25	497:3330506401
+drawings ship 0 127	458:3170180406
+drawings ship 70 127	458:3171028580
+drawings ship -150 127	458:2054543748
+drawings ship 33 25	458:3170180406
+drawings ship 120 29	458:3170180406
+colors raft still	495:487679661
+colors raft turn 90	514:1424433199
+colors raft turn -14	514:1552453293
+colors raft apart 60	495:3609122806
+colors raft warmth 1.5	514:2113941079
+colors raft warmth -1.5	514:3948737393
+colors raft light 1.2	495:567104124
+colors raft light -1.2	495:2635223591
+colors raft tint 1.4	495:1304468692
+colors raft tint -1.4	495:3850340208
+colors raft strength 0.9	514:1901064278
+colors raft strength -0.9	514:834892280
+colors raft contrast 1.2	495:817801002
+colors raft contrast -1.2	495:1142665496
+colors raft blend	513:1342897398
+colors raft gone	495:487679661
+colors raft any 26	514:1621979530
+colors raft any 27	514:3772906377
+colors raft any 28	514:2572915405
+colors raft any 29	532:290272389
+colors raft any 30	514:1846075257
+drawings raft 0 127	495:487679661
+drawings raft 70 127	495:557750808
+drawings raft -150 127	495:2474018141
+drawings raft 33 30	495:82920504
+drawings raft 120 86	495:3518951607
+colors port still	2367:1206206863
+colors port turn 90	2386:3656552764
+colors port turn -14	2386:1028978981
+colors port apart 60	2386:1580332322
+colors port warmth 1.5	2386:697202638
+colors port warmth -1.5	2386:1059412270
+colors port light 1.2	2367:1112765903
+colors port light -1.2	2367:3696616894
+colors port tint 1.4	2367:1992481247
+colors port tint -1.4	2367:1588261046
+colors port strength 0.9	2386:1853809919
+colors port strength -0.9	2386:4038809403
+colors port contrast 1.2	2367:513948778
+colors port contrast -1.2	2367:3886569354
+colors port blend	2385:1081271972
+colors port gone	2349:1013708056
+colors port any 31	2386:1915801263
+colors port any 32	2368:182230235
+colors port any 33	2368:2353743069
+colors port any 34	2386:3731994208
+colors port any 35	2386:1212087941
+drawings port 0 127	2367:1206206863
+drawings port 70 127	2373:3364374318
+drawings port -150 127	2373:3167768867
+drawings port 33 35	2373:3622709778
+drawings port 120 15	2373:3000894399
+colors dock still	1141:4244923283
+colors dock turn 90	1250:2237114189
+colors dock turn -14	1250:1742106650
+colors dock apart 60	1160:2275870918
+colors dock warmth 1.5	1196:1800710024
+colors dock warmth -1.5	1250:1890433731
+colors dock light 1.2	1178:904334608
+colors dock light -1.2	1268:53021696
+colors dock tint 1.4	1212:1988195883
+colors dock tint -1.4	1212:2089921240
+colors dock strength 0.9	1198:2420685098
+colors dock strength -0.9	1198:1125931180
+colors dock contrast 1.2	1175:977880707
+colors dock contrast -1.2	1210:50386626
+colors dock blend	1321:3301062054
+colors dock gone	1160:1735757753
+colors dock any 36	1250:3809001654
+colors dock any 37	1337:2668586664
+colors dock any 38	1250:869243879
+colors dock any 39	1231:2152239465
+colors dock any 40	1175:2883035778
+drawings dock 0 127	1141:4244923283
+drawings dock 70 127	1147:4177080187
+drawings dock -150 127	1147:1066498677
+drawings dock 33 40	1141:4244923283
+drawings dock 120 72	1141:2450511593
+colors gray still	166:2563917934
+colors gray turn 90	185:175409710
+colors gray turn -14	185:210192110
+colors gray apart 60	166:2563917934
+colors gray warmth 1.5	185:3658523810
+colors gray warmth -1.5	185:3406965734
+colors gray light 1.2	166:3703991559
+colors gray light -1.2	166:1932480793
+colors gray tint 1.4	166:1328750452
+colors gray tint -1.4	166:2563917934
+colors gray strength 0.9	185:792555311
+colors gray strength -0.9	185:4115111582
+colors gray contrast 1.2	166:1167146405
+colors gray contrast -1.2	166:1140043048
+colors gray blend	184:3758045860
+colors gray gone	166:2563917934
+colors gray any 41	185:740840649
+colors gray any 42	185:3325715814
+colors gray any 43	203:3729557229
+colors gray any 44	185:3185209534
+colors gray any 45	196:280043325
+drawings gray 0 127	166:2563917934
+drawings gray 70 127	166:2563917934
+drawings gray -150 127	166:2563917934
+drawings gray 33 45	166:2563917934
+drawings gray 120 1	166:2563917934
+colors terminal still	479:3175902835
+colors terminal turn 90	479:3074011428
+colors terminal turn -14	479:2698080997
+colors terminal apart 60	479:2097427049
+colors terminal warmth 1.5	479:3175902835
+colors terminal warmth -1.5	479:2525113755
+colors terminal light 1.2	479:2709030004
+colors terminal light -1.2	479:989551108
+colors terminal tint 1.4	479:3175902835
+colors terminal tint -1.4	479:106470481
+colors terminal strength 0.9	479:1347682412
+colors terminal strength -0.9	479:1101815992
+colors terminal contrast 1.2	479:3440010333
+colors terminal contrast -1.2	479:1221694961
+colors terminal blend	497:3492340782
+colors terminal gone	479:3175902835
+colors terminal any 46	479:4087867253
+colors terminal any 47	479:308938587
+colors terminal any 48	479:135791751
+colors terminal any 49	479:2184530427
+colors terminal any 50	479:186734799
+drawings terminal 0 127	479:3175902835
+drawings terminal 70 127	479:3175902835
+drawings terminal -150 127	479:3175902835
+drawings terminal 33 50	479:3175902835
+drawings terminal 120 58	479:3175902835
+colors shelf still	538:3225520859
+colors shelf turn 90	576:1332684351
+colors shelf turn -14	576:1401795306
+colors shelf apart 60	557:1138455381
+colors shelf warmth 1.5	576:2938692280
+colors shelf warmth -1.5	576:2192170688
+colors shelf light 1.2	538:1915941260
+colors shelf light -1.2	538:569919832
+colors shelf tint 1.4	538:713754901
+colors shelf tint -1.4	538:1822335508
+colors shelf strength 0.9	576:2650012286
+colors shelf strength -0.9	576:1339031867
+colors shelf contrast 1.2	538:3493115436
+colors shelf contrast -1.2	538:1659388094
+colors shelf blend	574:1977985369
+colors shelf gone	538:677093703
+colors shelf any 51	612:2433492353
+colors shelf any 52	576:2216982766
+colors shelf any 53	610:3105061604
+colors shelf any 54	608:1915914445
+colors shelf any 55	576:2293697603
+drawings shelf 0 127	538:3225520859
+drawings shelf 70 127	538:3225520859
+drawings shelf -150 127	538:3225520859
+drawings shelf 33 55	538:3225520859
+drawings shelf 120 115	538:3225520859
+colors odd still	337:347388449
+colors odd turn 90	483:302218021
+colors odd turn -14	483:2995791964
+colors odd apart 60	355:345505734
+colors odd warmth 1.5	483:3346343839
+colors odd warmth -1.5	483:3038400932
+colors odd light 1.2	411:4271476436
+colors odd light -1.2	392:4288329180
+colors odd tint 1.4	426:3778368504
+colors odd tint -1.4	426:2974133217
+colors odd strength 0.9	393:1557623696
+colors odd strength -0.9	393:2735854546
+colors odd contrast 1.2	408:915052311
+colors odd contrast -1.2	408:1554493830
+colors odd blend	410:2600491722
+colors odd gone	374:3566208610
+colors odd any 56	483:211569693
+colors odd any 57	483:685683663
+colors odd any 58	483:494114737
+colors odd any 59	466:1108351340
+colors odd any 60	483:3628538920
+drawings odd 0 127	337:347388449
+drawings odd 70 127	337:347388449
+drawings odd -150 127	337:347388449
+drawings odd 33 60	337:347388449
+drawings odd 120 44	337:347388449
+colors poster still	587:3420912749
+colors poster turn 90	606:3688170489
+colors poster turn -14	606:3657051844
+colors poster apart 60	587:2480446501
+colors poster warmth 1.5	606:1101753027
+colors poster warmth -1.5	606:3407293617
+colors poster light 1.2	587:1456018777
+colors poster light -1.2	587:4092991958
+colors poster tint 1.4	587:2918914249
+colors poster tint -1.4	587:701889153
+colors poster strength 0.9	606:3335960096
+colors poster strength -0.9	606:2873116300
+colors poster contrast 1.2	587:2045589815
+colors poster contrast -1.2	587:2715443717
+colors poster blend	605:556437837
+colors poster gone	587:2837346875
+colors poster any 61	606:1855231696
+colors poster any 62	606:1365836170
+colors poster any 63	606:2392509921
+colors poster any 64	606:2667456485
+colors poster any 65	587:1015333254
+drawings poster 0 127	587:3420912749
+drawings poster 70 127	587:3420912749
+drawings poster -150 127	587:3420912749
+drawings poster 33 65	587:3420912749
+drawings poster 120 101	587:3420912749
+colors olive still	291:428607506
+colors olive turn 90	310:1063936999
+colors olive turn -14	310:1432561039
+colors olive apart 60	310:4291110127
+colors olive warmth 1.5	310:2962760490
+colors olive warmth -1.5	310:150621695
+colors olive light 1.2	310:1643505603
+colors olive light -1.2	291:3869103849
+colors olive tint 1.4	291:2622879631
+colors olive tint -1.4	291:156408355
+colors olive strength 0.9	310:3856072764
+colors olive strength -0.9	310:2473011211
+colors olive contrast 1.2	291:3903449059
+colors olive contrast -1.2	291:1481509031
+colors olive blend	298:1535051216
+colors olive gone	280:4016545496
+colors olive any 66	299:1344096589
+colors olive any 67	310:1097552290
+colors olive any 68	318:4057780355
+colors olive any 69	317:2703652508
+colors olive any 70	299:3850312295
+drawings olive 0 127	291:428607506
+drawings olive 70 127	291:428607506
+drawings olive -150 127	291:428607506
+drawings olive 33 70	291:428607506
+drawings olive 120 30	291:428607506
+colors moss still	281:1186458849
+colors moss turn 90	384:3574469486
+colors moss turn -14	384:3996520628
+colors moss apart 60	329:1540710721
+colors moss warmth 1.5	384:2570066281
+colors moss warmth -1.5	384:686176553
+colors moss light 1.2	329:3733964019
+colors moss light -1.2	328:1776993345
+colors moss tint 1.4	345:2362596021
+colors moss tint -1.4	327:2475638624
+colors moss strength 0.9	348:2793723513
+colors moss strength -0.9	348:3719458997
+colors moss contrast 1.2	327:2010494286
+colors moss contrast -1.2	327:859613521
+colors moss blend	335:1617822009
+colors moss gone	299:3182418917
+colors moss any 71	386:1381262187
+colors moss any 72	427:2704135671
+colors moss any 73	402:3134932216
+colors moss any 74	413:4189457526
+colors moss any 75	327:654782280
+drawings moss 0 127	281:1186458849
+drawings moss 70 127	281:1186458849
+drawings moss -150 127	281:1186458849
+drawings moss 33 75	281:1186458849
+drawings moss 120 87	281:1186458849
+colors plain still	44:3855310780
+colors plain turn 90	239:4088146965
+colors plain turn -14	239:1573376187
+colors plain apart 60	111:2336896078
+colors plain warmth 1.5	239:2830227806
+colors plain warmth -1.5	239:672533688
+colors plain light 1.2	148:1135346900
+colors plain light -1.2	147:2501552287
+colors plain tint 1.4	181:3999981510
+colors plain tint -1.4	163:3887514367
+colors plain strength 0.9	149:3590007899
+colors plain strength -0.9	149:737112517
+colors plain contrast 1.2	145:3796453229
+colors plain contrast -1.2	145:1175749968
+colors plain blend	147:3749491796
+colors plain gone	111:3325667972
+colors plain any 76	181:2001585403
+colors plain any 77	239:2037255387
+colors plain any 78	257:2078785165
+colors plain any 79	257:943511468
+colors plain any 80	239:2996702558
+drawings plain 0 127	44:3855310780
+drawings plain 70 127	44:3855310780
+drawings plain -150 127	44:3855310780
+drawings plain 33 80	44:3855310780
+drawings plain 120 16	44:3855310780
+colors harbor still	657:1591196757
+colors harbor turn 90	695:1754254854
+colors harbor turn -14	695:882110272
+colors harbor apart 60	657:383044880
+colors harbor warmth 1.5	695:1665535377
+colors harbor warmth -1.5	695:2366519654
+colors harbor light 1.2	676:2307065214
+colors harbor light -1.2	657:2643988696
+colors harbor tint 1.4	657:959515475
+colors harbor tint -1.4	657:4079812103
+colors harbor strength 0.9	695:1715331150
+colors harbor strength -0.9	695:1451887548
+colors harbor contrast 1.2	657:3493789459
+colors harbor contrast -1.2	657:4165137747
+colors harbor blend	657:546268725
+colors harbor gone	621:288482244
+colors harbor any 81	695:2982172712
+colors harbor any 82	695:1238446701
+colors harbor any 83	659:1347458381
+colors harbor any 84	659:293614442
+colors harbor any 85	695:3952186451
+drawings harbor 0 127	657:1591196757
+drawings harbor 70 127	657:1591196757
+drawings harbor -150 127	657:1591196757
+drawings harbor 33 85	657:1591196757
+drawings harbor 120 73	657:1591196757
+colors night still	115:2247149471
+colors night turn 90	169:1453421503
+colors night turn -14	169:1839160566
+colors night apart 60	134:1546124254
+colors night warmth 1.5	169:3907541638
+colors night warmth -1.5	169:1145054976
+colors night light 1.2	133:1450347383
+colors night light -1.2	133:3725995345
+colors night tint 1.4	150:3167923436
+colors night tint -1.4	150:3252089042
+colors night strength 0.9	134:1758463127
+colors night strength -0.9	134:2204165238
+colors night contrast 1.2	132:2527271971
+colors night contrast -1.2	132:3832648473
+colors night blend	133:2806161221
+colors night gone	115:2247149471
+colors night any 86	169:1476296685
+colors night any 87	187:586335665
+colors night any 88	169:1091091325
+colors night any 89	169:63387192
+colors night any 90	152:582825540
+drawings night 0 127	115:2247149471
+drawings night 70 127	115:2247149471
+drawings night -150 127	115:2247149471
+drawings night 33 90	115:2247149471
+drawings night 120 2	115:2247149471
+colors open still	670:1764046232
+colors open turn 90	708:716579889
+colors open turn -14	708:107203417
+colors open apart 60	795:1533151624
+colors open warmth 1.5	708:4045790707
+colors open warmth -1.5	814:2994977432
+colors open light 1.2	689:1409982131
+colors open light -1.2	814:2744003601
+colors open tint 1.4	795:2578584683
+colors open tint -1.4	795:3154155677
+colors open strength 0.9	814:217701888
+colors open strength -0.9	814:165488615
+colors open contrast 1.2	814:1161691520
+colors open contrast -1.2	670:1285997446
+colors open blend	795:3463883359
+colors open gone	634:2705153839
+colors open any 91	704:834830171
+colors open any 92	836:1266892703
+colors open any 93	833:4015128915
+colors open any 94	850:1382922937
+colors open any 95	727:2637962550
+drawings open 0 127	670:1764046232
+drawings open 70 127	670:1764046232
+drawings open -150 127	670:1764046232
+drawings open 33 95	670:1764046232
+drawings open 120 59	670:1764046232
+colors every still	1338:1679516870
+colors every turn 90	1338:3937440519
+colors every turn -14	1338:2070217534
+colors every apart 60	1338:3135879636
+colors every warmth 1.5	1338:619942649
+colors every warmth -1.5	1338:4145228271
+colors every light 1.2	1320:3618154614
+colors every light -1.2	1338:3319327960
+colors every tint 1.4	1338:1412541053
+colors every tint -1.4	1338:1581615356
+colors every strength 0.9	1338:2517345878
+colors every strength -0.9	1338:609437029
+colors every contrast 1.2	1338:1646041902
+colors every contrast -1.2	1338:1526692187
+colors every blend	1338:1962947021
+colors every gone	1302:2670615931
+colors every any 96	1338:3411066882
+colors every any 97	1338:3664455242
+colors every any 98	1291:2875611282
+colors every any 99	1338:2986690328
+colors every any 100	1302:115653349
+drawings every 0 127	1338:1679516870
+drawings every 70 127	1338:1679516870
+drawings every -150 127	1338:1679516870
+drawings every 33 100	1338:1679516870
+drawings every 120 116	1338:1679516870
+colors dunes still	89:2920347876
+colors dunes turn 90	274:2438820246
+colors dunes turn -14	274:2775972748
+colors dunes apart 60	146:1716348901
+colors dunes warmth 1.5	274:3437007069
+colors dunes warmth -1.5	274:2312482995
+colors dunes light 1.2	183:1563991057
+colors dunes light -1.2	182:1273861228
+colors dunes tint 1.4	216:950703461
+colors dunes tint -1.4	198:2283302288
+colors dunes strength 0.9	184:4059889036
+colors dunes strength -0.9	184:3798397378
+colors dunes contrast 1.2	180:2575531970
+colors dunes contrast -1.2	180:3072328119
+colors dunes blend	182:1995541131
+colors dunes gone	146:2575544491
+colors dunes any 101	220:4207646276
+colors dunes any 102	328:2801793194
+colors dunes any 103	274:1500734184
+colors dunes any 104	292:2536301195
+colors dunes any 105	293:4211733731
+drawings dunes 0 127	89:2920347876
+drawings dunes 70 127	89:2920347876
+drawings dunes -150 127	89:2920347876
+drawings dunes 33 105	89:2920347876
+drawings dunes 120 45	89:2920347876
+colors levels still	630:3142062468
+colors levels turn 90	777:3186010498
+colors levels turn -14	777:1540717289
+colors levels apart 60	668:2795369400
+colors levels warmth 1.5	777:425062810
+colors levels warmth -1.5	777:591521291
+colors levels light 1.2	667:1705692791
+colors levels light -1.2	667:377678141
+colors levels tint 1.4	701:995673946
+colors levels tint -1.4	701:2983981466
+colors levels strength 0.9	706:1453856441
+colors levels strength -0.9	706:4085386596
+colors levels contrast 1.2	683:2553100883
+colors levels contrast -1.2	683:3981078560
+colors levels blend	685:1841698021
+colors levels gone	649:3364113739
+colors levels any 106	777:3334500945
+colors levels any 107	777:4217265374
+colors levels any 108	777:530509423
+colors levels any 109	777:2163213078
+colors levels any 110	739:2594334222
+drawings levels 0 127	630:3142062468
+drawings levels 70 127	630:3142062468
+drawings levels -150 127	630:3142062468
+drawings levels 33 110	630:3142062468
+drawings levels 120 102	630:3142062468
+colors mixed still	415:678376198
+colors mixed turn 90	666:3243580291
+colors mixed turn -14	666:1673661467
+colors mixed apart 60	666:1333763550
+colors mixed warmth 1.5	666:3695756293
+colors mixed warmth -1.5	666:974831768
+colors mixed light 1.2	628:2899743876
+colors mixed light -1.2	628:427987464
+colors mixed tint 1.4	628:366940842
+colors mixed tint -1.4	628:3217016641
+colors mixed strength 0.9	666:3533328673
+colors mixed strength -0.9	666:3251028200
+colors mixed contrast 1.2	628:424472686
+colors mixed contrast -1.2	628:1577902388
+colors mixed blend	664:618017165
+colors mixed gone	628:2587662333
+colors mixed any 111	628:2897243315
+colors mixed any 112	666:3212221766
+colors mixed any 113	702:1479217415
+colors mixed any 114	666:1673801291
+colors mixed any 115	666:3175925351
+drawings mixed 0 127	415:678376198
+drawings mixed 70 127	415:678376198
+drawings mixed -150 127	415:678376198
+drawings mixed 33 115	415:678376198
+drawings mixed 120 31	415:678376198
+colors morning still	699:326068165
+colors morning turn 90	699:3499141275
+colors morning turn -14	699:640276700
+colors morning apart 60	699:4157042303
+colors morning warmth 1.5	699:3331587562
+colors morning warmth -1.5	699:1810761298
+colors morning light 1.2	699:1398118724
+colors morning light -1.2	699:2849782292
+colors morning tint 1.4	699:2456419568
+colors morning tint -1.4	699:1388355844
+colors morning strength 0.9	699:3256012282
+colors morning strength -0.9	699:249471416
+colors morning contrast 1.2	699:37159661
+colors morning contrast -1.2	699:1894427467
+colors morning blend	706:3731593640
+colors morning gone	688:267385941
+colors morning any 116	705:2594449495
+colors morning any 117	699:2324534034
+colors morning any 118	699:2729500151
+colors morning any 119	699:3315485327
+colors morning any 120	699:1936476680
+drawings morning 0 127	699:326068165
+drawings morning 70 127	699:326068165
+drawings morning -150 127	699:326068165
+drawings morning 33 120	699:326068165
+drawings morning 120 88	699:326068165
+colors noon still	720:2727298359
+colors noon turn 90	720:3839245301
+colors noon turn -14	720:154628444
+colors noon apart 60	720:1589254525
+colors noon warmth 1.5	720:3057396409
+colors noon warmth -1.5	720:160370173
+colors noon light 1.2	720:2033121172
+colors noon light -1.2	720:1608948885
+colors noon tint 1.4	720:2831861430
+colors noon tint -1.4	720:1467856605
+colors noon strength 0.9	720:38514887
+colors noon strength -0.9	720:2443783288
+colors noon contrast 1.2	720:3389006745
+colors noon contrast -1.2	720:1945116622
+colors noon blend	727:1688082402
+colors noon gone	709:84392894
+colors noon any 121	727:802389565
+colors noon any 122	709:1042994360
+colors noon any 123	709:2397607306
+colors noon any 124	720:2830674070
+colors noon any 125	720:3443254684
+drawings noon 0 127	720:2727298359
+drawings noon 70 127	720:2727298359
+drawings noon -150 127	720:2727298359
+drawings noon 33 125	720:2727298359
+drawings noon 120 17	720:2727298359
+colors evening still	724:2324811537
+colors evening turn 90	724:207529345
+colors evening turn -14	724:2476696311
+colors evening apart 60	724:3550008202
+colors evening warmth 1.5	724:2966868018
+colors evening warmth -1.5	724:4284697910
+colors evening light 1.2	724:3744527486
+colors evening light -1.2	724:1270822265
+colors evening tint 1.4	724:121004670
+colors evening tint -1.4	724:1900434295
+colors evening strength 0.9	724:398840328
+colors evening strength -0.9	724:2621630107
+colors evening contrast 1.2	724:2557901082
+colors evening contrast -1.2	724:2608749250
+colors evening blend	731:2027378661
+colors evening gone	713:2610768737
+colors evening any 126	731:2050364210
+colors evening any 127	731:2680710338
+colors evening any 128	731:65825369
+colors evening any 129	724:662761730
+colors evening any 130	724:2847455846
+drawings evening 0 127	724:2324811537
+drawings evening 70 127	724:2324811537
+drawings evening -150 127	724:2324811537
+drawings evening 33 2	724:2324811537
+drawings evening 120 74	724:2324811537
+colors late still	717:3253930933
+colors late turn 90	717:3381216979
+colors late turn -14	717:2559566077
+colors late apart 60	717:2544693065
+colors late warmth 1.5	717:570170694
+colors late warmth -1.5	717:4242554561
+colors late light 1.2	717:504567655
+colors late light -1.2	717:3493062953
+colors late tint 1.4	717:2319449140
+colors late tint -1.4	717:1971124833
+colors late strength 0.9	717:579908256
+colors late strength -0.9	717:2754915021
+colors late contrast 1.2	717:4005543058
+colors late contrast -1.2	717:2333857133
+colors late blend	724:1120641346
+colors late gone	706:3390513113
+colors late any 131	717:1867385810
+colors late any 132	706:2310558124
+colors late any 133	717:3544113817
+colors late any 134	706:3514487738
+colors late any 135	717:3786524608
+drawings late 0 127	717:3253930933
+drawings late 70 127	717:3253930933
+drawings late -150 127	717:3253930933
+drawings late 33 7	717:3253930933
+drawings late 120 3	717:3253930933
+colors arms still	10668:3336064622
+colors arms turn 90	10668:2832579676
+colors arms turn -14	10668:2311862559
+colors arms apart 60	10668:3173180365
+colors arms warmth 1.5	10668:3175047644
+colors arms warmth -1.5	10668:3177571284
+colors arms light 1.2	10668:2798596036
+colors arms light -1.2	10668:3085020738
+colors arms tint 1.4	10668:4016208212
+colors arms tint -1.4	10668:1963105468
+colors arms strength 0.9	10668:706219195
+colors arms strength -0.9	10668:432552475
+colors arms contrast 1.2	10668:4076367568
+colors arms contrast -1.2	10668:2493059021
+colors arms blend	10682:2148993638
+colors arms gone	10646:133369515
+colors arms any 136	10668:354960552
+colors arms any 137	10668:40515111
+colors arms any 138	10668:3648246067
+colors arms any 139	10668:2526249857
+colors arms any 140	10682:1935071965
+drawings arms 0 127	10668:3336064622
+drawings arms 70 127	10668:316201122
+drawings arms -150 127	10668:283756369
+drawings arms 33 12	10668:3336064622
+drawings arms 120 60	10668:3336064622
+colors house still	5260:1734881581
+colors house turn 90	5260:1652685786
+colors house turn -14	5260:1557923544
+colors house apart 60	5260:3916971799
+colors house warmth 1.5	5260:541692064
+colors house warmth -1.5	5260:3048993929
+colors house light 1.2	5260:1292262252
+colors house light -1.2	5260:2567201488
+colors house tint 1.4	5260:3166815981
+colors house tint -1.4	5260:562913339
+colors house strength 0.9	5260:1837787581
+colors house strength -0.9	5260:1678442955
+colors house contrast 1.2	5260:2789195075
+colors house contrast -1.2	5260:2842336860
+colors house blend	5274:584171924
+colors house gone	5238:2603029575
+colors house any 141	5260:3809968459
+colors house any 142	5270:2584767048
+colors house any 143	5260:1792447018
+colors house any 144	5260:2945964462
+colors house any 145	5238:45221754
+drawings house 0 127	5260:1734881581
+drawings house 70 127	5260:586646012
+drawings house -150 127	5260:96454294
+drawings house 33 17	5260:1734881581
+drawings house 120 117	5260:2570976172
+colors any1 still	1307:4143514542
+colors any1 turn 90	1434:2272339677
+colors any1 turn -14	1434:3646166266
+colors any1 apart 60	1344:301240717
+colors any1 warmth 1.5	1434:3031286857
+colors any1 warmth -1.5	1434:1284191039
+colors any1 light 1.2	1381:1396046197
+colors any1 light -1.2	1362:3721728374
+colors any1 tint 1.4	1396:2749864244
+colors any1 tint -1.4	1396:821702604
+colors any1 strength 0.9	1363:777012978
+colors any1 strength -0.9	1363:2205336774
+colors any1 contrast 1.2	1378:2520371066
+colors any1 contrast -1.2	1378:2144250081
+colors any1 blend	1380:1713398843
+colors any1 gone	1344:2543587612
+colors any1 any 146	1434:444387447
+colors any1 any 147	1453:1980946909
+colors any1 any 148	1434:4155744252
+colors any1 any 149	1416:799482508
+colors any1 any 150	1434:2685969231
+drawings any1 0 127	1307:4143514542
+drawings any1 70 127	1307:2625420244
+drawings any1 -150 127	1307:2265021939
+drawings any1 33 22	1307:3431062865
+drawings any1 120 46	1307:1026257741
+colors any2 still	1496:150377470
+colors any2 turn 90	1626:2244748230
+colors any2 turn -14	1626:1785500814
+colors any2 apart 60	1515:4156943717
+colors any2 warmth 1.5	1626:2208922450
+colors any2 warmth -1.5	1626:860021853
+colors any2 light 1.2	1552:2791305243
+colors any2 light -1.2	1570:880120145
+colors any2 tint 1.4	1587:1036280372
+colors any2 tint -1.4	1569:4182290704
+colors any2 strength 0.9	1553:819511341
+colors any2 strength -0.9	1553:1809121064
+colors any2 contrast 1.2	1551:2553734012
+colors any2 contrast -1.2	1551:3746135521
+colors any2 blend	1570:3052626825
+colors any2 gone	1534:2705545367
+colors any2 any 151	1644:4283773849
+colors any2 any 152	1626:2808614795
+colors any2 any 153	1626:239354001
+colors any2 any 154	1644:4290339333
+colors any2 any 155	1644:260442438
+drawings any2 0 127	1496:150377470
+drawings any2 70 127	1496:702879508
+drawings any2 -150 127	1496:161460270
+drawings any2 33 27	1496:2041124881
+drawings any2 120 103	1496:3431415122
+colors any3 still	631:1514409669
+colors any3 turn 90	732:2277043633
+colors any3 turn -14	732:1841909957
+colors any3 apart 60	659:1391323827
+colors any3 warmth 1.5	732:544841208
+colors any3 warmth -1.5	732:2076310369
+colors any3 light 1.2	696:796682353
+colors any3 light -1.2	677:1459560014
+colors any3 tint 1.4	694:2510188583
+colors any3 tint -1.4	694:813669721
+colors any3 strength 0.9	678:3990669677
+colors any3 strength -0.9	678:3981765258
+colors any3 contrast 1.2	676:3999199001
+colors any3 contrast -1.2	676:3343195441
+colors any3 blend	677:1531047624
+colors any3 gone	659:334830224
+colors any3 any 156	732:2040717345
+colors any3 any 157	732:1249091051
+colors any3 any 158	751:608545903
+colors any3 any 159	713:3398593208
+colors any3 any 160	769:3030112385
+drawings any3 0 127	631:1514409669
+drawings any3 70 127	631:2342298664
+drawings any3 -150 127	631:2342298664
+drawings any3 33 32	631:1514409669
+drawings any3 120 32	631:1514409669
+colors any4 still	1057:152272740
+colors any4 turn 90	1204:1138209369
+colors any4 turn -14	1204:4074254283
+colors any4 apart 60	1095:4214279019
+colors any4 warmth 1.5	1204:4089185724
+colors any4 warmth -1.5	1204:3220935741
+colors any4 light 1.2	1132:592735636
+colors any4 light -1.2	1131:2706359343
+colors any4 tint 1.4	1165:327904248
+colors any4 tint -1.4	1147:3298699628
+colors any4 strength 0.9	1114:3996847442
+colors any4 strength -0.9	1114:3672547242
+colors any4 contrast 1.2	1129:3362756029
+colors any4 contrast -1.2	1129:1708773835
+colors any4 blend	1131:4049925499
+colors any4 gone	1095:507676538
+colors any4 any 161	1204:2317413854
+colors any4 any 162	1222:1842086756
+colors any4 any 163	1258:782042815
+colors any4 any 164	1222:926852427
+colors any4 any 165	1204:2197127809
+drawings any4 0 127	1057:152272740
+drawings any4 70 127	1057:3403381563
+drawings any4 -150 127	1057:2561070673
+drawings any4 33 37	1057:152272740
+drawings any4 120 89	1057:2511542611
+dressed whole unnamed 0 colors+background+shapes+files+bars+text+stickers	{"glint":"theme","version":1,"name":"","style":{"icons":"glass","strokes":"thin","corners":"full","depth":"deep","motion":"slow","sheet":"card","headWeight":"thin","seeThrough":66,"tabs":"title","bar":"top","barShape":"flat","barAlign":"start","head":"large","pattern":"honeycomb","patternStrength":33,"headChips":false,"stickers":[{"draw":"art:hot-air-balloon","at":"bottom-end","x":20,"y":6,"size":76,"on":"head"}],"light":{"weather":"snow","glow":"#fbb8eb"},"dark":{"weather":"none","glow":"#d353cf"}}}
+both unnamed 0 colors+background+shapes+files+bars+text+stickers	505:3795694862
+dressed unnamed 1 colors+background+shapes+files+bars+text+stickers	134:1822678444
+both unnamed 1 colors+background+shapes+files+bars+text+stickers	134:1822678444
+dressed unnamed 2 colors+background+shapes+files+bars+text+stickers	326:4248873137
+both unnamed 2 colors+background+shapes+files+bars+text+stickers	326:4248873137
+dressed unnamed 3 colors+background+files+bars+text+stickers	350:2840457908
+both unnamed 3 colors+background+files+bars+text+stickers	350:2840457908
+dressed unnamed 4 colors+shapes+files+bars+text+stickers	266:2854070288
+both unnamed 4 colors+shapes+files+bars+text+stickers	266:2854070288
+dressed unnamed 5 colors+shapes+files+bars+text	217:1628087294
+both unnamed 5 colors+shapes+files+bars+text	217:1628087294
+dressed unnamed 6 files+bars+stickers	391:3846221093
+both unnamed 6 files+bars+stickers	391:3846221093
+dressed bay 10 colors+background+shapes+files+bars+text+stickers	424:3342001539
+both bay 10 colors+background+shapes+files+bars+text+stickers	424:3342001539
+dressed bay 11 colors+background+shapes+files+bars+text+stickers	552:293503497
+both bay 11 colors+background+shapes+files+bars+text+stickers	552:293503497
+dressed bay 12 colors+background+shapes+files+bars+text+stickers	662:339509763
+both bay 12 colors+background+shapes+files+bars+text+stickers	662:339509763
+dressed bay 13 colors+background+shapes+files+bars+text	841:2475988602
+both bay 13 colors+background+shapes+files+bars+text	841:2475988602
+dressed bay 14 colors+shapes+bars+text	625:4085622902
+both bay 14 colors+shapes+bars+text	625:4085622902
+dressed bay 15 colors+background+bars+stickers	542:3234403449
+both bay 15 colors+background+bars+stickers	542:3234403449
+dressed bay 16 text	589:3534292532
+both bay 16 text	589:3534292532
+dressed ember 20 colors+background+shapes+files+bars+text+stickers	307:2689585762
+both ember 20 colors+background+shapes+files+bars+text+stickers	307:2689585762
+dressed ember 21 colors+background+shapes+files+bars+text+stickers	479:2118201800
+both ember 21 colors+background+shapes+files+bars+text+stickers	479:2118201800
+dressed ember 22 colors+background+shapes+files+bars+text+stickers	580:3352068697
+both ember 22 colors+background+shapes+files+bars+text+stickers	580:3352068697
+dressed ember 23 colors+shapes+files+bars	580:3087580474
+both ember 23 colors+shapes+files+bars	580:3087580474
+dressed ember 24 colors+background+shapes+text	323:3534030311
+both ember 24 colors+background+shapes+text	323:3534030311
+dressed ember 25 shapes+stickers	412:328460719
+both ember 25 shapes+stickers	412:328460719
+dressed ember 26 colors+background+files+bars+text+stickers	437:3065245687
+both ember 26 colors+background+files+bars+text+stickers	437:3065245687
+dressed den 30 colors+background+shapes+files+bars+text+stickers	521:758956020
+both den 30 colors+background+shapes+files+bars+text+stickers	521:758956020
+dressed den 31 colors+background+shapes+files+bars+text+stickers	489:203127677
+both den 31 colors+background+shapes+files+bars+text+stickers	489:203127677
+dressed den 32 colors+background+shapes+files+bars+text+stickers	411:2243353268
+both den 32 colors+background+shapes+files+bars+text+stickers	397:522612975
+dressed den 33 files+bars	319:4007549761
+both den 33 files+bars	319:4007549761
+dressed den 34 colors+shapes+files	249:2964045754
+both den 34 colors+shapes+files	249:2964045754
+dressed den 35 shapes+text	202:363454231
+both den 35 shapes+text	202:363454231
+dressed den 36 text+stickers	275:2224427288
+both den 36 text+stickers	275:2224427288
+dressed ship 40 colors+background+shapes+files+bars+text+stickers	878:3144072391
+both ship 40 colors+background+shapes+files+bars+text+stickers	864:84196296
+dressed ship 41 colors+background+shapes+files+bars+text+stickers	728:2924277197
+both ship 41 colors+background+shapes+files+bars+text+stickers	728:2924277197
+dressed ship 42 colors+background+shapes+files+bars+text+stickers	689:1373622848
+both ship 42 colors+background+shapes+files+bars+text+stickers	689:1373622848
+dressed ship 43 colors+background+shapes+files+text	573:3758244686
+both ship 43 colors+background+shapes+files+text	573:3758244686
+dressed ship 44 colors+background+shapes+bars+text	662:174675804
+both ship 44 colors+background+shapes+bars+text	662:174675804
+dressed ship 45 colors+files	542:535789102
+both ship 45 colors+files	542:535789102
+dressed ship 46 background+shapes+files+bars+text+stickers	749:316939461
+both ship 46 background+shapes+files+bars+text+stickers	749:316939461
+dressed raft 50 colors+background+shapes+files+bars+text+stickers	548:743355172
+both raft 50 colors+background+shapes+files+bars+text+stickers	548:743355172
+dressed raft 51 colors+background+shapes+files+bars+text+stickers	747:1458719873
+both raft 51 colors+background+shapes+files+bars+text+stickers	747:1458719873
+dressed raft 52 colors+background+shapes+files+bars+text+stickers	635:2208401454
+both raft 52 colors+background+shapes+files+bars+text+stickers	635:2208401454
+dressed raft 53 colors+files+bars+text+stickers	510:1055126957
+both raft 53 colors+files+bars+text+stickers	510:1055126957
+dressed raft 54 background+shapes+bars+text+stickers	615:2939773864
+both raft 54 background+shapes+bars+text+stickers	615:2939773864
+dressed raft 55 colors+bars+text	518:4263631794
+both raft 55 colors+bars+text	518:4263631794
+dressed raft 56 colors+files+stickers	528:692663607
+both raft 56 colors+files+stickers	528:692663607
+dressed whole port 60 colors+background+shapes+files+bars+text+stickers	{"glint":"theme","version":1,"name":"Port","author":"Ada","about":"Ships in the evening","tags":["sea","evening"],"headFont":"Bahnschrift","codeFont":"Consolas","textWeight":"semibold","stripes":true,"backdrop":"solid","style":{"stickers":[{"draw":"own:gull","at":"top-end","x":4,"y":6,"size":40,"on":"head"},{"draw":"cat","at":"bottom","size":30},{"draw":"own:boat","on":"sidebar","isFlipped":true},{"on":"top"}],"headCover":"scene","headWeight":"heavy","headAlign":"center","head":"poster","glowFrom":"own","emblem":"own:boat","folderSign":"own:folder-music","pattern":"own","patternStrength":80,"barHides":["new","disk"],"tabs":"folder","backdropFx":"aurora","emitters":[{"draw":"own:gull","on":"head"}],"moods":{"music":{"headDrawing":"own:head-music"}},"icons":"flat","tones":"two","depth":"none","headBand":false,"barShape":"strip","headPicture":false,"headChips":false,"light":{"window":"#f3e9dc","sheet":"#fffaf2","title":"#7a3b2e","text":"#2b1d12","accent":"#a8431f","folder":"#d99a3a","line":"#e0cdb4","weather":"rain","glow":"#ffbdc2"},"dark":{"window":"#0c1420 to #1a1030 at 200","sheet":"#141c2a","head":"#24405a","toolbar":"#5a2440","text":"#e8edf5","accent":"#ffb454","weather":"snow","glow":"#ffb08b"},"drawings":{"head":"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 20'><path fill='#22405c' d='M0 9h40v9z'/></svg>","head-dark":"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 20'><path fill='#101d2c' d='M0 9h40v9z'/></svg>","boat":"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 20'><path fill='#b8562b' d='M0 9h40v9z'/></svg>","gull":"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 20'><path fill='#9aa7b4' d='M0 9h40v9z'/></svg>","left":"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 20'><path fill='#c0ffee' d='M0 9h40v9z'/></svg>","boat-2":"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 20'><path fill='#118844' d='M0 9h40v9z'/></svg>"}}}
+both port 60 colors+background+shapes+files+bars+text+stickers	1917:1611262426
+dressed port 61 colors+background+shapes+files+bars+text+stickers	1776:2396970127
+both port 61 colors+background+shapes+files+bars+text+stickers	1756:2213692004
+dressed port 62 colors+background+shapes+files+bars+text+stickers	2350:2910557107
+both port 62 colors+background+shapes+files+bars+text+stickers	2350:2910557107
+dressed port 63 colors+shapes+text+stickers	1915:3512776688
+both port 63 colors+shapes+text+stickers	1915:3512776688
+dressed port 64 background+shapes+files+text	1947:933470228
+both port 64 background+shapes+files+text	1947:933470228
+dressed port 65 colors+background+shapes+stickers	1934:22758958
+both port 65 colors+background+shapes+stickers	1934:22758958
+dressed port 66 shapes+bars+text+stickers	2033:2531234621
+both port 66 shapes+bars+text+stickers	2033:2531234621
+dressed dock 70 colors+background+shapes+files+bars+text+stickers	1252:1308270600
+both dock 70 colors+background+shapes+files+bars+text+stickers	1238:320674967
+dressed dock 71 colors+background+shapes+files+bars+text+stickers	1328:2423095083
+both dock 71 colors+background+shapes+files+bars+text+stickers	1328:2423095083
+dressed dock 72 colors+background+shapes+files+bars+text+stickers	1253:3675634306
+both dock 72 colors+background+shapes+files+bars+text+stickers	1253:3675634306
+dressed dock 73 colors+shapes+bars	811:2252858946
+both dock 73 colors+shapes+bars	811:2252858946
+dressed dock 74 background+bars+text+stickers	861:3774752583
+both dock 74 background+bars+text+stickers	861:3774752583
+dressed dock 75 shapes+text	1141:1961575957
+both dock 75 shapes+text	1141:1961575957
+dressed dock 76 background+files+text	859:431683925
+both dock 76 background+files+text	859:431683925
+dressed gray 80 colors+background+shapes+files+bars+text+stickers	439:1490588412
+both gray 80 colors+background+shapes+files+bars+text+stickers	439:1490588412
+dressed gray 81 colors+background+shapes+files+bars+text+stickers	234:2660414461
+both gray 81 colors+background+shapes+files+bars+text+stickers	234:2660414461
+dressed gray 82 colors+background+shapes+files+bars+text+stickers	316:1524548272
+both gray 82 colors+background+shapes+files+bars+text+stickers	316:1524548272
+dressed gray 83 background+files+stickers	247:1293045584
+both gray 83 background+files+stickers	247:1293045584
+dressed gray 84 background+files+text	206:2982208453
+both gray 84 background+files+text	206:2982208453
+dressed gray 85 colors+background+shapes+files+bars+text+stickers	346:1845346130
+both gray 85 colors+background+shapes+files+bars+text+stickers	346:1845346130
+dressed gray 86 colors+text+stickers	212:3568010525
+both gray 86 colors+text+stickers	212:3568010525
+dressed terminal 90 colors+background+shapes+files+bars+text+stickers	635:924614579
+both terminal 90 colors+background+shapes+files+bars+text+stickers	635:924614579
+dressed terminal 91 colors+background+shapes+files+bars+text+stickers	845:2531929490
+both terminal 91 colors+background+shapes+files+bars+text+stickers	845:2531929490
+dressed terminal 92 colors+background+shapes+files+bars+text+stickers	517:2506117692
+both terminal 92 colors+background+shapes+files+bars+text+stickers	517:2506117692
+dressed terminal 93 colors+background+files+bars	638:2456845404
+both terminal 93 colors+background+files+bars	638:2456845404
+dressed terminal 94 colors+background+files+text+stickers	496:843259689
+both terminal 94 colors+background+files+text+stickers	496:843259689
+dressed terminal 95 files+stickers	530:2297337481
+both terminal 95 files+stickers	530:2297337481
+dressed terminal 96 colors+shapes+text+stickers	466:496597830
+both terminal 96 colors+shapes+text+stickers	466:496597830
+dressed shelf 100 colors+background+shapes+files+bars+text+stickers	555:1292676088
+both shelf 100 colors+background+shapes+files+bars+text+stickers	555:1292676088
+dressed shelf 101 colors+background+shapes+files+bars+text+stickers	936:2426217183
+both shelf 101 colors+background+shapes+files+bars+text+stickers	936:2426217183
+dressed shelf 102 colors+background+shapes+files+bars+text+stickers	669:900525386
+both shelf 102 colors+background+shapes+files+bars+text+stickers	669:900525386
+dressed shelf 103 background+shapes+files+bars	662:4240645216
+both shelf 103 background+shapes+files+bars	677:2277163840
+dressed shelf 104 background+shapes+files+bars+stickers	654:2898222184
+both shelf 104 background+shapes+files+bars+stickers	654:75213802
+dressed shelf 105 shapes+files+text+stickers	553:2897224135
+both shelf 105 shapes+files+text+stickers	553:2897224135
+dressed shelf 106 colors+background+text+stickers	609:1842838258
+both shelf 106 colors+background+text+stickers	609:1842838258
+dressed odd 110 colors+background+shapes+files+bars+text+stickers	419:601262239
+both odd 110 colors+background+shapes+files+bars+text+stickers	419:601262239
+dressed odd 111 colors+background+shapes+files+bars+text+stickers	575:3006270699
+both odd 111 colors+background+shapes+files+bars+text+stickers	575:3006270699
+dressed odd 112 colors+background+shapes+files+bars+text+stickers	445:3745106799
+both odd 112 colors+background+shapes+files+bars+text+stickers	445:3745106799
+dressed odd 113 shapes+files+text+stickers	421:2742870765
+both odd 113 shapes+files+text+stickers	421:2742870765
+dressed odd 114 background+shapes+files	455:2947069079
+both odd 114 background+shapes+files	455:2947069079
+dressed odd 115 colors+background+files+text+stickers	391:731993434
+both odd 115 colors+background+files+text+stickers	391:731993434
+dressed odd 116 colors+background+shapes	373:3865722679
+both odd 116 colors+background+shapes	373:3865722679
+dressed whole poster 120 colors+background+shapes+files+bars+text+stickers	{"glint":"theme","version":1,"name":"Poster","mode":"light","font":"Candara","headFont":"Ink Free","style":{"icons":"sketch","tones":"muted","marks":"line","corners":"slight","lines":"clear","head":"poster","headAlign":"start","headPicture":false,"headBand":false,"tabs":"top","bar":"top","sidebar":"end","address":"pill","density":"roomy","motion":"springy","pattern":"dots","patternStrength":60,"tiles":"polaroid","film":"grain","light":{"window":"#ffe600","sheet":"#fffbe0","text":"#000000","accent":"#ff2e63","head":"#111111","title":"#ff2e63"}}}
+both poster 120 colors+background+shapes+files+bars+text+stickers	550:1441343739
+dressed poster 121 colors+background+shapes+files+bars+text+stickers	588:341666239
+both poster 121 colors+background+shapes+files+bars+text+stickers	588:341666239
+dressed poster 122 colors+background+shapes+files+bars+text+stickers	560:3777075808
+both poster 122 colors+background+shapes+files+bars+text+stickers	560:3777075808
+dressed poster 123 bars+stickers	574:1194641275
+both poster 123 bars+stickers	574:1194641275
+dressed poster 124 background+files+bars+text+stickers	605:2338245389
+both poster 124 background+files+bars+text+stickers	605:2338245389
+dressed poster 125 colors+files+bars+stickers	708:3751154993
+both poster 125 colors+files+bars+stickers	707:1779927313
+dressed poster 126 colors+files+text+stickers	604:2585303795
+both poster 126 colors+files+text+stickers	604:2585303795
+dressed olive 130 colors+background+shapes+files+bars+text+stickers	395:689101478
+both olive 130 colors+background+shapes+files+bars+text+stickers	395:689101478
+dressed olive 131 colors+background+shapes+files+bars+text+stickers	535:3673628763
+both olive 131 colors+background+shapes+files+bars+text+stickers	552:3975729781
+dressed olive 132 colors+background+shapes+files+bars+text+stickers	428:4153698588
+both olive 132 colors+background+shapes+files+bars+text+stickers	428:4153698588
+dressed olive 133 shapes+files+bars	359:305250304
+both olive 133 shapes+files+bars	359:305250304
+dressed olive 134 colors+shapes+files+stickers	379:3868830082
+both olive 134 colors+shapes+files+stickers	379:3868830082
+dressed olive 135 colors+shapes+files+bars+stickers	334:4016962013
+both olive 135 colors+shapes+files+bars+stickers	334:4016962013
+dressed olive 136 background+files+bars	354:1935737416
+both olive 136 background+files+bars	354:1935737416
+dressed moss 140 colors+background+shapes+files+bars+text+stickers	474:2645469757
+both moss 140 colors+background+shapes+files+bars+text+stickers	474:2645469757
+dressed moss 141 colors+background+shapes+files+bars+text+stickers	663:3926350775
+both moss 141 colors+background+shapes+files+bars+text+stickers	649:2646786930
+dressed moss 142 colors+background+shapes+files+bars+text+stickers	326:3868607923
+both moss 142 colors+background+shapes+files+bars+text+stickers	326:3868607923
+dressed moss 143 colors+shapes	298:2745842904
+both moss 143 colors+shapes	298:2745842904
+dressed moss 144 files+stickers	391:1259790291
+both moss 144 files+stickers	391:1259790291
+dressed moss 145 shapes+files+bars+text	281:3730672589
+both moss 145 shapes+files+bars+text	281:3730672589
+dressed moss 146 colors+shapes+files+bars+text+stickers	504:2673155077
+both moss 146 colors+shapes+files+bars+text+stickers	504:2673155077
+dressed plain 150 colors+background+shapes+files+bars+text+stickers	458:790159330
+both plain 150 colors+background+shapes+files+bars+text+stickers	458:790159330
+dressed plain 151 colors+background+shapes+files+bars+text+stickers	316:2888847320
+both plain 151 colors+background+shapes+files+bars+text+stickers	316:2888847320
+dressed plain 152 colors+background+shapes+files+bars+text+stickers	392:2690481707
+both plain 152 colors+background+shapes+files+bars+text+stickers	392:2690481707
+dressed plain 153 shapes+files+bars	224:3398672786
+both plain 153 shapes+files+bars	224:3398672786
+dressed plain 154 shapes+files+text	55:3967283759
+both plain 154 shapes+files+text	55:3967283759
+dressed plain 155 colors+shapes+bars	265:1263894303
+both plain 155 colors+shapes+bars	265:1263894303
+dressed plain 156 colors+shapes+files	141:1826206420
+both plain 156 colors+shapes+files	141:1826206420
+dressed harbor 160 colors+background+shapes+files+bars+text+stickers	713:4057672814
+both harbor 160 colors+background+shapes+files+bars+text+stickers	713:4057672814
+dressed harbor 161 colors+background+shapes+files+bars+text+stickers	929:4182350996
+both harbor 161 colors+background+shapes+files+bars+text+stickers	929:4182350996
+dressed harbor 162 colors+background+shapes+files+bars+text+stickers	822:3086488433
+both harbor 162 colors+background+shapes+files+bars+text+stickers	822:3086488433
+dressed harbor 163 colors+background+bars	775:1636549638
+both harbor 163 colors+background+bars	755:1038327343
+dressed harbor 164 files+bars+stickers	609:896514260
+both harbor 164 files+bars+stickers	609:896514260
+dressed harbor 165 colors+shapes+files+bars	800:2779212763
+both harbor 165 colors+shapes+files+bars	800:2779212763
+dressed harbor 166 colors+shapes+bars+stickers	723:4144204753
+both harbor 166 colors+shapes+bars+stickers	723:4144204753
+dressed night 170 colors+background+shapes+files+bars+text+stickers	505:763688266
+both night 170 colors+background+shapes+files+bars+text+stickers	505:763688266
+dressed night 171 colors+background+shapes+files+bars+text+stickers	503:1622497071
+both night 171 colors+background+shapes+files+bars+text+stickers	503:1622497071
+dressed night 172 colors+background+shapes+files+bars+text+stickers	540:1773657133
+both night 172 colors+background+shapes+files+bars+text+stickers	540:1773657133
+dressed night 173 colors+shapes+bars+text	256:449285452
+both night 173 colors+shapes+bars+text	256:449285452
+dressed night 174 files	179:1418955129
+both night 174 files	179:1418955129
+dressed night 175 shapes	115:2247149471
+both night 175 shapes	115:2247149471
+dressed night 176 background+files+bars+stickers	115:2247149471
+both night 176 background+files+bars+stickers	115:2247149471
+dressed whole open 180 colors+background+shapes+files+bars+text+stickers	{"glint":"theme","version":1,"name":"Open","author":"Ada","headFont":"Cambria","style":{"corners":"round","cornerRows":"square","head":"huge","headCover":"scene","scene":"own","pattern":"waves","patternStrength":40,"emblem":"anchor","stickers":[{"draw":"gull","x":80,"y":10}],"sheet":"open","glowShape":"lamp","light":{"window":"#dbe7f1 to #f7e6d6 at 120","sidebar":"#12283a to #1d1a33","sheet":"#fbfcfe","text":"#14202c","accent":"#0b6aa8 to #8a3f9c at 90","selection":"#cfe3f3","weather":"none","glow":"#f5baf3"},"dark":{"window":"#0d1822 to #2a1c2e at 120","sidebar":"#f3ead8","sheet":"#121e2a","text":"#e4edf5","accent":"#6cc1f5","toolbar":"#1f6f9f","weather":"rain","glow":"#a5b0fd"},"drawings":{"gull":"<svg/>","head-dark":"<svg/>"}}}
+both open 180 colors+background+shapes+files+bars+text+stickers	740:1020295990
+dressed open 181 colors+background+shapes+files+bars+text+stickers	659:2312609860
+both open 181 colors+background+shapes+files+bars+text+stickers	659:2312609860
+dressed open 182 colors+background+shapes+files+bars+text+stickers	770:2280157810
+both open 182 colors+background+shapes+files+bars+text+stickers	747:1201854780
+dressed open 183 shapes+text+stickers	722:1210445406
+both open 183 shapes+text+stickers	722:1210445406
+dressed open 184 shapes+files+bars+text	771:2386568999
+both open 184 shapes+files+bars+text	771:2386568999
+dressed open 185 shapes+files+text	746:2022386592
+both open 185 shapes+files+text	746:2022386592
+dressed open 186 colors+background+files+text	722:2560859441
+both open 186 colors+background+files+text	722:2560859441
+dressed every 190 colors+background+shapes+files+bars+text+stickers	1400:684400423
+both every 190 colors+background+shapes+files+bars+text+stickers	1400:684400423
+dressed every 191 colors+background+shapes+files+bars+text+stickers	1563:3628767302
+both every 191 colors+background+shapes+files+bars+text+stickers	1563:3628767302
+dressed every 192 colors+background+shapes+files+bars+text+stickers	1520:4081944700
+both every 192 colors+background+shapes+files+bars+text+stickers	1520:4081944700
+dressed every 193 shapes+files+bars+stickers	1480:1457393396
+both every 193 shapes+files+bars+stickers	1480:1457393396
+dressed every 194 shapes+files+bars	1338:1679516870
+both every 194 shapes+files+bars	1338:1679516870
+dressed every 195 colors+background+shapes+bars+text	1487:3845652954
+both every 195 colors+background+shapes+bars+text	1487:3845652954
+dressed every 196 colors+shapes	1252:1984361918
+both every 196 colors+shapes	1252:1984361918
+dressed dunes 200 colors+background+shapes+files+bars+text+stickers	447:3915323540
+both dunes 200 colors+background+shapes+files+bars+text+stickers	447:3915323540
+dressed dunes 201 colors+background+shapes+files+bars+text+stickers	367:3808078560
+both dunes 201 colors+background+shapes+files+bars+text+stickers	367:3808078560
+dressed dunes 202 colors+background+shapes+files+bars+text+stickers	89:2920347876
+both dunes 202 colors+background+shapes+files+bars+text+stickers	89:2920347876
+dressed dunes 203 colors+files	176:1623881869
+both dunes 203 colors+files	176:1623881869
+dressed dunes 204 background+shapes+files+stickers	89:2920347876
+both dunes 204 background+shapes+files+stickers	89:2920347876
+dressed dunes 205 colors+stickers	89:2920347876
+both dunes 205 colors+stickers	89:2920347876
+dressed dunes 206 background+bars+text	215:2606634019
+both dunes 206 background+bars+text	215:2606634019
+dressed levels 210 colors+background+shapes+files+bars+text+stickers	621:3929639728
+both levels 210 colors+background+shapes+files+bars+text+stickers	621:3929639728
+dressed levels 211 colors+background+shapes+files+bars+text+stickers	523:1976414363
+both levels 211 colors+background+shapes+files+bars+text+stickers	523:1976414363
+dressed levels 212 colors+background+shapes+files+bars+text+stickers	778:1718261125
+both levels 212 colors+background+shapes+files+bars+text+stickers	778:1718261125
+dressed levels 213 background+files+text	559:3874457046
+both levels 213 background+files+text	559:3874457046
+dressed levels 214 colors+background	548:2500630500
+both levels 214 colors+background	548:2500630500
+dressed levels 215 colors+background+stickers	518:3401116503
+both levels 215 colors+background+stickers	518:3401116503
+dressed levels 216 colors	518:2299440979
+both levels 216 colors	518:2299440979
+dressed mixed 220 colors+background+shapes+files+bars+text+stickers	749:2072131522
+both mixed 220 colors+background+shapes+files+bars+text+stickers	735:1012399187
+dressed mixed 221 colors+background+shapes+files+bars+text+stickers	602:1436951147
+both mixed 221 colors+background+shapes+files+bars+text+stickers	602:1436951147
+dressed mixed 222 colors+background+shapes+files+bars+text+stickers	812:3575131697
+both mixed 222 colors+background+shapes+files+bars+text+stickers	812:3575131697
+dressed mixed 223 colors+background+shapes	571:1326212745
+both mixed 223 colors+background+shapes	571:1326212745
+dressed mixed 224 shapes+bars	415:678376198
+both mixed 224 shapes+bars	415:678376198
+dressed mixed 225 colors+bars+text+stickers	665:3193188886
+both mixed 225 colors+bars+text+stickers	665:3193188886
+dressed mixed 226 colors+background+shapes+stickers	558:843111700
+both mixed 226 colors+background+shapes+stickers	558:843111700
+dressed morning 230 colors+background+shapes+files+bars+text+stickers	766:4194202452
+both morning 230 colors+background+shapes+files+bars+text+stickers	766:4194202452
+dressed morning 231 colors+background+shapes+files+bars+text+stickers	933:1737238122
+both morning 231 colors+background+shapes+files+bars+text+stickers	933:1737238122
+dressed morning 232 colors+background+shapes+files+bars+text+stickers	812:2057376369
+both morning 232 colors+background+shapes+files+bars+text+stickers	812:2057376369
+dressed morning 233 background	695:2815895781
+both morning 233 background	695:2815895781
+dressed morning 234 colors+background+shapes+stickers	699:993519448
+both morning 234 colors+background+shapes+stickers	699:993519448
+dressed morning 235 background+files+stickers	724:2214884401
+both morning 235 background+files+stickers	724:2214884401
+dressed morning 236 colors+bars+text+stickers	722:3831872620
+both morning 236 colors+bars+text+stickers	722:3831872620
+dressed whole noon 240 colors+background+shapes+files+bars+text+stickers	{"glint":"theme","version":1,"name":"Short winter day","mode":"light","style":{"seeThrough":100,"scene":"forest","sceneStrength":90,"weather":"snow","weatherStrength":50,"glowFrom":"own","glowShape":"lamp","glowStrength":50,"corners":"full","motion":"springy","head":"huge","headWeight":"heavy","headChips":false,"headBand":false,"tones":"pastel","strokes":"thick","buttons":"dots","tabs":"folder","barShape":"strip","light":{"window":"#aed1ff to #f2f4f7","sheet":"#d0e3fc","panel":"#f5f9ff","text":"#08224a","quiet":"#3f587d","accent":"#1f599c","folder":"#86aeea","red":"#b15648","orange":"#aa5d1a","yellow":"#8d6c00","green":"#387f3e","teal":"#247e73","blue":"#4872ad","purple":"#8263a9","pink":"#a95678","glow":"#f9e8c1 to #ffd983","weatherColor":"#ffffff"}},"font":"Trebuchet MS","stripes":true}
+both noon 240 colors+background+shapes+files+bars+text+stickers	799:1982473423
+dressed noon 241 colors+background+shapes+files+bars+text+stickers	828:3208322170
+both noon 241 colors+background+shapes+files+bars+text+stickers	828:3208322170
+dressed noon 242 colors+background+shapes+files+bars+text+stickers	788:1818994340
+both noon 242 colors+background+shapes+files+bars+text+stickers	788:1818994340
+dressed noon 243 background+files+text+stickers	817:1129150566
+both noon 243 background+files+text+stickers	817:1129150566
+dressed noon 244 background	667:4253855100
+both noon 244 background	667:4253855100
+dressed noon 245 background+shapes+text	722:2310916371
+both noon 245 background+shapes+text	708:2846918322
+dressed noon 246 background+files+bars+text+stickers	730:1119476774
+both noon 246 background+files+bars+text+stickers	730:1119476774
+dressed evening 250 colors+background+shapes+files+bars+text+stickers	682:2966523212
+both evening 250 colors+background+shapes+files+bars+text+stickers	682:2966523212
+dressed evening 251 colors+background+shapes+files+bars+text+stickers	809:1831502847
+both evening 251 colors+background+shapes+files+bars+text+stickers	809:1831502847
+dressed evening 252 colors+background+shapes+files+bars+text+stickers	782:3003886101
+both evening 252 colors+background+shapes+files+bars+text+stickers	782:3003886101
+dressed evening 253 colors+files+text	719:3969968359
+both evening 253 colors+files+text	719:3969968359
+dressed evening 254 background+text	714:2482719599
+both evening 254 background+text	714:2482719599
+dressed evening 255 colors+background+shapes+files+bars+stickers	786:2580878816
+both evening 255 colors+background+shapes+files+bars+stickers	786:2580878816
+dressed evening 256 colors+background+shapes+bars+text+stickers	657:1095983019
+both evening 256 colors+background+shapes+bars+text+stickers	657:1095983019
+dressed late 260 colors+background+shapes+files+bars+text+stickers	825:2572823667
+both late 260 colors+background+shapes+files+bars+text+stickers	825:2572823667
+dressed late 261 colors+background+shapes+files+bars+text+stickers	727:851512402
+both late 261 colors+background+shapes+files+bars+text+stickers	727:851512402
+dressed late 262 colors+background+shapes+files+bars+text+stickers	782:629138730
+both late 262 colors+background+shapes+files+bars+text+stickers	782:2895420760
+dressed late 263 colors+files+bars+stickers	754:3736296167
+both late 263 colors+files+bars+stickers	754:3736296167
+dressed late 264 shapes+text+stickers	721:784537116
+both late 264 shapes+text+stickers	721:784537116
+dressed late 265 colors+background+bars+text+stickers	694:4230356078
+both late 265 colors+background+bars+text+stickers	694:4230356078
+dressed late 266 colors+shapes+files+text+stickers	793:2597946350
+both late 266 colors+shapes+files+text+stickers	793:2597946350
+dressed arms 270 colors+background+shapes+files+bars+text+stickers	10663:2212635475
+both arms 270 colors+background+shapes+files+bars+text+stickers	10663:2212635475
+dressed arms 271 colors+background+shapes+files+bars+text+stickers	3847:1287727650
+both arms 271 colors+background+shapes+files+bars+text+stickers	3812:2279488210
+dressed arms 272 colors+background+shapes+files+bars+text+stickers	10731:3699229447
+both arms 272 colors+background+shapes+files+bars+text+stickers	10731:3699229447
+dressed arms 273 colors+background+stickers	10726:4083096643
+both arms 273 colors+background+stickers	10726:4083096643
+dressed arms 274 files+stickers	6861:3559095975
+both arms 274 files+stickers	6861:3559095975
+dressed arms 275 shapes+bars	10668:747057806
+both arms 275 shapes+bars	10668:747057806
+dressed arms 276 colors+background+shapes+files+bars	10740:3387544379
+both arms 276 colors+background+shapes+files+bars	10740:3387544379
+dressed house 280 colors+background+shapes+files+bars+text+stickers	5293:2433755249
+both house 280 colors+background+shapes+files+bars+text+stickers	5293:2433755249
+dressed house 281 colors+background+shapes+files+bars+text+stickers	5304:3211913160
+both house 281 colors+background+shapes+files+bars+text+stickers	5304:728709672
+dressed house 282 colors+background+shapes+files+bars+text+stickers	5252:2057428575
+both house 282 colors+background+shapes+files+bars+text+stickers	5252:2057428575
+dressed house 283 colors+background+shapes+stickers	3004:723804187
+both house 283 colors+background+shapes+stickers	3004:3842120915
+dressed house 284 colors+background+text+stickers	2954:1875554044
+both house 284 colors+background+text+stickers	2954:1875554044
+dressed house 285 colors+shapes+bars+text+stickers	5320:2415171586
+both house 285 colors+shapes+bars+text+stickers	5305:3198328751
+dressed house 286 colors+files+bars	5325:2426719400
+both house 286 colors+files+bars	5325:2426719400
+dressed any1 290 colors+background+shapes+files+bars+text+stickers	1125:971301536
+both any1 290 colors+background+shapes+files+bars+text+stickers	1105:3477067497
+dressed any1 291 colors+background+shapes+files+bars+text+stickers	1087:1265148064
+both any1 291 colors+background+shapes+files+bars+text+stickers	1067:204374001
+dressed any1 292 colors+background+shapes+files+bars+text+stickers	1226:2240300310
+both any1 292 colors+background+shapes+files+bars+text+stickers	1226:2240300310
+dressed any1 293 shapes+files+stickers	1341:651535105
+both any1 293 shapes+files+stickers	1341:651535105
+dressed any1 294 background+shapes+files+text+stickers	1296:788760824
+both any1 294 background+shapes+files+text+stickers	1296:788760824
+dressed any1 295 shapes+files+text	1345:3904284558
+both any1 295 shapes+files+text	1345:3904284558
+dressed any1 296 colors+background+files	1207:3777882921
+both any1 296 colors+background+files	1207:3777882921
+dressed whole any2 300 colors+background+shapes+files+bars+text+stickers	{"glint":"theme","version":1,"name":"Any 2","style":{"accentFrom":"own","seeThrough":87,"pattern":"leaves","sceneStrength":45,"weather":"none","weatherStrength":17,"lines":"clear","depth":"none","glass":"floats","glassKind":"thick","glassTint":34,"motion":"slow","tiles":"card","strokes":"thin","headAlign":"center","sidebar":"start","barFill":"panel","barHides":"","emblem":"own:pattern","stickers":[{"draw":"cat","at":"bottom-end","size":76},{"draw":"fox","at":"bottom-end","size":27},{"draw":"own:head-light","at":"bottom-end","size":59}],"icons":"flat","tones":"ink","marks":"line","corners":"slight","rows":"ruled","headWeight":"heavy","head":"large","headChips":false,"headBand":false,"tabs":"top","address":"pill","buttons":"dots","light":{"title":"#05030d to #011e00 at 91","head":"#adc143 to #003472 at 23","toolbar":"#d3f8ff","green":"#005756"},"dark":{"sidebar":"#00424f to #010000 at 147","accent":"#ffcccc","glow":"#5b4af6 to #b67bfe at 328","card":"#146f5c","text":"#7119b9","quiet":"#000101","yellow":"#00bb99","teal":"#0098dd","blue":"#c0effe","purple":"#003f29","pink":"#979b80"},"drawings":{"pattern":"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 20'><path fill='#ff545a' d='M0 9h40v9z'/></svg>","head":"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 20'><path fill='#d9a4df' d='M0 9h40v9z'/></svg>","head-light":"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 20'><path fill='#ffbf92' d='M0 9h40v9z'/></svg>"}},"headFont":"Times New Roman","font":"Constantia"}
+both any2 300 colors+background+shapes+files+bars+text+stickers	1508:4294373244
+dressed any2 301 colors+background+shapes+files+bars+text+stickers	921:2488412998
+both any2 301 colors+background+shapes+files+bars+text+stickers	907:2179034581
+dressed any2 302 colors+background+shapes+files+bars+text+stickers	1317:3375128472
+both any2 302 colors+background+shapes+files+bars+text+stickers	1317:3375128472
+dressed any2 303 -	1398:3131033040
+both any2 303 -	1398:3131033040
+dressed any2 304 colors+background+files+bars+text+stickers	1408:2170270299
+both any2 304 colors+background+files+bars+text+stickers	1408:2170270299
+dressed any2 305 colors+background+bars+text+stickers	1454:1575410502
+both any2 305 colors+background+bars+text+stickers	1454:1575410502
+dressed any2 306 colors+shapes+files+text+stickers	1286:2016625064
+both any2 306 colors+shapes+files+text+stickers	1286:2016625064
+dressed any3 310 colors+background+shapes+files+bars+text+stickers	563:4034759460
+both any3 310 colors+background+shapes+files+bars+text+stickers	545:2111324784
+dressed any3 311 colors+background+shapes+files+bars+text+stickers	485:2108113461
+both any3 311 colors+background+shapes+files+bars+text+stickers	485:2108113461
+dressed any3 312 colors+background+shapes+files+bars+text+stickers	746:2900652653
+both any3 312 colors+background+shapes+files+bars+text+stickers	746:2900652653
+dressed any3 313 background+bars+text+stickers	624:1937147064
+both any3 313 background+bars+text+stickers	624:1937147064
+dressed any3 314 colors+background	621:1664398955
+both any3 314 colors+background	621:1664398955
+dressed any3 315 colors+background+shapes+files+bars+text	681:426580604
+both any3 315 colors+background+shapes+files+bars+text	681:426580604
+dressed any3 316 colors+shapes+bars+text+stickers	727:488406724
+both any3 316 colors+shapes+bars+text+stickers	727:488406724
+dressed any4 320 colors+background+shapes+files+bars+text+stickers	1109:1104556618
+both any4 320 colors+background+shapes+files+bars+text+stickers	1109:1104556618
+dressed any4 321 colors+background+shapes+files+bars+text+stickers	1148:1709450009
+both any4 321 colors+background+shapes+files+bars+text+stickers	1134:328119476
+dressed any4 322 colors+background+shapes+files+bars+text+stickers	936:1719702696
+both any4 322 colors+background+shapes+files+bars+text+stickers	936:1719702696
+dressed any4 323 files+bars	1010:823584857
+both any4 323 files+bars	1010:823584857
+dressed any4 324 shapes+text	930:2284294983
+both any4 324 shapes+text	930:2284294983
+dressed any4 325 colors+background+files+text	935:1387699177
+both any4 325 colors+background+files+text	935:1387699177
+dressed any4 326 colors+background+shapes+bars	1020:1129644996
+both any4 326 colors+background+shapes+bars	1020:1129644996
+settled 1 colors+background+shapes+files+bars+text+stickers	1286:4023156194 1286:4023156194 1307:4143514542
+settled 2 colors+background+shapes+files+bars+text+stickers	1475:104314552 1475:104314552 1496:150377470
+settled 3 colors+background+shapes+bars+stickers	651:1369208486 651:1369208486 631:1514409669
+settled 4 colors+background+shapes+files+bars+text+stickers	1077:3272461081 1077:3272461081 1057:152272740
+settled 5 colors+background+shapes+files+bars+text+stickers	1200:3133347355 1200:3133347355 1186:2792490581
+settled 6 background+shapes+files+text	1431:2943142076 1431:2943142076 1431:2943142076
+settled 7 colors+background+shapes+files+bars+text+stickers	1506:1477034213 1506:1477034213 1527:2913720983
+settled 8 colors+background+shapes+files+bars+text+stickers	798:1466466628 812:400709447 812:400709447
+settled 9 colors+shapes	1189:1960965349 1189:1960965349 1189:1960965349
+settled 10 colors+background+shapes+files+bars+text+stickers	1146:986283727 1146:986283727 1146:986283727
+settled 11 colors+background+shapes+files+bars+text+stickers	963:3140729876 963:3140729876 963:3140729876
+settled 12 shapes+files+bars+stickers	907:3407571918 907:3407571918 887:3670837523
+settled 13 colors+background+shapes+files+bars+text+stickers	1008:2651022761 1008:2651022761 1006:1350352322
+settled 14 colors+background+shapes+files+bars+text+stickers	1030:931956499 1030:931956499 1063:3023613200
+settled 15 colors+background+bars+text	1449:763081485 1449:763081485 1449:763081485
+settled 16 colors+background+shapes+files+bars+text+stickers	1496:525247616 1496:525247616 1496:525247616
+settled 17 colors+background+shapes+files+bars+text+stickers	1530:1784856677 1530:1784856677 1551:211806285
+settled 18 background+files	1127:527238375 1127:527238375 1127:527238375
+settled 19 colors+background+shapes+files+bars+text+stickers	1185:912363924 1185:912363924 1203:1509280138
+settled 20 colors+background+shapes+files+bars+text+stickers	1454:2280715378 1454:2280715378 1454:2280715378
+settled 21 colors+text+stickers	541:2506175173 541:2506175173 541:2506175173
+settled 22 colors+background+shapes+files+bars+text+stickers	1041:393674869 1062:1248581417 1047:615411985
+settled 23 colors+background+shapes+files+bars+text+stickers	1141:2000963140 1106:2365877279 1127:1076236683
+settled 24 files+bars+text	1205:1122372231 1205:1122372231 1205:1122372231
+settled 25 colors+background+shapes+files+bars+text+stickers	1283:1424960657 1283:1424960657 1284:3905025544
+settled 26 colors+background+shapes+files+bars+text+stickers	899:469894367 879:1390479130 879:1390479130
+settled 27 colors+background+shapes+files	971:1084619635 971:1084619635 971:1084619635
+settled 28 colors+background+shapes+files+bars+text+stickers	1305:1193711501 1305:1193711501 1305:1193711501
+settled 29 colors+background+shapes+files+bars+text+stickers	964:607003899 964:607003899 982:1245348725
+settled 30 background+shapes+text+stickers	1165:692632296 1165:692632296 1165:692632296
+settled 31 colors+background+shapes+files+bars+text+stickers	994:2596189126 1014:1612420167 1014:1612420167
+settled 32 colors+background+shapes+files+bars+text+stickers	1183:28554126 1183:28554126 1168:2620690455
+settled 33 colors+shapes+files+bars+text	1072:2332362598 1093:1376617132 1112:1200058631
+settled 34 colors+background+shapes+files+bars+text+stickers	1565:909475505 1565:909475505 1565:909475505
+settled 35 colors+background+shapes+files+bars+text+stickers	941:1365541304 941:1365541304 960:245013892
+settled 36 shapes+bars	1201:1987060815 1201:1987060815 1181:238046384
+settled 37 colors+background+shapes+files+bars+text+stickers	919:3738369464 919:3738369464 919:3738369464
+settled 38 colors+background+shapes+files+bars+text+stickers	1165:538165523 1165:538165523 1165:538165523
+settled 39 colors+background+files+text+stickers	953:915783090 953:915783090 953:1801213965
+settled 40 colors+background+shapes+files+bars+text+stickers	1422:2507871986 1422:2507871986 1422:2507871986
+settled 41 colors+background+shapes+files+bars+text+stickers	731:3529424268 731:3529424268 732:762156939
+settled 42 background+stickers	943:2273319642 943:2273319642 928:1414341314
+settled 43 colors+background+shapes+files+bars+text+stickers	1292:716064425 1292:716064425 1307:3819309668
+settled 44 colors+background+shapes+files+bars+text+stickers	1285:2815991462 1285:2815991462 1285:2815991462
+settled 45 colors+files+bars	883:384982220 883:384982220 883:384982220
+settled 46 colors+background+shapes+files+bars+text+stickers	1102:803811208 1102:803811208 1120:3866956890
+settled 47 colors+background+shapes+files+bars+text+stickers	667:1152832499 667:1152832499 653:2315814800
+settled 48 bars+text+stickers	1095:460159787 1095:460159787 1095:460159787
+settled 49 colors+background+shapes+files+bars+text+stickers	977:4191335093 977:4191335093 977:4191335093
+settled 50 colors+background+shapes+files+bars+text+stickers	1053:940760945 1053:940760945 1053:940760945
+settled 51 colors+background+shapes+stickers	1243:4155250701 1243:4155250701 1243:4155250701
+settled 52 colors+background+shapes+files+bars+text+stickers	1154:2446257006 1154:2446257006 1134:1479356915
+settled 53 colors+background+shapes+files+bars+text+stickers	1113:2559726666 1113:2559726666 1093:64982573
+settled 54 background+shapes+files+bars	1441:3102443915 1441:3102443915 1405:1062553043
+settled 55 colors+background+shapes+files+bars+text+stickers	1360:3093692252 1360:3093692252 1393:1314598789
+settled 56 colors+background+shapes+files+bars+text+stickers	1294:2406721939 1294:2406721939 1294:2406721939
+settled 57 colors+shapes+bars+text+stickers	1030:2322471794 1030:2322471794 1010:1745937603
+settled 58 colors+background+shapes+files+bars+text+stickers	1032:3212198925 1032:3212198925 1032:3212198925
+settled 59 colors+background+shapes+files+bars+text+stickers	1008:3596689662 1008:3596689662 1008:3596689662
+settled 60 shapes+files+stickers	961:3067185072 961:3067185072 961:3067185072
+settled 61 colors+background+shapes+files+bars+text+stickers	1609:1325425575 1609:1325425575 1614:2985226901
+settled 62 colors+background+shapes+files+bars+text+stickers	1162:485840147 1162:485840147 1162:485840147
+settled 63 colors+background+text	1172:599621806 1172:599621806 1157:3558435736
+settled 64 colors+background+shapes+files+bars+text+stickers	1274:826029720 1274:826029720 1274:826029720
+settled 65 colors+background+shapes+files+bars+text+stickers	817:3490206749 817:3490206749 818:2722286446
+settled 66 background+files+bars+text+stickers	1451:2648875037 1451:2648875037 1472:354594821
+settled 67 colors+background+shapes+files+bars+text+stickers	1234:186294916 1234:186294916 1234:186294916
+settled 68 colors+background+shapes+files+bars+text+stickers	1403:2365423460 1403:2365423460 1417:4265637201
+settled 69 colors+bars+stickers	874:2904785192 874:2904785192 874:2904785192
+settled 70 colors+background+shapes+files+bars+text+stickers	1276:2997170703 1276:2997170703 1276:2997170703
+settled 71 colors+background+shapes+files+bars+text+stickers	1061:197413650 1061:197413650 1094:2940600011
+settled 72 files+text	1050:3569825590 1050:3569825590 1050:3569825590
+settled 73 colors+background+shapes+files+bars+text+stickers	940:2149474450 940:2149474450 940:2149474450
+settled 74 colors+background+shapes+files+bars+text+stickers	1282:4185760717 1282:4185760717 1303:3127025753
+settled 75 colors+background+shapes+files+bars+text+stickers	1540:2501658744 1540:2501658744 1540:2501658744
+settled 76 colors+background+shapes+files+bars+text+stickers	1061:2547618747 1041:3919455052 1062:3954154144
+settled 77 colors+background+shapes+files+bars+text+stickers	1161:3048557902 1161:3048557902 1143:267518851
+settled 78 background+shapes+bars+stickers	1337:400511178 1337:400511178 1337:400511178
+settled 79 colors+background+shapes+files+bars+text+stickers	1351:75323566 1351:75323566 1351:75323566
+settled 80 colors+background+shapes+files+bars+text+stickers	1090:4290181430 1093:1376697040 1093:1376697040
+settled 81 colors+shapes+files+text	1495:1149016147 1495:1149016147 1495:1149016147
+settled 82 colors+background+shapes+files+bars+text+stickers	1145:941942453 1145:941942453 1145:941942453
+settled 83 colors+background+shapes+files+bars+text+stickers	1154:3045288863 1154:3045288863 1118:3639520679
+settled 84 shapes	1435:198060389 1435:198060389 1435:198060389
+settled 85 colors+background+shapes+files+bars+text+stickers	1375:881262303 1375:881262303 1375:881262303
+settled 86 colors+background+shapes+files+bars+text+stickers	1381:4142775537 1381:4142775537 1399:161790347
+settled 87 colors+background+files+bars+stickers	1372:822733698 1372:822733698 1386:1188387583
+settled 88 colors+background+shapes+files+bars+text+stickers	1301:660165257 1301:660165257 1301:660165257
+settled 89 colors+background+shapes+files+bars+text+stickers	1133:3589245805 1133:3589245805 1133:3589245805
+settled 90 background+bars+text	1437:4066419619 1437:4066419619 1422:3244545633
+settled 91 colors+background+shapes+files+bars+text+stickers	1288:678107531 1288:678107531 1309:3176820515
+settled 92 colors+background+shapes+files+bars+text+stickers	616:1908889173 616:1908889173 616:1908889173
+settled 93 colors+files	1418:4084519395 1418:4084519395 1418:4084519395
+settled 94 colors+background+shapes+files+bars+text+stickers	1361:4254309488 1361:4254309488 1340:229503160
+settled 95 colors+background+shapes+files+bars+text+stickers	1410:3897466805 1410:3897466805 1410:3897466805
+settled 96 text+stickers	1001:1504776479 1001:1504776479 1001:1504776479
+settled 97 colors+background+shapes+files+bars+text+stickers	1515:4063651332 1515:4063651332 1497:731629027
+settled 98 colors+background+shapes+files+bars+text+stickers	1036:1623754268 1036:1623754268 1036:1623754268
+settled 99 colors+background+shapes+bars+text	1687:856585947 1687:856585947 1687:856585947
+settled 100 colors+background+shapes+files+bars+text+stickers	1289:3088407593 1289:3088407593 1303:3551831864
+settled 101 colors+background+shapes+files+bars+text+stickers	1093:1163977723 1093:1163977723 1093:1163977723
+settled 102 background+shapes+files	977:942461103 962:450411495 962:450411495
+settled 103 colors+background+shapes+files+bars+text+stickers	1272:2128433377 1272:2128433377 1272:3361192764
+settled 104 colors+background+shapes+files+bars+text+stickers	1332:1791523395 1332:1791523395 1332:1791523395
+settled 105 colors+shapes+text+stickers	1089:1707971043 1089:1707971043 1089:1707971043
+settled 106 colors+background+shapes+files+bars+text+stickers	1147:639076202 1148:3103659461 1148:3103659461
+settled 107 colors+background+shapes+files+bars+text+stickers	1059:2301878396 1059:2301878396 1059:2301878396
+settled 108 shapes+files+bars+text	808:2147476556 793:2832893188 793:2832893188
+settled 109 colors+background+shapes+files+bars+text+stickers	1016:2981305247 1016:2981305247 996:2128296108
+settled 110 colors+background+shapes+files+bars+text+stickers	1058:2183662849 1058:2183662849 1058:2183662849
+settled 111 colors+background+bars	821:2109944006 821:2109944006 821:2109944006
+settled 112 colors+background+shapes+files+bars+text+stickers	1263:374399856 1263:374399856 1229:3543777011
+settled 113 colors+background+shapes+files+bars+text+stickers	1064:3465543092 1082:3677291470 1121:2823072906
+settled 114 background+files+text+stickers	1302:3449357912 1302:3449357912 1316:3262282756
+settled 115 colors+background+shapes+files+bars+text+stickers	1094:2000914324 1094:2000914324 1094:2000914324
+settled 116 colors+background+shapes+files+bars+text+stickers	1108:2209553888 1108:2209553888 1088:2024659789
+settled 117 colors+stickers	1146:2417052958 1146:2417052958 1146:2417052958
+settled 118 colors+background+shapes+files+bars+text+stickers	1394:2637829314 1394:2637829314 1412:3228466554
+settled 119 colors+background+shapes+files+bars+text+stickers	1281:413118393 1281:413118393 1230:596632261
+settled 120 files+bars	1325:2492139726 1325:2492139726 1325:2492139726
+settled 121 colors+background+shapes+files+bars+text+stickers	1126:1899625466 1126:1899625466 1124:2551115641
+settled 122 colors+background+shapes+files+bars+text+stickers	1629:923004445 1629:923004445 1643:3166731488
+settled 123 colors+background+shapes+files+text+stickers	1035:1179242438 1035:1179242438 1053:2950169048
+settled 124 colors+background+shapes+files+bars+text+stickers	1463:2262967947 1463:2262967947 1463:2262967947
+settled 125 colors+background+shapes+files+bars+text+stickers	1386:851204328 1386:851204328 1366:4040693143
+settled 126 background+shapes+stickers	1059:287065429 1059:287065429 1059:287065429
+settled 127 colors+background+shapes+files+bars+text+stickers	986:501965686 987:1186336886 987:1186336886
+settled 128 colors+background+shapes+files+bars+text+stickers	1190:4017354890 1190:4017354890 1209:2222307642
+settled 129 colors+shapes+files+bars	920:3696965049 920:3696965049 940:2399504972
+settled 130 colors+background+shapes+files+bars+text+stickers	1273:2132203641 1273:2132203641 1258:213155487
+settled 131 colors+background+shapes+files+bars+text+stickers	967:1568726026 967:1568726026 967:1568726026
+settled 132 shapes+bars+text+stickers	1006:3504882686 1006:3504882686 1021:2609885875
+settled 133 colors+background+shapes+files+bars+text+stickers	1389:1609670621 1389:1609670621 1389:1609670621
+settled 134 colors+background+shapes+files+bars+text+stickers	1011:2943987695 1011:2943987695 1025:3779600102
+settled 135 colors+background+files+stickers	1528:323137326 1513:764123158 1513:764123158
+settled 136 colors+background+shapes+files+bars+text+stickers	887:4146463199 887:4146463199 905:686443517
+settled 137 colors+background+shapes+files+bars+text+stickers	1160:3822673159 1160:3822673159 1166:2874891165
+settled 138 background+text	1148:539638419 1148:539638419 1133:4154888907
+settled 139 colors+background+shapes+files+bars+text+stickers	1189:4040651306 1189:4040651306 1195:2820671042
+settled 140 colors+background+shapes+files+bars+text+stickers	867:2907356166 867:2907356166 867:2907356166
+settled 141 colors+files+bars+text+stickers	701:331274813 701:331274813 701:331274813
+settled 142 colors+background+shapes+files+bars+text+stickers	1555:1484962059 1555:1484962059 1570:3720922667
+settled 143 colors+background+shapes+files+bars+text+stickers	1158:4155525440 1158:4155525440 1158:4155525440
+settled 144 bars+stickers	886:3132103328 886:3132103328 886:3132103328
+settled 145 colors+background+shapes+files+bars+text+stickers	1053:3987572874 1053:3987572874 1053:3987572874
+settled 146 colors+background+shapes+files+bars+text+stickers	1296:2506086268 1296:2506086268 1296:1041783046
+settled 147 colors+background+shapes+text	1459:2930666996 1459:2930666996 1459:2930666996
+settled 148 colors+background+shapes+files+bars+text+stickers	1236:1028296336 1236:1028296336 1221:3761839864
+settled 149 colors+background+shapes+files+bars+text+stickers	1574:2449079513 1592:980220679 1613:2449992799
+settled 150 background+shapes+files+bars+text+stickers	794:3068825349 794:3068825349 819:2122412941
+settled 151 colors+background+shapes+files+bars+text+stickers	1741:793463287 1726:1320039903 1736:2148075155
+settled 152 colors+background+shapes+files+bars+text+stickers	992:903156951 992:903156951 992:903156951
+settled 153 colors+shapes+bars+stickers	979:1832539768 979:1832539768 979:1832539768
+settled 154 colors+background+shapes+files+bars+text+stickers	1013:3585845220 1013:3585845220 1013:3585845220
+settled 155 colors+background+shapes+files+bars+text+stickers	915:3501277055 900:1332766997 900:1332766997
+settled 156 shapes+files+text	1154:627582722 1154:627582722 1139:4217711110
+settled 157 colors+background+shapes+files+bars+text+stickers	1388:2285372105 1388:2285372105 1404:258653803
+settled 158 colors+background+shapes+files+bars+text+stickers	1366:832730350 1366:832730350 1366:832730350
+settled 159 colors+background	772:1790858384 772:1790858384 772:1790858384
+settled 160 colors+background+shapes+files+bars+text+stickers	1526:3971521614 1526:3971521614 1526:3971521614
+settled 161 colors+background+shapes+files+bars+text+stickers	875:3275486634 875:3275486634 896:1892332854
+settled 162 background+files+bars+stickers	1271:109264044 1271:109264044 1241:3604391782
+settled 163 colors+background+shapes+files+bars+text+stickers	1439:2471141552 1419:1188097987 1419:1188097987
+settled 164 colors+background+shapes+files+bars+text+stickers	1243:3438996991 1243:3438996991 1261:2900938321
+settled 165 colors+bars+text	1392:1322220859 1392:1322220859 1392:1322220859
+settled 166 colors+background+shapes+files+bars+text+stickers	1046:217933730 1046:217933730 1026:2021984273
+settled 167 colors+background+shapes+files+bars+text+stickers	1494:4013287705 1494:4013287705 1509:3036209366
+settled 168 files	1121:1648785634 1121:1648785634 1121:1648785634
+settled 169 colors+background+shapes+files+bars+text+stickers	1247:1850994445 1247:1850994445 1247:1850994445
+settled 170 colors+background+shapes+files+bars+text+stickers	1307:50313146 1307:50313146 1286:905733322
+settled 171 colors+background+shapes+files+bars+stickers	914:2335510975 914:2335510975 919:3617441602
+settled 172 colors+background+shapes+files+bars+text+stickers	1334:2750730628 1319:951124236 1333:1138931185
+settled 173 colors+background+shapes+files+bars+text+stickers	1908:564751256 1908:564751256 1907:1041532417
+settled 174 background+shapes+bars+text	1421:3026483799 1421:3026483799 1421:3026483799
+settled 175 colors+background+shapes+files+bars+text+stickers	1087:2952848290 1087:2952848290 1108:1183599448
+settled 176 colors+background+shapes+files+bars+text+stickers	1285:2084023376 1285:2084023376 1289:100025166
+settled 177 colors+shapes+files	1301:407724886 1301:407724886 1301:407724886
+settled 178 colors+background+shapes+files+bars+text+stickers	894:692324070 894:692324070 894:692324070
+settled 179 colors+background+shapes+files+bars+text+stickers	1318:604251297 1318:604251297 1332:2220441312
+settled 180 shapes+text+stickers	1408:87066485 1408:87066485 1408:87066485
+settled 181 colors+background+shapes+files+bars+text+stickers	1365:3351522296 1365:3351522296 1370:2788100337
+settled 182 colors+background+shapes+files+bars+text+stickers	1086:3779993848 1086:3779993848 1086:3779993848
+settled 183 colors+background+files+bars+text	1613:2781225187 1614:3690117844 1635:1936288990
+settled 184 colors+background+shapes+files+bars+text+stickers	1143:4058070572 1143:4058070572 1143:4058070572
+settled 185 colors+background+shapes+files+bars+text+stickers	1107:1664111298 1107:1664111298 1107:1664111298
+settled 186 background+bars	1345:4286664671 1345:4286664671 1325:4158262952
+settled 187 colors+background+shapes+files+bars+text+stickers	919:2713050306 919:2713050306 933:394143055
+settled 188 colors+background+shapes+files+bars+text+stickers	1169:3637120504 1169:3637120504 1183:3543390559
+settled 189 colors+files+text+stickers	1116:2942967230 1116:2942967230 1116:2942967230
+settled 190 colors+background+shapes+files+bars+text+stickers	1411:454400293 1411:454400293 1411:454400293
+settled 191 colors+background+shapes+files+bars+text+stickers	928:3732976112 928:3732976112 946:4079567710
+settled 192 stickers	991:1272108657 991:1272108657 991:1272108657
+settled 193 colors+background+shapes+files+bars+text+stickers	755:1166815568 755:1166815568 755:1166815568
+settled 194 colors+background+shapes+files+bars+text+stickers	1589:4764033 1569:4110069924 1570:491471921
+settled 195 colors+background+shapes+bars	1021:3908856249 1021:3908856249 1021:3908856249
+settled 196 colors+background+shapes+files+bars+text+stickers	1108:767007051 1108:767007051 1108:767007051
+settled 197 colors+background+shapes+files+bars+text+stickers	1057:2553249311 1057:2553249311 1022:2975477834
+settled 198 background+shapes+files+text+stickers	896:3325756103 896:3325756103 896:3325756103
+settled 199 colors+background+shapes+files+bars+text+stickers	1280:990225936 1280:990225936 1265:120552258
+settled 200 colors+background+shapes+files+bars+text+stickers	1376:4029724647 1376:4029724647 1361:2839954463
+settled 201 colors+shapes+stickers	882:1056450878 882:1056450878 882:1056450878
+settled 202 colors+background+shapes+files+bars+text+stickers	930:3488231148 930:3488231148 931:4040494823
+settled 203 colors+background+shapes+files+bars+text+stickers	1632:2152657789 1632:2152657789 1632:2152657789
+settled 204 shapes+files+bars	1437:869245977 1437:869245977 1437:869245977
+settled 205 colors+background+shapes+files+bars+text+stickers	759:440093812 759:440093812 759:440093812
+settled 206 colors+background+shapes+files+bars+text+stickers	1132:3602838022 1132:3602838022 1117:901310110
+settled 207 colors+background+bars+text+stickers	1105:3221439473 1105:3221439473 1127:3063617805
+settled 208 colors+background+shapes+files+bars+text+stickers	1155:88954469 1155:88954469 1155:88954469
+settled 209 colors+background+shapes+files+bars+text+stickers	1135:3506437208 1135:3506437208 1156:1152993920
+settled 210 background+files+stickers	932:2826126272 932:2826126272 932:2826126272
+settled 211 colors+background+shapes+files+bars+text+stickers	1169:861581663 1169:861581663 1195:2172560139
+settled 212 colors+background+shapes+files+bars+text+stickers	1480:1122980678 1480:1122980678 1465:1205868
+settled 213 colors+text	1561:1308978091 1561:1308978091 1561:1308978091
+settled 214 colors+background+shapes+files+bars+text+stickers	975:1162460059 975:1162460059 975:1162460059
+settled 215 colors+background+shapes+files+bars+text+stickers	1425:3702114197 1425:3702114197 1425:3702114197
+settled 216 files+bars+text+stickers	1011:2371873031 1011:2371873031 1011:2371873031
+settled 217 colors+background+shapes+files+bars+text+stickers	1238:190992691 1238:190992691 1239:3850778321
+settled 218 colors+background+shapes+files+bars+text+stickers	912:818522590 912:818522590 892:137969036
+settled 219 colors+background+shapes+files+stickers	1236:2444264370 1236:2444264370 1236:2444264370
+settled 220 colors+background+shapes+files+bars+text+stickers	1128:3561341323 1128:3561341323 1113:3769047595
+settled 221 colors+background+shapes+files+bars+text+stickers	1042:3009236145 1042:3009236145 1042:3009236145
+settled 222 background+shapes+text	1297:2381399553 1297:2381399553 1297:2381399553
+settled 223 colors+background+shapes+files+bars+text+stickers	1419:312189197 1419:312189197 1437:3199311299
+settled 224 colors+background+shapes+files+bars+text+stickers	1316:2619752812 1316:2619752812 1316:2619752812
+settled 225 colors+shapes+files+bars+text+stickers	1686:1859633772 1686:1859633772 1686:1859633772
+settled 226 colors+background+shapes+files+bars+text+stickers	1009:410494039 1009:410494039 989:221966234
+settled 227 colors+background+shapes+files+bars+text+stickers	934:1994425529 934:1994425529 934:1994425529
+settled 228 shapes+bars+stickers	1505:1714244127 1505:1714244127 1505:1714244127
+settled 229 colors+background+shapes+files+bars+text+stickers	900:1414131842 900:1414131842 900:1414131842
+settled 230 colors+background+shapes+files+bars+text+stickers	1049:3167357441 1049:3167357441 1082:962385988
+settled 231 colors+background+files+text	967:3474036528 967:3474036528 967:3474036528
+settled 232 colors+background+shapes+files+bars+text+stickers	1841:4052467836 1841:4052467836 1841:4052467836
+settled 233 colors+background+shapes+files+bars+text+stickers	1417:3197784458 1402:3321931392 1402:3321931392
+settled 234 background	1072:3600913374 1072:3600913374 1072:3600913374
+settled 235 colors+background+shapes+files+bars+text+stickers	1649:1620858116 1649:1620858116 1650:3458415075
+settled 236 colors+background+shapes+files+bars+text+stickers	1166:3263213546 1166:3263213546 1150:2346319724
+settled 237 colors+files+bars+stickers	976:1143206637 976:1143206637 976:1143206637
+settled 238 colors+background+shapes+files+bars+text+stickers	1623:2687321391 1623:2687321391 1648:1463597275
+settled 239 colors+background+shapes+files+bars+text+stickers	1034:1563717226 1034:1563717226 1019:4166454910
+settled 240 bars+text	1373:2963142764 1373:2963142764 1373:2963142764
+settled 241 colors+background+shapes+files+bars+text+stickers	1366:2131465343 1366:2131465343 1390:3928885043
+settled 242 colors+background+shapes+files+bars+text+stickers	926:2436458595 926:2436458595 926:2436458595
+settled 243 colors+background+shapes	972:3025696363 972:3025696363 972:3025696363
+settled 244 colors+background+shapes+files+bars+text+stickers	1421:2923404222 1421:2923404222 1421:2923404222
+settled 245 colors+background+shapes+files+bars+text+stickers	1448:521599202 1448:521599202 1464:1476129452
+settled 246 background+shapes+files+bars+stickers	1177:2402722321 1177:2402722321 1197:2258116786
+settled 247 colors+background+shapes+files+bars+text+stickers	1131:2870833285 1131:2870833285 1131:2870833285
+settled 248 colors+background+shapes+files+bars+text+stickers	1120:3279905596 1120:3279905596 1120:3279905596
+settled 249 colors+shapes+bars+text	994:455660844 994:455660844 995:1525102356
+settled 250 colors+background+shapes+files+bars+text+stickers	1368:540793432 1368:540793432 1348:1746981785
+settled 251 colors+background+shapes+files+bars+text+stickers	585:89385616 585:89385616 606:271987888
+settled 252 shapes+files	1050:1162709830 1050:1162709830 1050:1162709830
+settled 253 colors+background+shapes+files+bars+text+stickers	1133:4065877530 1133:4065877530 1152:2429094676
+settled 254 colors+background+shapes+files+bars+text+stickers	1094:3884684189 1094:3884684189 1094:3884684189
+settled 255 colors+background+text+stickers	1020:3063016551 1020:3063016551 1020:3063016551
+settled 256 colors+background+shapes+files+bars+text+stickers	1235:2062588974 1254:793594502 1254:793594502
+settled 257 colors+background+shapes+files+bars+text+stickers	1195:445443072 1195:445443072 1195:445443072
+settled 258 background+files+bars+text	796:3906701601 776:399103968 776:399103968
+settled 259 colors+background+shapes+files+bars+text+stickers	1264:1767595047 1264:1767595047 1265:177890166
+settled 260 colors+background+shapes+files+bars+text+stickers	1420:1856303916 1420:1856303916 1420:1856303916
+rule whole 0 colors+background+shapes+files+bars+text+stickers -	{"glint":"theme","version":1,"name":"One","style":{"lines":"none","depth":"none"}}	{"glint":"theme","version":1,"name":"One","style":{"lines":"none"}}
+rule 0 colors+background+shapes+files+bars+text+stickers plain	67:1628399516
+rule 0 colors+background+shapes+files+bars+text+stickers itself	82:1652737137
+rule 0 colors -	82:1652737137
+rule 0 background -	82:1652737137
+rule 0 shapes -	67:1628399516
+rule 0 files -	82:1652737137
+rule 0 bars -	82:1652737137
+rule 0 text -	82:1652737137
+rule whole 1 colors+background+shapes+files+bars+text+stickers -	{"glint":"theme","version":1,"name":"One","style":{"lines":"none"}}	{"glint":"theme","version":1,"name":"One","style":{"lines":"none"}}
+rule 1 colors+background+shapes+files+bars+text+stickers plain	67:1628399516
+rule 1 colors+background+shapes+files+bars+text+stickers itself	67:1628399516
+rule 1 colors -	67:1628399516
+rule 1 background -	67:1628399516
+rule 1 shapes -	67:1628399516
+rule 1 files -	67:1628399516
+rule 1 bars -	67:1628399516
+rule 1 text -	67:1628399516
+rule whole 2 colors+background+shapes+files+bars+text+stickers -	{"glint":"theme","version":1,"name":"One","style":{"rows":"ruled","lines":"none"}}	{"glint":"theme","version":1,"name":"One","style":{"lines":"none"}}
+rule 2 colors+background+shapes+files+bars+text+stickers plain	67:1628399516
+rule 2 colors+background+shapes+files+bars+text+stickers itself	82:4001982591
+rule 2 colors -	82:4001982591
+rule 2 background -	82:4001982591
+rule 2 shapes -	82:4001982591
+rule 2 files -	67:1628399516
+rule 2 bars -	82:4001982591
+rule 2 text -	82:4001982591
+rule whole 3 colors+background+shapes+files+bars+text+stickers -	{"glint":"theme","version":1,"name":"One","style":{"sheet":"open","light":{"window":"#e05a2b","sheet":"#fffdf8"}}}	{"glint":"theme","version":1,"name":"One","style":{"light":{"window":"#e05a2b","sheet":"#fffdf8"},"seeThrough":0}}
+rule 3 colors+background+shapes+files+bars+text+stickers plain	114:601498237
+rule 3 colors+background+shapes+files+bars+text+stickers itself	114:123079928
+rule 3 colors -	114:123079928
+rule 3 background -	129:3987486026
+rule 3 shapes -	99:1523343477
+rule 3 files -	114:123079928
+rule 3 bars -	114:123079928
+rule 3 text -	114:123079928
+rule whole 4 colors+background+shapes+files+bars+text+stickers -	{"glint":"theme","version":1,"name":"One","style":{"sheet":"open","light":{"window":"#1a1410","sheet":"#fffdf8"}}}	{"glint":"theme","version":1,"name":"One","style":{"light":{"window":"#1a1410","sheet":"#fffdf8"},"seeThrough":0}}
+rule 4 colors+background+shapes+files+bars+text+stickers plain	114:2404284894
+rule 4 colors+background+shapes+files+bars+text+stickers itself	114:2574792269
+rule 4 colors -	114:2574792269
+rule 4 background -	129:584239733
+rule 4 shapes -	99:2721511484
+rule 4 files -	114:2574792269
+rule 4 bars -	114:2574792269
+rule 4 text -	114:2574792269
+rule whole 5 colors+background+shapes+files+bars+text+stickers -	{"glint":"theme","version":1,"name":"One","style":{"sheet":"open","dark":{"window":"#f5f0e6","sheet":"#201a14"}}}	{"glint":"theme","version":1,"name":"One","style":{"dark":{"window":"#f5f0e6","sheet":"#201a14"},"seeThrough":0}}
+rule 5 colors+background+shapes+files+bars+text+stickers plain	113:2806126661
+rule 5 colors+background+shapes+files+bars+text+stickers itself	113:3924625658
+rule 5 colors -	113:3924625658
+rule 5 background -	128:3013901964
+rule 5 shapes -	98:482076925
+rule 5 files -	113:3924625658
+rule 5 bars -	113:3924625658
+rule 5 text -	113:3924625658
+rule whole 6 colors+background+shapes+files+bars+text+stickers -	{"glint":"theme","version":1,"name":"One","style":{"sheet":"open","dark":{"window":"#e05a2b","sheet":"#fffdf8"}}}	{"glint":"theme","version":1,"name":"One","style":{"sheet":"open","dark":{"window":"#e05a2b","sheet":"#fffdf8"}}}
+rule 6 colors+background+shapes+files+bars+text+stickers plain	113:1311736168
+rule 6 colors+background+shapes+files+bars+text+stickers itself	113:1311736168
+rule 6 colors -	113:1311736168
+rule 6 background -	113:1311736168
+rule 6 shapes -	113:1311736168
+rule 6 files -	113:1311736168
+rule 6 bars -	113:1311736168
+rule 6 text -	113:1311736168
+rule whole 7 colors+background+shapes+files+bars+text+stickers -	{"glint":"theme","version":1,"name":"One","style":{"seeThrough":16,"light":{"window":"#e05a2b","sheet":"#fffdf8"}}}	{"glint":"theme","version":1,"name":"One","style":{"seeThrough":0,"light":{"window":"#e05a2b","sheet":"#fffdf8"}}}
+rule 7 colors+background+shapes+files+bars+text+stickers plain	114:3240299341
+rule 7 colors+background+shapes+files+bars+text+stickers itself	115:2393545646
+rule 7 colors -	115:2393545646
+rule 7 background -	114:3240299341
+rule 7 shapes -	115:2393545646
+rule 7 files -	115:2393545646
+rule 7 bars -	115:2393545646
+rule 7 text -	115:2393545646
+rule whole 8 colors+background+shapes+files+bars+text+stickers -	{"glint":"theme","version":1,"name":"One","style":{"seeThrough":15,"light":{"window":"#e05a2b","sheet":"#fffdf8"}}}	{"glint":"theme","version":1,"name":"One","style":{"seeThrough":15,"light":{"window":"#e05a2b","sheet":"#fffdf8"}}}
+rule 8 colors+background+shapes+files+bars+text+stickers plain	115:519419401
+rule 8 colors+background+shapes+files+bars+text+stickers itself	115:519419401
+rule 8 colors -	115:519419401
+rule 8 background -	115:519419401
+rule 8 shapes -	115:519419401
+rule 8 files -	115:519419401
+rule 8 bars -	115:519419401
+rule 8 text -	115:519419401
+rule whole 9 colors+background+shapes+files+bars+text+stickers -	{"glint":"theme","version":1,"name":"One","style":{"light":{"window":"#1a1410","sheet":"#fffdf8"}}}	{"glint":"theme","version":1,"name":"One","style":{"light":{"window":"#1a1410","sheet":"#fffdf8"},"seeThrough":0}}
+rule 9 colors+background+shapes+files+bars+text+stickers plain	114:2404284894
+rule 9 colors+background+shapes+files+bars+text+stickers itself	99:2721511484
+rule 9 colors -	99:2721511484
+rule 9 background -	114:2404284894
+rule 9 shapes -	99:2721511484
+rule 9 files -	99:2721511484
+rule 9 bars -	99:2721511484
+rule 9 text -	99:2721511484
+rule whole 10 colors+background+shapes+files+bars+text+stickers -	{"glint":"theme","version":1,"name":"One","style":{"seeThrough":"80","light":{"window":"#1a1410","sheet":"#fffdf8"}}}	{"glint":"theme","version":1,"name":"One","style":{"seeThrough":0,"light":{"window":"#1a1410","sheet":"#fffdf8"}}}
+rule 10 colors+background+shapes+files+bars+text+stickers plain	114:3249952020
+rule 10 colors+background+shapes+files+bars+text+stickers itself	117:4029500158
+rule 10 colors -	117:4029500158
+rule 10 background -	114:3249952020
+rule 10 shapes -	117:4029500158
+rule 10 files -	117:4029500158
+rule 10 bars -	117:4029500158
+rule 10 text -	117:4029500158
+rule whole 11 colors+background+shapes+files+bars+text+stickers -	{"glint":"theme","version":1,"name":"One","style":{"light":{"sheet":"#ffd23f"}}}	{"glint":"theme","version":1,"name":"One","style":{"light":{"sheet":"#ffd23f"},"rows":"cards"}}
+rule 11 colors+background+shapes+files+bars+text+stickers plain	95:3113584554
+rule 11 colors+background+shapes+files+bars+text+stickers itself	80:1621143230
+rule 11 colors -	80:1621143230
+rule 11 background -	80:1621143230
+rule 11 shapes -	80:1621143230
+rule 11 files -	95:3113584554
+rule 11 bars -	80:1621143230
+rule 11 text -	80:1621143230
+rule whole 12 colors+background+shapes+files+bars+text+stickers -	{"glint":"theme","version":1,"name":"One","style":{"rows":"cards","light":{"sheet":"#ffd23f"}}}	{"glint":"theme","version":1,"name":"One","style":{"rows":"cards","light":{"sheet":"#ffd23f"}}}
+rule 12 colors+background+shapes+files+bars+text+stickers plain	95:717225472
+rule 12 colors+background+shapes+files+bars+text+stickers itself	95:717225472
+rule 12 colors -	95:717225472
+rule 12 background -	95:717225472
+rule 12 shapes -	95:717225472
+rule 12 files -	95:717225472
+rule 12 bars -	95:717225472
+rule 12 text -	95:717225472
+rule whole 13 colors+background+shapes+files+bars+text+stickers -	{"glint":"theme","version":1,"name":"One","style":{"rows":"cards","light":{"sheet":"#fffaf0","card":"#7a5230"}}}	{"glint":"theme","version":1,"name":"One","style":{"light":{"sheet":"#fffaf0","card":"#7a5230"}}}
+rule 13 colors+background+shapes+files+bars+text+stickers plain	97:3962518481
+rule 13 colors+background+shapes+files+bars+text+stickers itself	112:2411713599
+rule 13 colors -	112:2411713599
+rule 13 background -	112:2411713599
+rule 13 shapes -	112:2411713599
+rule 13 files -	97:3962518481
+rule 13 bars -	112:2411713599
+rule 13 text -	112:2411713599
+rule whole 14 colors+background+shapes+files+bars+text+stickers -	{"glint":"theme","version":1,"name":"One","style":{"rows":"cards","dark":{"sheet":"#101010","card":"#777777"}}}	{"glint":"theme","version":1,"name":"One","style":{"dark":{"sheet":"#101010","card":"#777777"}}}
+rule 14 colors+background+shapes+files+bars+text+stickers plain	96:152657575
+rule 14 colors+background+shapes+files+bars+text+stickers itself	111:1007800313
+rule 14 colors -	111:1007800313
+rule 14 background -	111:1007800313
+rule 14 shapes -	111:1007800313
+rule 14 files -	96:152657575
+rule 14 bars -	111:1007800313
+rule 14 text -	111:1007800313
+rule whole 15 colors+background+shapes+files+bars+text+stickers -	{"glint":"theme","version":1,"name":"One","style":{"tiles":"polaroid","light":{"sheet":"#fffaf0","card":"#7a5230"}}}	{"glint":"theme","version":1,"name":"One","style":{"tiles":"shelf","light":{"sheet":"#fffaf0","card":"#7a5230"}}}
+rule 15 colors+background+shapes+files+bars+text+stickers plain	113:3908698474
+rule 15 colors+background+shapes+files+bars+text+stickers itself	116:3825549698
+rule 15 colors -	116:3825549698
+rule 15 background -	116:3825549698
+rule 15 shapes -	116:3825549698
+rule 15 files -	113:3908698474
+rule 15 bars -	116:3825549698
+rule 15 text -	116:3825549698
+rule whole 16 colors+background+shapes+files+bars+text+stickers -	{"glint":"theme","version":1,"name":"One","style":{"tiles":"card","dark":{"sheet":"#101010","card":"#777777"}}}	{"glint":"theme","version":1,"name":"One","style":{"tiles":"shelf","dark":{"sheet":"#101010","card":"#777777"}}}
+rule 16 colors+background+shapes+files+bars+text+stickers plain	112:2856336078
+rule 16 colors+background+shapes+files+bars+text+stickers itself	111:2009999964
+rule 16 colors -	111:2009999964
+rule 16 background -	111:2009999964
+rule 16 shapes -	111:2009999964
+rule 16 files -	112:2856336078
+rule 16 bars -	111:2009999964
+rule 16 text -	111:2009999964
+rule whole 17 colors+background+shapes+files+bars+text+stickers -	{"glint":"theme","version":1,"name":"One","style":{"tiles":"shelf","light":{"sheet":"#fffaf0","card":"#7a5230"}}}	{"glint":"theme","version":1,"name":"One","style":{"tiles":"shelf","light":{"sheet":"#fffaf0","card":"#7a5230"}}}
+rule 17 colors+background+shapes+files+bars+text+stickers plain	113:3908698474
+rule 17 colors+background+shapes+files+bars+text+stickers itself	113:3908698474
+rule 17 colors -	113:3908698474
+rule 17 background -	113:3908698474
+rule 17 shapes -	113:3908698474
+rule 17 files -	113:3908698474
+rule 17 bars -	113:3908698474
+rule 17 text -	113:3908698474
+rule whole 18 colors+background+shapes+files+bars+text+stickers -	{"glint":"theme","version":1,"name":"One","style":{"sheet":"open","tabs":"folder"}}	{"glint":"theme","version":1,"name":"One","style":{"sheet":"open","tabs":"top"}}
+rule 18 colors+background+shapes+files+bars+text+stickers plain	80:3022796545
+rule 18 colors+background+shapes+files+bars+text+stickers itself	83:1530839908
+rule 18 colors -	83:1530839908
+rule 18 background -	83:1530839908
+rule 18 shapes -	83:1530839908
+rule 18 files -	83:1530839908
+rule 18 bars -	80:3022796545
+rule 18 text -	83:1530839908
+rule whole 19 colors+background+shapes+files+bars+text+stickers -	{"glint":"theme","version":1,"name":"One","style":{"film":"scan"}}	{"glint":"theme","version":1,"name":"One","style":{}}
+rule 19 colors+background+shapes+files+bars+text+stickers plain	53:3690342875
+rule 19 colors+background+shapes+files+bars+text+stickers itself	66:1451350530
+rule 19 colors -	66:1451350530
+rule 19 background -	53:3690342875
+rule 19 shapes -	66:1451350530
+rule 19 files -	66:1451350530
+rule 19 bars -	66:1451350530
+rule 19 text -	66:1451350530
+rule whole 20 colors+background+shapes+files+bars+text+stickers -	{"glint":"theme","version":1,"name":"One","style":{"film":"scan"},"mode":"dark"}	{"glint":"theme","version":1,"name":"One","style":{"film":"scan"},"mode":"dark"}
+rule 20 colors+background+shapes+files+bars+text+stickers plain	80:133809289
+rule 20 colors+background+shapes+files+bars+text+stickers itself	80:133809289
+rule 20 colors -	80:133809289
+rule 20 background -	80:133809289
+rule 20 shapes -	80:133809289
+rule 20 files -	80:133809289
+rule 20 bars -	80:133809289
+rule 20 text -	80:133809289
+rule whole 21 colors+background+shapes+files+bars+text+stickers -	{"glint":"theme","version":1,"name":"One","style":{"film":"vignette","dark":{"window":"#f5f0e6","sheet":"#201a14"}},"mode":"dark"}	{"glint":"theme","version":1,"name":"One","style":{"dark":{"window":"#f5f0e6","sheet":"#201a14"},"seeThrough":0},"mode":"dark"}
+rule 21 colors+background+shapes+files+bars+text+stickers plain	127:1104415106
+rule 21 colors+background+shapes+files+bars+text+stickers itself	130:3399214120
+rule 21 colors -	130:3399214120
+rule 21 background -	127:1104415106
+rule 21 shapes -	130:3399214120
+rule 21 files -	130:3399214120
+rule 21 bars -	130:3399214120
+rule 21 text -	130:3399214120
+rule whole 22 colors+background+shapes+files+bars+text+stickers -	{"glint":"theme","version":1,"name":"One","style":{"film":"grain"}}	{"glint":"theme","version":1,"name":"One","style":{"film":"grain"}}
+rule 22 colors+background+shapes+files+bars+text+stickers plain	67:2330185362
+rule 22 colors+background+shapes+files+bars+text+stickers itself	67:2330185362
+rule 22 colors -	67:2330185362
+rule 22 background -	67:2330185362
+rule 22 shapes -	67:2330185362
+rule 22 files -	67:2330185362
+rule 22 bars -	67:2330185362
+rule 22 text -	67:2330185362
+rule whole 23 colors+background+shapes+files+bars+text+stickers -	{"glint":"theme","version":1,"name":"One","style":{"scene":"clouds"}}	{"glint":"theme","version":1,"name":"One","style":{"scene":"clouds","glowStrength":45}}
+rule 23 colors+background+shapes+files+bars+text+stickers plain	87:2746503042
+rule 23 colors+background+shapes+files+bars+text+stickers itself	69:2243976895
+rule 23 colors -	69:2243976895
+rule 23 background -	87:2746503042
+rule 23 shapes -	69:2243976895
+rule 23 files -	69:2243976895
+rule 23 bars -	69:2243976895
+rule 23 text -	69:2243976895
+rule whole 24 colors+background+shapes+files+bars+text+stickers -	{"glint":"theme","version":1,"name":"One","style":{"scene":"clouds","glowStrength":45}}	{"glint":"theme","version":1,"name":"One","style":{"scene":"clouds","glowStrength":45}}
+rule 24 colors+background+shapes+files+bars+text+stickers plain	87:2746503042
+rule 24 colors+background+shapes+files+bars+text+stickers itself	87:2746503042
+rule 24 colors -	87:2746503042
+rule 24 background -	87:2746503042
+rule 24 shapes -	87:2746503042
+rule 24 files -	87:2746503042
+rule 24 bars -	87:2746503042
+rule 24 text -	87:2746503042
+rule whole 25 colors+background+shapes+files+bars+text+stickers -	{"glint":"theme","version":1,"name":"One","style":{"scene":"clouds","glowStrength":46}}	{"glint":"theme","version":1,"name":"One","style":{"scene":"clouds","glowStrength":45}}
+rule 25 colors+background+shapes+files+bars+text+stickers plain	87:2746503042
+rule 25 colors+background+shapes+files+bars+text+stickers itself	87:3847133719
+rule 25 colors -	87:3847133719
+rule 25 background -	87:2746503042
+rule 25 shapes -	87:3847133719
+rule 25 files -	87:3847133719
+rule 25 bars -	87:3847133719
+rule 25 text -	87:3847133719
+rule whole 26 colors+background+shapes+files+bars+text+stickers -	{"glint":"theme","version":1,"name":"One","style":{"pattern":"own","patternStrength":80,"sheet":"islands"}}	{"glint":"theme","version":1,"name":"One","style":{"pattern":"own","patternStrength":80,"sheet":"islands"}}
+rule 26 colors+background+shapes+files+bars+text+stickers plain	107:2790178563
+rule 26 colors+background+shapes+files+bars+text+stickers itself	107:2790178563
+rule 26 colors -	107:2790178563
+rule 26 background -	107:2790178563
+rule 26 shapes -	107:2790178563
+rule 26 files -	107:2790178563
+rule 26 bars -	107:2790178563
+rule 26 text -	107:2790178563
+rule whole 27 colors+background+shapes+files+bars+text+stickers -	{"glint":"theme","version":1,"name":"One","style":{"pattern":"own","patternStrength":80,"sheet":"islands","tabs":"top"}}	{"glint":"theme","version":1,"name":"One","style":{"pattern":"own","patternStrength":45,"sheet":"islands","tabs":"top"}}
+rule 27 colors+background+shapes+files+bars+text+stickers plain	120:1356781919
+rule 27 colors+background+shapes+files+bars+text+stickers itself	120:799236138
+rule 27 colors -	120:799236138
+rule 27 background -	120:1356781919
+rule 27 shapes -	120:799236138
+rule 27 files -	120:799236138
+rule 27 bars -	120:799236138
+rule 27 text -	120:799236138
+rule whole 28 colors+background+shapes+files+bars+text+stickers -	{"glint":"theme","version":1,"name":"One","style":{"pattern":"own","patternStrength":80}}	{"glint":"theme","version":1,"name":"One","style":{"pattern":"own","patternStrength":45}}
+rule 28 colors+background+shapes+files+bars+text+stickers plain	89:1973502937
+rule 28 colors+background+shapes+files+bars+text+stickers itself	89:166186274
+rule 28 colors -	89:166186274
+rule 28 background -	89:1973502937
+rule 28 shapes -	89:166186274
+rule 28 files -	89:166186274
+rule 28 bars -	89:166186274
+rule 28 text -	89:166186274
+rule whole 29 colors+background+shapes+files+bars+text+stickers -	{"glint":"theme","version":1,"name":"One","style":{"pattern":"own"}}	{"glint":"theme","version":1,"name":"One","style":{"pattern":"own","patternStrength":45}}
+rule 29 colors+background+shapes+files+bars+text+stickers plain	89:1973502937
+rule 29 colors+background+shapes+files+bars+text+stickers itself	68:1235166001
+rule 29 colors -	68:1235166001
+rule 29 background -	89:1973502937
+rule 29 shapes -	68:1235166001
+rule 29 files -	68:1235166001
+rule 29 bars -	68:1235166001
+rule 29 text -	68:1235166001
+rule whole 30 colors+background+shapes+files+bars+text+stickers -	{"glint":"theme","version":1,"name":"One","style":{"pattern":"own","patternStrength":45}}	{"glint":"theme","version":1,"name":"One","style":{"pattern":"own","patternStrength":45}}
+rule 30 colors+background+shapes+files+bars+text+stickers plain	89:1973502937
+rule 30 colors+background+shapes+files+bars+text+stickers itself	89:1973502937
+rule 30 colors -	89:1973502937
+rule 30 background -	89:1973502937
+rule 30 shapes -	89:1973502937
+rule 30 files -	89:1973502937
+rule 30 bars -	89:1973502937
+rule 30 text -	89:1973502937
+rule whole 31 colors+background+shapes+files+bars+text+stickers -	{"glint":"theme","version":1,"name":"One","style":{"pattern":"dots","patternStrength":80}}	{"glint":"theme","version":1,"name":"One","style":{"pattern":"dots","patternStrength":80}}
+rule 31 colors+background+shapes+files+bars+text+stickers plain	90:3077332772
+rule 31 colors+background+shapes+files+bars+text+stickers itself	90:3077332772
+rule 31 colors -	90:3077332772
+rule 31 background -	90:3077332772
+rule 31 shapes -	90:3077332772
+rule 31 files -	90:3077332772
+rule 31 bars -	90:3077332772
+rule 31 text -	90:3077332772
+rule whole 32 colors+background+shapes+files+bars+text+stickers -	{"glint":"theme","version":1,"name":"One","style":{"barShape":"flat","barFill":"ink"}}	{"glint":"theme","version":1,"name":"One","style":{"barShape":"flat"}}
+rule 32 colors+background+shapes+files+bars+text+stickers plain	70:1514049768
+rule 32 colors+background+shapes+files+bars+text+stickers itself	86:227279430
+rule 32 colors -	86:227279430
+rule 32 background -	86:227279430
+rule 32 shapes -	86:227279430
+rule 32 files -	86:227279430
+rule 32 bars -	70:1514049768
+rule 32 text -	86:227279430
+rule whole 33 colors+background+shapes+files+bars+text+stickers -	{"glint":"theme","version":1,"name":"One","style":{"barShape":"flat"}}	{"glint":"theme","version":1,"name":"One","style":{"barShape":"flat"}}
+rule 33 colors+background+shapes+files+bars+text+stickers plain	70:1514049768
+rule 33 colors+background+shapes+files+bars+text+stickers itself	70:1514049768
+rule 33 colors -	70:1514049768
+rule 33 background -	70:1514049768
+rule 33 shapes -	70:1514049768
+rule 33 files -	70:1514049768
+rule 33 bars -	70:1514049768
+rule 33 text -	70:1514049768
+rule whole 34 colors+background+shapes+files+bars+text+stickers -	{"glint":"theme","version":1,"name":"One","style":{"barShape":"strip","barFill":"ink"}}	{"glint":"theme","version":1,"name":"One","style":{"barShape":"strip","barFill":"ink"}}
+rule 34 colors+background+shapes+files+bars+text+stickers plain	87:4155258519
+rule 34 colors+background+shapes+files+bars+text+stickers itself	87:4155258519
+rule 34 colors -	87:4155258519
+rule 34 background -	87:4155258519
+rule 34 shapes -	87:4155258519
+rule 34 files -	87:4155258519
+rule 34 bars -	87:4155258519
+rule 34 text -	87:4155258519
+rule whole 35 colors+background+shapes+files+bars+text+stickers -	{"glint":"theme","version":1,"name":"One","style":{},"headFont":"Impact"}	{"glint":"theme","version":1,"name":"One","style":{"headWeight":"thin"},"headFont":"Impact"}
+rule 35 colors+background+shapes+files+bars+text+stickers plain	92:3088828061
+rule 35 colors+background+shapes+files+bars+text+stickers itself	73:4036342382
+rule 35 colors -	73:4036342382
+rule 35 background -	73:4036342382
+rule 35 shapes -	73:4036342382
+rule 35 files -	73:4036342382
+rule 35 bars -	92:3088828061
+rule 35 text -	73:4036342382
+rule whole 36 colors+background+shapes+files+bars+text+stickers -	{"glint":"theme","version":1,"name":"One","style":{},"font":"Segoe UI BLACK"}	{"glint":"theme","version":1,"name":"One","style":{"headWeight":"thin"},"font":"Segoe UI BLACK"}
+rule 36 colors+background+shapes+files+bars+text+stickers plain	96:3237456775
+rule 36 colors+background+shapes+files+bars+text+stickers itself	77:751953168
+rule 36 colors -	77:751953168
+rule 36 background -	77:751953168
+rule 36 shapes -	77:751953168
+rule 36 files -	77:751953168
+rule 36 bars -	96:3237456775
+rule 36 text -	77:751953168
+rule whole 37 colors+background+shapes+files+bars+text+stickers -	{"glint":"theme","version":1,"name":"One","style":{},"font":"Impact","headFont":"Georgia"}	{"glint":"theme","version":1,"name":"One","style":{},"font":"Impact","headFont":"Georgia"}
+rule 37 colors+background+shapes+files+bars+text+stickers plain	90:972103459
+rule 37 colors+background+shapes+files+bars+text+stickers itself	90:972103459
+rule 37 colors -	90:972103459
+rule 37 background -	90:972103459
+rule 37 shapes -	90:972103459
+rule 37 files -	90:972103459
+rule 37 bars -	90:972103459
+rule 37 text -	90:972103459
+rule whole 38 colors+background+shapes+files+bars+text+stickers -	{"glint":"theme","version":1,"name":"One","style":{"headWeight":"heavy"},"headFont":"Heavy Data"}	{"glint":"theme","version":1,"name":"One","style":{"headWeight":"thin"},"headFont":"Heavy Data"}
+rule 38 colors+background+shapes+files+bars+text+stickers plain	96:1018780374
+rule 38 colors+background+shapes+files+bars+text+stickers itself	97:3884292732
+rule 38 colors -	97:3884292732
+rule 38 background -	97:3884292732
+rule 38 shapes -	97:3884292732
+rule 38 files -	97:3884292732
+rule 38 bars -	96:1018780374
+rule 38 text -	97:3884292732
+rule whole 39 colors+background+shapes+files+bars+text+stickers -	{"glint":"theme","version":1,"name":"One","style":{"headWeight":"regular"},"headFont":"Impact"}	{"glint":"theme","version":1,"name":"One","style":{"headWeight":"regular"},"headFont":"Impact"}
+rule 39 colors+background+shapes+files+bars+text+stickers plain	95:1031679666
+rule 39 colors+background+shapes+files+bars+text+stickers itself	95:1031679666
+rule 39 colors -	95:1031679666
+rule 39 background -	95:1031679666
+rule 39 shapes -	95:1031679666
+rule 39 files -	95:1031679666
+rule 39 bars -	95:1031679666
+rule 39 text -	95:1031679666
+rule whole 40 colors+background+shapes+files+bars+text+stickers -	{"glint":"theme","version":1,"name":"One","style":{"headWeight":"thin"},"headFont":"Impact"}	{"glint":"theme","version":1,"name":"One","style":{"headWeight":"thin"},"headFont":"Impact"}
+rule 40 colors+background+shapes+files+bars+text+stickers plain	92:3088828061
+rule 40 colors+background+shapes+files+bars+text+stickers itself	92:3088828061
+rule 40 colors -	92:3088828061
+rule 40 background -	92:3088828061
+rule 40 shapes -	92:3088828061
+rule 40 files -	92:3088828061
+rule 40 bars -	92:3088828061
+rule 40 text -	92:3088828061
+rule whole 41 colors+background+shapes+files+bars+text+stickers -	{"glint":"theme","version":1,"name":"One","style":{"head":"small","drawings":{"head":"<svg><path fill='#123456'/></svg>"}}}	{"glint":"theme","version":1,"name":"One","style":{"drawings":{"head":"<svg><path fill='#123456'/></svg>"}}}
+rule 41 colors+background+shapes+files+bars+text+stickers plain	108:1955103911
+rule 41 colors+background+shapes+files+bars+text+stickers itself	123:265693184
+rule 41 colors -	123:265693184
+rule 41 background -	123:265693184
+rule 41 shapes -	123:265693184
+rule 41 files -	123:265693184
+rule 41 bars -	108:1955103911
+rule 41 text -	123:265693184
+rule whole 42 colors+background+shapes+files+bars+text+stickers -	{"glint":"theme","version":1,"name":"One","style":{"head":"small"}}	{"glint":"theme","version":1,"name":"One","style":{"head":"small"}}
+rule 42 colors+background+shapes+files+bars+text+stickers plain	67:4218917002
+rule 42 colors+background+shapes+files+bars+text+stickers itself	67:4218917002
+rule 42 colors -	67:4218917002
+rule 42 background -	67:4218917002
+rule 42 shapes -	67:4218917002
+rule 42 files -	67:4218917002
+rule 42 bars -	67:4218917002
+rule 42 text -	67:4218917002
+rule whole 43 colors+background+shapes+files+bars+text+stickers -	{"glint":"theme","version":1,"name":"One","style":{"headAlign":"center","drawings":{"head":"<svg><path fill='#123456'/></svg>"}}}	{"glint":"theme","version":1,"name":"One","style":{"drawings":{"head":"<svg><path fill='#123456'/></svg>"}}}
+rule 43 colors+background+shapes+files+bars+text+stickers plain	108:1955103911
+rule 43 colors+background+shapes+files+bars+text+stickers itself	129:646538875
+rule 43 colors -	129:646538875
+rule 43 background -	129:646538875
+rule 43 shapes -	129:646538875
+rule 43 files -	129:646538875
+rule 43 bars -	108:1955103911
+rule 43 text -	129:646538875
+rule whole 44 colors+background+shapes+files+bars+text+stickers -	{"glint":"theme","version":1,"name":"One","style":{"headAlign":"center","drawings":{"head-dark":"<svg><path fill='#123456'/></svg>"}}}	{"glint":"theme","version":1,"name":"One","style":{"drawings":{"head-dark":"<svg><path fill='#123456'/></svg>"}}}
+rule 44 colors+background+shapes+files+bars+text+stickers plain	113:2984969378
+rule 44 colors+background+shapes+files+bars+text+stickers itself	134:2890260590
+rule 44 colors -	134:2890260590
+rule 44 background -	134:2890260590
+rule 44 shapes -	134:2890260590
+rule 44 files -	134:2890260590
+rule 44 bars -	113:2984969378
+rule 44 text -	134:2890260590
+rule whole 45 colors+background+shapes+files+bars+text+stickers -	{"glint":"theme","version":1,"name":"One","style":{"headAlign":"center","drawings":{"head-moon":"<svg><path fill='#123456'/></svg>"}}}	{"glint":"theme","version":1,"name":"One","style":{"headAlign":"center","drawings":{"head-moon":"<svg><path fill='#123456'/></svg>"}}}
+rule 45 colors+background+shapes+files+bars+text+stickers plain	134:893460887
+rule 45 colors+background+shapes+files+bars+text+stickers itself	134:893460887
+rule 45 colors -	134:893460887
+rule 45 background -	134:893460887
+rule 45 shapes -	134:893460887
+rule 45 files -	134:893460887
+rule 45 bars -	134:893460887
+rule 45 text -	134:893460887
+rule whole 46 colors+background+shapes+files+bars+text+stickers -	{"glint":"theme","version":1,"name":"One","style":{"headCover":"scene"}}	{"glint":"theme","version":1,"name":"One","style":{}}
+rule 46 colors+background+shapes+files+bars+text+stickers plain	53:3690342875
+rule 46 colors+background+shapes+files+bars+text+stickers itself	72:1684431300
+rule 46 colors -	72:1684431300
+rule 46 background -	72:1684431300
+rule 46 shapes -	72:1684431300
+rule 46 files -	72:1684431300
+rule 46 bars -	53:3690342875
+rule 46 text -	72:1684431300
+rule whole 47 colors+background+shapes+files+bars+text+stickers -	{"glint":"theme","version":1,"name":"One","style":{"headCover":"scene","scene":"peaks"}}	{"glint":"theme","version":1,"name":"One","style":{"headCover":"scene","scene":"peaks"}}
+rule 47 colors+background+shapes+files+bars+text+stickers plain	88:1021879822
+rule 47 colors+background+shapes+files+bars+text+stickers itself	88:1021879822
+rule 47 colors -	88:1021879822
+rule 47 background -	88:1021879822
+rule 47 shapes -	88:1021879822
+rule 47 files -	88:1021879822
+rule 47 bars -	88:1021879822
+rule 47 text -	88:1021879822
+rule whole 48 colors+background+shapes+files+bars+text+stickers -	{"glint":"theme","version":1,"name":"One","style":{"headCover":"scene","scene":"reef"}}	{"glint":"theme","version":1,"name":"One","style":{"scene":"reef"}}
+rule 48 colors+background+shapes+files+bars+text+stickers plain	67:3947570303
+rule 48 colors+background+shapes+files+bars+text+stickers itself	87:164777904
+rule 48 colors -	87:164777904
+rule 48 background -	87:164777904
+rule 48 shapes -	87:164777904
+rule 48 files -	87:164777904
+rule 48 bars -	67:3947570303
+rule 48 text -	87:164777904
+rule whole 49 colors+background+shapes+files+bars+text+stickers -	{"glint":"theme","version":1,"name":"One","style":{"headCover":"scene","scene":"peaks","light":{"head":"#ff0000"}}}	{"glint":"theme","version":1,"name":"One","style":{"scene":"peaks","light":{"head":"#ff0000"}}}
+rule 49 colors+background+shapes+files+bars+text+stickers plain	95:726550962
+rule 49 colors+background+shapes+files+bars+text+stickers itself	115:3961426985
+rule 49 colors -	115:3961426985
+rule 49 background -	115:3961426985
+rule 49 shapes -	115:3961426985
+rule 49 files -	115:3961426985
+rule 49 bars -	95:726550962
+rule 49 text -	115:3961426985
+rule whole 50 colors+background+shapes+files+bars+text+stickers -	{"glint":"theme","version":1,"name":"One","style":{"headCover":"scene","scene":"peaks","dark":{"head":"#ff0000"},"drawings":{"head":"<svg><path fill='#123456'/></svg>"}}}	{"glint":"theme","version":1,"name":"One","style":{"scene":"peaks","dark":{"head":"#ff0000"},"drawings":{"head":"<svg><path fill='#123456'/></svg>"}}}
+rule 50 colors+background+shapes+files+bars+text+stickers plain	150:1836754770
+rule 50 colors+background+shapes+files+bars+text+stickers itself	170:2030316927
+rule 50 colors -	170:2030316927
+rule 50 background -	170:2030316927
+rule 50 shapes -	170:2030316927
+rule 50 files -	170:2030316927
+rule 50 bars -	150:1836754770
+rule 50 text -	170:2030316927
+rule whole 51 colors+background+shapes+files+bars+text+stickers -	{"glint":"theme","version":1,"name":"One","style":{"headCover":"scene","drawings":{"head":"<svg><path fill='#123456'/></svg>"}}}	{"glint":"theme","version":1,"name":"One","style":{"headCover":"scene","drawings":{"head":"<svg><path fill='#123456'/></svg>"}}}
+rule 51 colors+background+shapes+files+bars+text+stickers plain	128:2636334802
+rule 51 colors+background+shapes+files+bars+text+stickers itself	128:2636334802
+rule 51 colors -	128:2636334802
+rule 51 background -	128:2636334802
+rule 51 shapes -	128:2636334802
+rule 51 files -	128:2636334802
+rule 51 bars -	128:2636334802
+rule 51 text -	128:2636334802
+rule whole 52 colors+background+shapes+files+bars+text+stickers -	{"glint":"theme","version":1,"name":"One","style":{"headCover":"scene","scene":"none"}}	{"glint":"theme","version":1,"name":"One","style":{"headCover":"scene","scene":"none"}}
+rule 52 colors+background+shapes+files+bars+text+stickers plain	87:3193803384
+rule 52 colors+background+shapes+files+bars+text+stickers itself	87:3193803384
+rule 52 colors -	87:3193803384
+rule 52 background -	87:3193803384
+rule 52 shapes -	87:3193803384
+rule 52 files -	87:3193803384
+rule 52 bars -	87:3193803384
+rule 52 text -	87:3193803384
+rule whole 53 colors+background+shapes+files+bars+text+stickers -	{"glint":"theme","version":1,"name":"One","style":{"glowFrom":"own","dark":{"glow":"#aacc33"}}}	{"glint":"theme","version":1,"name":"One","style":{"glowFrom":"own","dark":{"glow":"#57da7d"}}}
+rule 53 colors+background+shapes+files+bars+text+stickers plain	95:2500620570
+rule 53 colors+background+shapes+files+bars+text+stickers itself	95:2285359980
+rule 53 colors -	95:2285359980
+rule 53 background -	95:2500620570
+rule 53 shapes -	95:2285359980
+rule 53 files -	95:2285359980
+rule 53 bars -	95:2285359980
+rule 53 text -	95:2285359980
+rule whole 54 colors+background+shapes+files+bars+text+stickers -	{"glint":"theme","version":1,"name":"One","style":{"glowFrom":"own","dark":{"glow":"#aacc33","window":"#2a1a10"}}}	{"glint":"theme","version":1,"name":"One","style":{"glowFrom":"own","dark":{"glow":"#f9a900","window":"#2a1a10"}}}
+rule 54 colors+background+shapes+files+bars+text+stickers plain	114:236470028
+rule 54 colors+background+shapes+files+bars+text+stickers itself	114:2161020827
+rule 54 colors -	114:2161020827
+rule 54 background -	114:236470028
+rule 54 shapes -	114:2161020827
+rule 54 files -	114:2161020827
+rule 54 bars -	114:2161020827
+rule 54 text -	114:2161020827
+rule whole 55 colors+background+shapes+files+bars+text+stickers -	{"glint":"theme","version":1,"name":"One","style":{"glowFrom":"own","dark":{"glow":"#33cc66","window":"#2a1a10"}}}	{"glint":"theme","version":1,"name":"One","style":{"glowFrom":"own","dark":{"glow":"#e59b00","window":"#2a1a10"}}}
+rule 55 colors+background+shapes+files+bars+text+stickers plain	114:1195838994
+rule 55 colors+background+shapes+files+bars+text+stickers itself	114:1136438013
+rule 55 colors -	114:1136438013
+rule 55 background -	114:1195838994
+rule 55 shapes -	114:1136438013
+rule 55 files -	114:1136438013
+rule 55 bars -	114:1136438013
+rule 55 text -	114:1136438013
+rule whole 56 colors+background+shapes+files+bars+text+stickers -	{"glint":"theme","version":1,"name":"One","style":{"glowFrom":"own","dark":{"glow":"#33cc66"}}}	{"glint":"theme","version":1,"name":"One","style":{"glowFrom":"own","dark":{"glow":"#33cc66"}}}
+rule 56 colors+background+shapes+files+bars+text+stickers plain	95:218705846
+rule 56 colors+background+shapes+files+bars+text+stickers itself	95:218705846
+rule 56 colors -	95:218705846
+rule 56 background -	95:218705846
+rule 56 shapes -	95:218705846
+rule 56 files -	95:218705846
+rule 56 bars -	95:218705846
+rule 56 text -	95:218705846
+rule whole 57 colors+background+shapes+files+bars+text+stickers -	{"glint":"theme","version":1,"name":"One","style":{"glowFrom":"own","dark":{"accent":"#ccdd33 to #55bb22 at 40"}}}	{"glint":"theme","version":1,"name":"One","style":{"glowFrom":"own","dark":{"accent":"#ccdd33 to #55bb22 at 40","glow":"#ffc55c to #00bf58 at 40"}}}
+rule 57 colors+background+shapes+files+bars+text+stickers plain	148:1998486132
+rule 57 colors+background+shapes+files+bars+text+stickers itself	114:3348459380
+rule 57 colors -	114:3348459380
+rule 57 background -	148:1998486132
+rule 57 shapes -	114:3348459380
+rule 57 files -	114:3348459380
+rule 57 bars -	114:3348459380
+rule 57 text -	114:3348459380
+rule whole 58 colors+background+shapes+files+bars+text+stickers -	{"glint":"theme","version":1,"name":"One","style":{"glowFrom":"accent","dark":{"accent":"#aacc33","glow":"#ff0000"}}}	{"glint":"theme","version":1,"name":"One","style":{"glowFrom":"own","dark":{"accent":"#aacc33","glow":"#57da7d"}}}
+rule 58 colors+background+shapes+files+bars+text+stickers plain	114:2755644229
+rule 58 colors+background+shapes+files+bars+text+stickers itself	117:1310005051
+rule 58 colors -	117:1310005051
+rule 58 background -	114:2755644229
+rule 58 shapes -	117:1310005051
+rule 58 files -	117:1310005051
+rule 58 bars -	117:1310005051
+rule 58 text -	117:1310005051
+rule whole 59 colors+background+shapes+files+bars+text+stickers -	{"glint":"theme","version":1,"name":"One","style":{"glowFrom":"accent"}}	{"glint":"theme","version":1,"name":"One","style":{"glowFrom":"accent"}}
+rule 59 colors+background+shapes+files+bars+text+stickers plain	72:107230608
+rule 59 colors+background+shapes+files+bars+text+stickers itself	72:107230608
+rule 59 colors -	72:107230608
+rule 59 background -	72:107230608
+rule 59 shapes -	72:107230608
+rule 59 files -	72:107230608
+rule 59 bars -	72:107230608
+rule 59 text -	72:107230608
+rule whole 60 colors+background+shapes+files+bars+text+stickers -	{"glint":"theme","version":1,"name":"One","style":{"glowFrom":"own","dark":{"glow":"#3366ff to #3366ff at 20"}}}	{"glint":"theme","version":1,"name":"One","style":{"glowFrom":"own","dark":{"glow":"#3366ff"}}}
+rule 60 colors+background+shapes+files+bars+text+stickers plain	95:47199812
+rule 60 colors+background+shapes+files+bars+text+stickers itself	112:1060767141
+rule 60 colors -	112:1060767141
+rule 60 background -	95:47199812
+rule 60 shapes -	112:1060767141
+rule 60 files -	112:1060767141
+rule 60 bars -	112:1060767141
+rule 60 text -	112:1060767141
+rule whole 61 colors+background+shapes+files+bars+text+stickers -	{"glint":"theme","version":1,"name":"One","style":{"glowFrom":"place","dark":{"glow":"#aacc33"}}}	{"glint":"theme","version":1,"name":"One","style":{"glowFrom":"place","dark":{"glow":"#aacc33"}}}
+rule 61 colors+background+shapes+files+bars+text+stickers plain	97:1500474689
+rule 61 colors+background+shapes+files+bars+text+stickers itself	97:1500474689
+rule 61 colors -	97:1500474689
+rule 61 background -	97:1500474689
+rule 61 shapes -	97:1500474689
+rule 61 files -	97:1500474689
+rule 61 bars -	97:1500474689
+rule 61 text -	97:1500474689

@@ -1,0 +1,127 @@
+effect	fireflies	Fireflies	Small lights that come and go, each in its own time	9	2
+thing	firefly	window	bottom-start	34	74	46	glows	-	{}
+thing	firefly	files	bottom-end	96	120	52	glows	85	{}
+thing	firefly	window	bottom-start	150	168	34	glows	-	{}
+thing	firefly	files	bottom-end	238	74	36	glows	80	{}
+thing	firefly	head	top-end	64	18	40	glows	90	{}
+thing	firefly	files	bottom-end	170	236	28	glows	80	{}
+thing	firefly	window	start	88	60	26	glows	-	{}
+thing	firefly	files	end	60	-40	32	glows	70	{}
+thing	firefly	files	bottom	-60	90	42	glows	60	{"room":700}
+drawing	firefly-light	461	1157290119
+drawing	firefly-dark	459	1456270381
+effect	aquarium	Aquarium	Fish that swim by, both ways, with plants and bubbles	9	4
+thing	fish-striped	files	bottom-end	150	96	58	passes	90	{}
+thing	fish-plants	files	bottom-end	6	-4	176	still	75	{}
+thing	fish-shoal	files	bottom-start	260	168	66	passes	75	{"flip":true}
+thing	fish-bubbles	files	bottom-end	124	40	96	floats	80	{}
+thing	fish-plants	sidebar	bottom-start	4	-4	128	still	85	{"keepsClear":true}
+thing	fish-striped	window	bottom-start	90	72	32	passes	-	{"flip":true}
+thing	fish-shoal	head	top-end	120	16	36	passes	85	{}
+thing	fish-bubbles	window	bottom-start	130	60	68	floats	85	{}
+thing	fish-striped	files	end	80	-80	34	passes	65	{"flip":true}
+drawing	fish-striped	1036	1103466544
+drawing	fish-shoal	970	1104442887
+drawing	fish-bubbles	758	3521642328
+drawing	fish-plants	2992	1735154421
+effect	clouds	Clouds	Clouds that pass by, the near ones faster than the far ones	7	4
+thing	cumulus	window	top-start	90	14	96	passes	95	{}
+thing	cloudlet	files	bottom-end	60	130	58	passes	80	{}
+thing	cumulus	files	bottom-start	160	36	120	passes	70	{}
+thing	cloudlet	window	top-end	240	4	44	passes	90	{}
+thing	cloudlet	head	top-end	90	14	46	passes	90	{}
+thing	cumulus	files	end	180	-70	74	passes	55	{}
+thing	cloudlet	window	start	30	60	38	passes	80	{}
+drawing	cumulus-light	1338	644429912
+drawing	cumulus-dark	1338	1899613305
+drawing	cloudlet-light	1191	1368184326
+drawing	cloudlet-dark	1191	2950899977
+effect	butterflies	Butterflies	A few of them, in the theme's colors	7	2
+thing	wings-own	files	bottom-end	70	96	78	floats	90	{"turn":18}
+thing	wings-warm	window	bottom-start	52	56	52	floats	-	{"turn":-22}
+thing	wings-warm	files	bottom-end	196	172	42	drifts	85	{"turn":-30}
+thing	wings-own	head	top-end	72	14	46	floats	-	{"turn":-14}
+thing	wings-own	window	bottom-start	142	130	30	drifts	-	{"turn":32}
+thing	wings-own	files	end	52	-60	28	drifts	75	{"turn":40}
+thing	wings-warm	head	top-end	150	22	28	drifts	-	{"turn":24}
+drawing	wings-own	1477	729707818
+drawing	wings-warm	1477	1288305026
+effect	northern-lights	Northern lights	Curtains of light that wander over the sky	4	2
+thing	polar-near	window	top	0	-40	400	drifts	80	{}
+thing	polar-far	window	top	90	-90	440	glows	80	{}
+thing	polar-near	files	bottom	0	-10	300	drifts	30	{}
+thing	polar-far	head	top	0	-170	340	glows	60	{}
+drawing	polar-near	8191	703724450
+drawing	polar-far	8211	2223759682
+effect	balloons	Hot-air balloons	They float, in the theme's colors	7	3
+thing	balloon-warm	files	bottom-end	60	84	148	floats	85	{}
+thing	balloon-cool	files	bottom-end	210	190	78	floats	75	{}
+thing	balloon-own	window	bottom-start	46	40	96	floats	-	{}
+thing	balloon-own	head	top-end	60	6	62	floats	-	{}
+thing	balloon-warm	files	end	44	-90	50	floats	65	{}
+thing	balloon-cool	head	top-end	140	14	36	floats	90	{}
+thing	balloon-warm	window	bottom-start	140	150	44	floats	90	{}
+drawing	balloon-warm	1158	1635813743
+drawing	balloon-cool	1160	1235329733
+drawing	balloon-own	1164	14901283
+effect	jellyfish	Jellyfish	They float, and shine from within	7	2
+thing	jelly-pink	files	bottom-end	60	70	190	floats	85	{}
+thing	jelly-blue	window	bottom-start	44	30	124	floats	-	{}
+thing	jelly-blue	files	bottom-end	210	170	96	floats	75	{}
+thing	jelly-pink	head	top-end	64	4	74	floats	-	{}
+thing	jelly-pink	window	bottom-start	138	134	58	glows	-	{}
+thing	jelly-blue	files	bottom-end	300	70	60	glows	65	{}
+thing	jelly-blue	head	top-end	134	14	40	floats	85	{}
+drawing	jelly-pink	1482	1429570114
+drawing	jelly-blue	1476	2233068890
+effect	small-worlds	Small worlds	Planets that float, a moon with craters, and stars that twinkle	8	4
+thing	world-ring	files	bottom-end	50	92	116	floats	80	{}
+thing	world-moon	window	bottom-start	38	44	58	floats	-	{}
+thing	world-star	files	bottom-end	252	196	26	glows	90	{}
+thing	world-bands	head	top-end	60	10	54	floats	-	{}
+thing	world-star	window	bottom-start	142	128	22	glows	-	{}
+thing	world-bands	files	bottom-end	270	96	44	floats	70	{}
+thing	world-star	files	end	60	-50	18	glows	80	{}
+thing	world-star	head	top-end	148	16	20	glows	-	{}
+drawing	world-ring	1112	1120686799
+drawing	world-moon	1266	4139071535
+drawing	world-bands	1054	2830470764
+drawing	world-star	478	2019586187
+effect	lanterns	Sky lanterns	Paper lanterns that rise, near ones and far ones	9	1
+thing	lantern	files	bottom-end	60	90	104	floats	85	{}
+thing	lantern	window	bottom-start	44	46	72	floats	-	{}
+thing	lantern	files	bottom-end	196	190	62	floats	75	{}
+thing	lantern	head	top-end	72	8	50	floats	-	{}
+thing	lantern	window	bottom-start	152	128	40	floats	90	{}
+thing	lantern	files	end	40	-30	36	floats	70	{}
+thing	lantern	files	bottom-end	300	70	34	floats	65	{}
+thing	lantern	window	top-start	118	6	24	floats	80	{}
+thing	lantern	head	top-end	168	26	26	floats	80	{}
+drawing	lantern	800	3257284589
+effect	firelight	Firelight	The glow of a fire under the window, and sparks over it	5	2
+thing	hearth	window	bottom	0	-30	300	glows	-	{}
+thing	embers	window	bottom-start	-40	10	210	floats	-	{}
+thing	hearth	files	bottom	60	-40	260	glows	60	{}
+thing	embers	files	bottom-end	10	20	240	floats	70	{}
+thing	hearth	window	bottom-start	-500	-40	236	glows	80	{}
+drawing	hearth	902	1764225752
+drawing	embers	1429	801013600
+effect	paper-planes	Paper planes	Folded from paper, and on their way across the window	5	1
+thing	paper-plane	files	bottom-end	70	110	74	passes	90	{}
+thing	paper-plane	window	top-start	30	6	38	passes	-	{}
+thing	paper-plane	files	bottom-start	240	190	46	passes	75	{"flip":true}
+thing	paper-plane	head	top-end	110	14	40	passes	-	{}
+thing	paper-plane	window	bottom-start	10	80	34	passes	-	{"flip":true}
+drawing	paper-plane	588	2038833283
+effect	birds	Birds	A flock on its way, and some that are late	5	1
+thing	flock	files	bottom-end	120	120	92	passes	75	{}
+thing	flock	window	top-start	60	6	50	passes	90	{}
+thing	flock	head	top-end	160	10	44	passes	80	{}
+thing	flock	files	bottom-start	200	40	48	passes	60	{}
+thing	flock	window	bottom-start	20	70	34	passes	80	{}
+drawing	flock	504	1230207603
+effect	little-train	The little train	It goes by along the folder's header, with its lights on	3	1
+thing	night-train	head	bottom-end	40	0	38	passes	-	{}
+thing	night-train	window	bottom-start	-110	0	30	passes	-	{}
+thing	night-train	files	bottom-start	120	0	54	passes	-	{}
+drawing	night-train	4841	2203977698

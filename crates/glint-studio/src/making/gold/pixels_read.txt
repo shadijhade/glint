@@ -1,0 +1,1555 @@
+round 0 111 76 422240206 76 422240206 76 422240206
+<svg xmlns="http://www.w3.org/2000/svg" viewBox='0 0 8 8' shape-rendering='crispEdges'><path d="M1 1h1v1h1v2h5v4h-1v-1h-1v1h-1v-1h-3v1h-1v-1h-1v-5h1z"  fill="@text"/></svg>
+<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@text' d='M1 1h1v1h1v2h5v4h-1v-1h-1v1h-1v-1h-3v1h-1v-1h-1v-5h1zM0 0M0 0M0 0M0 0'/></svg>
+round 1 111 159 877984322 159 877984322 159 877984322
+<svg xmlns="http://www.w3.org/2000/svg" viewBox='0 0 12 12' shape-rendering='crispEdges'><path d="M4 4h8v8h-8z"  fill="@accent"/></svg>
+<svg viewBox='0 0 12 12' shape-rendering='crispEdges'><path fill='@accent' d='M4 4h8v8h-8zM0 0M0 1M7 3M5 7'/></svg>
+round 2 111 281 817299064 281 817299064 281 817299064
+<svg xmlns="http://www.w3.org/2000/svg" viewBox='0 0 16 16' shape-rendering='crispEdges'><path d="M7 1h3v1h1v1h-1v1h1v3h-2v1h-4v-1h-2v-3h2v-1h1v-1h1zM11 10h5v4h-5zM14 15h2v1h-2z"  fill="#ffffff"/><path d="M14 15h2v1h-2z"  fill="@accent"/></svg>
+<svg viewBox='0 0 16 16' shape-rendering='crispEdges'><path fill='#ffffff' d='M7 1h3v1h1v1h-1v1h1v3h-2v1h-4v-1h-2v-3h2v-1h1v-1h1zM11 10h5v4h-5zM14 15h2v1h-2zM0 0M0 3M6 7M3 6'/><path fill='@accent' d='M14 15h2v1h-2z'/></svg>
+round 3 111 599 2260284191 599 2260284191 599 2260284191
+round 4 111 1037 2842574292 1037 2842574292 1037 2842574292
+round 5 111 78 3839943665 78 3839943665 78 3839943665
+round 6 111 177 3663878669 177 3663878669 177 3663878669
+round 7 111 297 2380187615 297 2380187615 297 2380187615
+round 8 111 589 2895998486 589 2895998486 589 2895998486
+round 9 111 1047 2278650815 1047 2278650815 1047 2278650815
+round 10 111 96 3696980305 96 3696980305 96 3696980305
+round 11 111 167 3528238052 167 3528238052 167 3528238052
+round 12 111 269 2853913593 269 2853913593 269 2853913593
+round 13 111 599 2520311769 599 2520311769 599 2520311769
+round 14 111 1037 572788049 1037 572788049 1037 572788049
+round 15 111 86 4164369977 86 4164369977 86 4164369977
+round 16 111 157 2978369193 157 2978369193 157 2978369193
+round 17 111 279 2283035823 279 2283035823 279 2283035823
+round 18 111 599 244962002 599 244962002 599 244962002
+round 19 111 1055 3535604098 1055 3535604098 1055 3535604098
+round 20 111 76 3614047345 76 3614047345 76 3614047345
+round 21 111 167 1041453662 167 1041453662 167 1041453662
+round 22 111 289 801282400 289 801282400 289 801282400
+round 23 111 609 119393238 609 119393238 609 119393238
+round 24 111 1037 1548058702 1037 1548058702 1037 1548058702
+round 25 111 86 1888718726 86 1888718726 86 1888718726
+round 26 111 177 744307790 177 744307790 177 744307790
+round 27 111 269 434554468 269 434554468 269 434554468
+round 28 111 589 2262983233 589 2262983233 589 2262983233
+round 29 111 1047 339254465 1047 339254465 1047 339254465
+round 30 111 88 2335484801 88 2335484801 88 2335484801
+round 31 111 175 2408302274 175 2408302274 175 2408302274
+round 32 111 269 3963633882 269 3963633882 269 3963633882
+round 33 111 599 1914089698 599 1914089698 599 1914089698
+round 34 111 1047 859150573 1047 859150573 1047 859150573
+round 35 111 104 3937376913 104 3937376913 104 3937376913
+round 36 111 157 4264781087 157 4264781087 157 4264781087
+round 37 111 279 1011549565 279 1011549565 279 1011549565
+round 38 111 591 1274178149 591 1274178149 591 1274178149
+round 39 111 1049 78455147 1049 78455147 1049 78455147
+round 40 111 76 1664062988 76 1664062988 76 1664062988
+round 41 111 167 1040468634 167 1040468634 167 1040468634
+round 42 111 279 901866011 279 901866011 279 901866011
+round 43 111 599 3875714582 599 3875714582 599 3875714582
+round 44 111 1037 693372536 1037 693372536 1037 693372536
+round 45 111 86 1651040334 86 1651040334 86 1651040334
+round 46 111 159 2365231946 159 2365231946 159 2365231946
+round 47 111 269 4095406490 269 4095406490 269 4095406490
+round 48 111 589 395461890 589 395461890 589 395461890
+round 49 111 1047 2525117045 1047 2525117045 1047 2525117045
+round 50 111 78 913060701 78 913060701 78 913060701
+round 51 111 159 3376412323 159 3376412323 159 3376412323
+round 52 111 269 2822200370 269 2822200370 269 2822200370
+round 53 111 599 1791886069 599 1791886069 599 1791886069
+round 54 111 1037 2090989396 1037 2090989396 1037 2090989396
+round 55 111 96 749164308 96 749164308 96 749164308
+round 56 111 157 1001130409 157 1001130409 157 1001130409
+round 57 111 279 3119481415 279 3119481415 279 3119481415
+round 58 111 609 3973029498 609 3973029498 609 3973029498
+round 59 111 1057 3608122965 1057 3608122965 1057 3608122965
+noise 0 1
+noise 1 1
+noise 2 1
+noise 3 1
+noise 4 1
+noise 5 1
+noise 6 1
+noise 7 1
+noise 8 1
+noise 9 1
+noise 10 1
+noise 11 1
+noise 12 1
+noise 13 1
+noise 14 1
+noise 15 1
+noise 16 1
+noise 17 1
+noise 18 1
+noise 19 1
+again 661 8246919 306 1986991788
+again 667 1792473393 1074 4124020713
+again 148 3337763829 69 2222496063
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@a' d='M1 1h2v2h-2z'/></svg>"
+out 8 ["@a"] .........aa......aa.............................................
+in "<svg viewBox='0 0 8 8'><path fill='@a' d='M1 1h2v2h-2z'/></svg>"
+out 8 ["@a"] .........aa......aa.............................................
+in "<svg viewBox=\"0 0 8 8\"><path fill='@a' d='M1 1h2v2h-2z'/></svg>"
+out 8 ["@a"] .........aa......aa.............................................
+in "<svg viewBox=\"0 0 8 8'><path fill='@a' d='M1 1h2v2h-2z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8\"><path fill='@a' d='M1 1h2v2h-2z'/></svg>"
+out none
+in "<svg  viewBox='0 0 8 8'><path fill='@a' d='M1 1h2v2h-2z'/></svg>"
+out 8 ["@a"] .........aa......aa.............................................
+in "<svg\tviewBox='0 0 8 8'><path fill='@a' d='M1 1h2v2h-2z'/></svg>"
+out none
+in "<svg\nviewBox='0 0 8 8'><path fill='@a' d='M1 1h2v2h-2z'/></svg>"
+out none
+in "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8' width='96' height='96'><path fill='@a' d='M1 1h2v2h-2z'/></svg>"
+out 8 ["@a"] .........aa......aa.............................................
+in "<svg viewBox='0 0 8 8'\n  shape-rendering='crispEdges'\n><path fill='@a' d='M1 1h2v2h-2z'/></svg>"
+out 8 ["@a"] .........aa......aa.............................................
+in "<svg id='viewBox=' viewBox='0 0 8 8'><path fill='@a' d='M1 1h2v2h-2z'/></svg>"
+out 8 ["@a"] .........aa......aa.............................................
+in "<svg id=\"viewBox='0 0 12 12'\" viewBox='0 0 8 8'><path fill='@a' d='M1 1h2v2h-2z'/></svg>"
+out 12 ["@a"] .............aa..........aa.....................................................................................................................
+in "<svg viewBox='0 0 9 9' viewBox='0 0 8 8'><path fill='@a' d='M1 1h2v2h-2z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 9' viewBox='0 0 8 8'><path fill='@a' d='M1 1h2v2h-2z'/></svg>"
+out 8 ["@a"] .........aa......aa.............................................
+in "<svg viewBox='0 0 8 8' viewBox='0 0 9 9'><path fill='@a' d='M1 1h2v2h-2z'/></svg>"
+out 8 ["@a"] .........aa......aa.............................................
+in "<svg myviewBox='0 0 12 12' viewBox='0 0 8 8'><path fill='@a' d='M1 1h2v2h-2z'/></svg>"
+out 12 ["@a"] .............aa..........aa.....................................................................................................................
+in "<svgviewBox='0 0 8 8'><path fill='@a' d='M1 1h2v2h-2z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' ><path fill='@a' d='M1 1h2v2h-2z'/></svg>"
+out 8 ["@a"] .........aa......aa.............................................
+in "<svg viewBox='0 0 8 8'/><path fill='@a' d='M1 1h2v2h-2z'/></svg>"
+out 8 ["@a"] .........aa......aa.............................................
+in "<svg viewBox='0 0 008 008'><path fill='@a' d='M1 1h2v2h-2z'/></svg>"
+out 8 ["@a"] .........aa......aa.............................................
+in "<svg viewBox='0 0 08 8'><path fill='@a' d='M1 1h2v2h-2z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 08'><path fill='@a' d='M1 1h2v2h-2z'/></svg>"
+out none
+in "<svg viewBox='0 0 0000000000000000000000000000000016 0000000000000000000000000000000016'><path fill='@a' d='M1 1h2v2h-2z'/></svg>"
+out 16 ["@a"] .................aa..............aa.............................................................................................................................................................................................................................
+in "<svg viewBox='0 0 99999999999999999999999 99999999999999999999999'><path fill='@a' d='M1 1h2v2h-2z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 80'><path fill='@a' d='M1 1h2v2h-2z'/></svg>"
+out none
+in "<svg viewBox='0 0 80 8'><path fill='@a' d='M1 1h2v2h-2z'/></svg>"
+out none
+in "<svg viewBox='0 0 8  8'><path fill='@a' d='M1 1h2v2h-2z'/></svg>"
+out none
+in "<svg viewBox=' 0 0 8 8'><path fill='@a' d='M1 1h2v2h-2z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8 '><path fill='@a' d='M1 1h2v2h-2z'/></svg>"
+out none
+in "<svg viewBox='0,0,8,8'><path fill='@a' d='M1 1h2v2h-2z'/></svg>"
+out none
+in "<svg viewBox='0 0 8.0 8.0'><path fill='@a' d='M1 1h2v2h-2z'/></svg>"
+out none
+in "<svg viewBox='0 0 +8 +8'><path fill='@a' d='M1 1h2v2h-2z'/></svg>"
+out none
+in "<svg viewBox='1 1 8 8'><path fill='@a' d='M1 1h2v2h-2z'/></svg>"
+out none
+in "<svg viewBox='0 0 10 10'><path fill='@a' d='M1 1h2v2h-2z'/></svg>"
+out none
+in "<svg viewBox='0 0 0 0'><path fill='@a' d='M1 1h2v2h-2z'/></svg>"
+out none
+in "<svg viewBox='0 0 1 1'><path fill='@a' d='M1 1h2v2h-2z'/></svg>"
+out none
+in "<svg viewBox='0 0 12 12'><path fill='@a' d='M1 1h2v2h-2z'/></svg>"
+out 12 ["@a"] .............aa..........aa.....................................................................................................................
+in "<svg viewBox='0 0 16 16'><path fill='@a' d='M1 1h2v2h-2z'/></svg>"
+out 16 ["@a"] .................aa..............aa.............................................................................................................................................................................................................................
+in "<svg viewBox='0 0 24 24'><path fill='@a' d='M1 1h2v2h-2z'/></svg>"
+out 24 ["@a"] .........................aa......................aa.............................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................
+in "<svg viewBox='0 0 32 32'><path fill='@a' d='M1 1h2v2h-2z'/></svg>"
+out 32 ["@a"] .................................aa..............................aa.............................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................
+in "<svg viewBox='0 0 64 64'><path fill='@a' d='M1 1h2v2h-2z'/></svg>"
+out none
+in "<svg viewbox='0 0 8 8'><path fill='@a' d='M1 1h2v2h-2z'/></svg>"
+out none
+in "<svg viewBox = '0 0 8 8'><path fill='@a' d='M1 1h2v2h-2z'/></svg>"
+out none
+in "<svg viewBox='0 0 \u0668 \u0668'><path fill='@a' d='M1 1h2v2h-2z'/></svg>"
+out none
+in "<svg title='a>b' viewBox='0 0 8 8'><path fill='@a' d='M1 1h2v2h-2z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' title='a>b'><path fill='@a' d='M1 1h2v2h-2z'/></svg>"
+out none
+in "<SVG viewBox='0 0 8 8'><path fill='@a' d='M1 1h2v2h-2z'/></svg>"
+out none
+in " <svg viewBox='0 0 8 8'><path fill='@a' d='M1 1h2v2h-2z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@a' d='M1 1h2v2h-2z'/></svg>\n"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@a' d='M1 1h2v2h-2z'/></svg> "
+out none
+in "\n<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@a' d='M1 1h2v2h-2z'/></svg>"
+out none
+in "<?xml version='1.0'?><svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@a' d='M1 1h2v2h-2z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'> </svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@a' d='M1 1h2v2h-2z'/> </svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'> <path fill='@a' d='M1 1h2v2h-2z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@a' d='M1 1h2v2h-2z'/>\n<path fill='@a' d='M1 1h2v2h-2z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@a' d='M1 1h2v2h-2z'/><path fill='@a' d='M1 1h2v2h-2z'/></svg>"
+out 8 ["@a"] .........aa......aa.............................................
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@a' d='M1 1h2v2h-2z'/><circle r='4'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><circle r='4'/><path fill='@a' d='M1 1h2v2h-2z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><g><path fill='@a' d='M1 1h2v2h-2z'/></g></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><!-- a square --><path fill='@a' d='M1 1h2v2h-2z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@a' d='M1 1h2v2h-2z'></path></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@a' d='M1 1h2v2h-2z'></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@a' d='M1 1h2v2h-2z' /></svg>"
+out 8 ["@a"] .........aa......aa.............................................
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path  fill='@a'  d='M1 1h2v2h-2z'/></svg>"
+out 8 ["@a"] .........aa......aa.............................................
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path\tfill='@a' d='M1 1h2v2h-2z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path\nfill='@a' d='M1 1h2v2h-2z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@a'\nd='M1 1h2v2h-2z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@a' d='M1 1h2v2h-2z'/ ></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@a' d='M1 1h2v2h-2z'//></svg>"
+out 8 ["@a"] .........aa......aa.............................................
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><Path fill='@a' d='M1 1h2v2h-2z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path /></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@a'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path d='M1 1h2v2h-2z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@a' d=''/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@a' d='M1 1h2v2h-2z'/><path /></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@a' d='M1 1h2v2h-2z'/><path fill='@b' d='M0 0h8v8h-8z'/></svg>"
+out 8 ["@b"] aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@b' d='M0 0h8v8h-8z'/><path fill='@a' d='M1 1h2v2h-2z'/></svg>"
+out 8 ["@b","@a"] aaaaaaaaabbaaaaaabbaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+in "<svg viewBox='0 0 16 16'><circle r='4'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8'>"
+out none
+in "<svg viewBox='0 0 8 8'></svg>"
+out none
+in "<svg viewBox='0 0 8 8'/>"
+out none
+in "<svg "
+out none
+in "<svg >"
+out none
+in "<svg"
+out none
+in ""
+out none
+in "</svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@a' d='M1 1h2v2h-2z'/></svg></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@a' d='M1 1h2v2h-2z'/></svg><svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@a' d='M1 1h2v2h-2z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@a' d='M1 1h2v2h-2z'/></SVG>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@a' d='M1 1h2v2h-2z'/></svg >"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path d='M1 1h2v2h-2z' fill='@a'/></svg>"
+out 8 ["@a"] .........aa......aa.............................................
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill=\"@a\" d=\"M1 1h2v2h-2z\"/></svg>"
+out 8 ["@a"] .........aa......aa.............................................
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill=\"@a\" d='M1 1h2v2h-2z'/></svg>"
+out 8 ["@a"] .........aa......aa.............................................
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@a\" d='M1 1h2v2h-2z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill=@a d='M1 1h2v2h-2z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill = '@a' d='M1 1h2v2h-2z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@a'd='M1 1h2v2h-2z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@a' fill='@b' d='M1 1h2v2h-2z'/></svg>"
+out 8 ["@b"] .........aa......aa.............................................
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@a' d='M0 0h1v1z' d='M1 1h2v2h-2z'/></svg>"
+out 8 ["@a"] .........aa......aa.............................................
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@a' d='M1 1h2v2h-2z' d=''/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@a' d='M1 1h2v2h-2z' stroke='@b'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@a' d='M1 1h2v2h-2z' stroke=''/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@a' d='M1 1h2v2h-2z' id='x'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@a' d='M1 1h2v2h-2z' data-of='x'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@a' d='M1 1h2v2h-2z' _='x'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@a' d='M1 1h2v2h-2z' 1='x'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@a' d='M1 1h2v2h-2z' x:y='x'/></svg>"
+out 8 ["@a"] .........aa......aa.............................................
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@a' d='M1 1h2v2h-2z' \u00e9='x'/></svg>"
+out 8 ["@a"] .........aa......aa.............................................
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@a' d='M1 1h2v2h-2z' x\u00e9='x'/></svg>"
+out 8 ["@a"] .........aa......aa.............................................
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@a' d='M1 1h2v2h-2z' __proto__='x'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@a' d='M1 1h2v2h-2z' constructor='x'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@a' d='M1 1h2v2h-2z' D='x'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@a' d='M1 1h2v2h-2z' Fill='@b'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@a' d='M1 1h2v2h-2z' title='it's'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@a' d='M1 1h2v2h-2z' title=\"it's\"/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@a' d='M1 1h2v2h-2z' title='say \"d\" x='1''/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path title=' d=\"M0 0h8v8h-8z\"' fill='@a' d='M1 1h2v2h-2z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path title=\" fill='@b'\" fill='@a' d='M1 1h2v2h-2z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@a' d='M1 1h2v2h-2z' title='a\nb'/></svg>"
+out 8 ["@a"] .........aa......aa.............................................
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@a' d='M1 1h2v2h-2z' title='a\rb'/></svg>"
+out 8 ["@a"] .........aa......aa.............................................
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@a' d='M1 1h2v2h-2z' title='a\u2028b'/></svg>"
+out 8 ["@a"] .........aa......aa.............................................
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@a' d='M1 1h2v2h-2z' title='a\u2029b'/></svg>"
+out 8 ["@a"] .........aa......aa.............................................
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@a' d='M1 1h2v2h-2z' title='a\u0085b'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@a' d='M1 1h2v2h-2z' title='a\tb'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@a' d='M1 1h2\nv2h-2z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@a\n' d='M1 1h2v2h-2z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@a' d='M1 1h2v2h-2z' a='\n' fill='@b'/></svg>"
+out 8 ["@b"] .........aa......aa.............................................
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@a' d='M1 1h2v2h-2z' a=' fill='@b'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@a' d='M1 1h2v2h-2z' fill-opacity='.01'/></svg>"
+out 8 [] ................................................................
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@sheet' fill-opacity='.01' d='M0 0h1v1z'/></svg>"
+out 8 [] ................................................................
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@sheet' fill-opacity='.01' d='M0 0h1v1z'/><path fill='@a' d='M1 1h2v2h-2z'/></svg>"
+out 8 ["@a"] .........aa......aa.............................................
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='nothing at all' fill-opacity='.01' d='not a path' stroke='x'/></svg>"
+out 8 [] ................................................................
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill-opacity='.01'/></svg>"
+out 8 [] ................................................................
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill-opacity='.01' fill-opacity='1' fill='@a' d='M1 1h2v2h-2z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill-opacity='1' fill-opacity='.01' fill='@a' d='M1 1h2v2h-2z'/></svg>"
+out 8 [] ................................................................
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='nothing' fill-opacity='0.01' d='nothing'/><path fill='@a' d='M1 1h2v2h-2z'/></svg>"
+out 8 ["@a"] .........aa......aa.............................................
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='nothing' fill-opacity='1e-2' d='nothing'/><path fill='@a' d='M1 1h2v2h-2z'/></svg>"
+out 8 ["@a"] .........aa......aa.............................................
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='nothing' fill-opacity='1E-2' d='nothing'/><path fill='@a' d='M1 1h2v2h-2z'/></svg>"
+out 8 ["@a"] .........aa......aa.............................................
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='nothing' fill-opacity='0.010' d='nothing'/><path fill='@a' d='M1 1h2v2h-2z'/></svg>"
+out 8 ["@a"] .........aa......aa.............................................
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='nothing' fill-opacity='00.01' d='nothing'/><path fill='@a' d='M1 1h2v2h-2z'/></svg>"
+out 8 ["@a"] .........aa......aa.............................................
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='nothing' fill-opacity='+.01' d='nothing'/><path fill='@a' d='M1 1h2v2h-2z'/></svg>"
+out 8 ["@a"] .........aa......aa.............................................
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='nothing' fill-opacity='-.01' d='nothing'/><path fill='@a' d='M1 1h2v2h-2z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='nothing' fill-opacity=' .01 ' d='nothing'/><path fill='@a' d='M1 1h2v2h-2z'/></svg>"
+out 8 ["@a"] .........aa......aa.............................................
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='nothing' fill-opacity='\t.01' d='nothing'/><path fill='@a' d='M1 1h2v2h-2z'/></svg>"
+out 8 ["@a"] .........aa......aa.............................................
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='nothing' fill-opacity='.01\u00a0' d='nothing'/><path fill='@a' d='M1 1h2v2h-2z'/></svg>"
+out 8 ["@a"] .........aa......aa.............................................
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='nothing' fill-opacity='\ufeff.01' d='nothing'/><path fill='@a' d='M1 1h2v2h-2z'/></svg>"
+out 8 ["@a"] .........aa......aa.............................................
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='nothing' fill-opacity='.01\ufeff' d='nothing'/><path fill='@a' d='M1 1h2v2h-2z'/></svg>"
+out 8 ["@a"] .........aa......aa.............................................
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='nothing' fill-opacity='\u0085.01' d='nothing'/><path fill='@a' d='M1 1h2v2h-2z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='nothing' fill-opacity='.01\u0085' d='nothing'/><path fill='@a' d='M1 1h2v2h-2z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='nothing' fill-opacity='\u2003.01\u3000' d='nothing'/><path fill='@a' d='M1 1h2v2h-2z'/></svg>"
+out 8 ["@a"] .........aa......aa.............................................
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='nothing' fill-opacity='\u180e.01' d='nothing'/><path fill='@a' d='M1 1h2v2h-2z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='nothing' fill-opacity='\u200b.01' d='nothing'/><path fill='@a' d='M1 1h2v2h-2z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='nothing' fill-opacity='\u001c.01' d='nothing'/><path fill='@a' d='M1 1h2v2h-2z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='nothing' fill-opacity='.01e0' d='nothing'/><path fill='@a' d='M1 1h2v2h-2z'/></svg>"
+out 8 ["@a"] .........aa......aa.............................................
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='nothing' fill-opacity='.1e-1' d='nothing'/><path fill='@a' d='M1 1h2v2h-2z'/></svg>"
+out 8 ["@a"] .........aa......aa.............................................
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='nothing' fill-opacity='10e-3' d='nothing'/><path fill='@a' d='M1 1h2v2h-2z'/></svg>"
+out 8 ["@a"] .........aa......aa.............................................
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='nothing' fill-opacity='0.01000000000000000020816681711721685' d='nothing'/><path fill='@a' d='M1 1h2v2h-2z'/></svg>"
+out 8 ["@a"] .........aa......aa.............................................
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='nothing' fill-opacity='0.010000000000000001' d='nothing'/><path fill='@a' d='M1 1h2v2h-2z'/></svg>"
+out 8 ["@a"] .........aa......aa.............................................
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='nothing' fill-opacity='0.0100000000000000019' d='nothing'/><path fill='@a' d='M1 1h2v2h-2z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='nothing' fill-opacity='0.009999999999999999' d='nothing'/><path fill='@a' d='M1 1h2v2h-2z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='nothing' fill-opacity='.02' d='nothing'/><path fill='@a' d='M1 1h2v2h-2z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='nothing' fill-opacity='1' d='nothing'/><path fill='@a' d='M1 1h2v2h-2z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='nothing' fill-opacity='0' d='nothing'/><path fill='@a' d='M1 1h2v2h-2z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='nothing' fill-opacity='' d='nothing'/><path fill='@a' d='M1 1h2v2h-2z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='nothing' fill-opacity=' ' d='nothing'/><path fill='@a' d='M1 1h2v2h-2z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='nothing' fill-opacity='0.01px' d='nothing'/><path fill='@a' d='M1 1h2v2h-2z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='nothing' fill-opacity='1%' d='nothing'/><path fill='@a' d='M1 1h2v2h-2z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='nothing' fill-opacity='.01.' d='nothing'/><path fill='@a' d='M1 1h2v2h-2z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='nothing' fill-opacity='0x.01' d='nothing'/><path fill='@a' d='M1 1h2v2h-2z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='nothing' fill-opacity='0x1' d='nothing'/><path fill='@a' d='M1 1h2v2h-2z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='nothing' fill-opacity='.0_1' d='nothing'/><path fill='@a' d='M1 1h2v2h-2z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='nothing' fill-opacity='Infinity' d='nothing'/><path fill='@a' d='M1 1h2v2h-2z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='nothing' fill-opacity='NaN' d='nothing'/><path fill='@a' d='M1 1h2v2h-2z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='nothing' fill-opacity='1/100' d='nothing'/><path fill='@a' d='M1 1h2v2h-2z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='nothing' fill-opacity='0,01' d='nothing'/><path fill='@a' d='M1 1h2v2h-2z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='nothing' fill-opacity='.01f' d='nothing'/><path fill='@a' d='M1 1h2v2h-2z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='nothing' fill-opacity='1e-2 ' d='nothing'/><path fill='@a' d='M1 1h2v2h-2z'/></svg>"
+out 8 ["@a"] .........aa......aa.............................................
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='nothing' fill-opacity='1 e-2' d='nothing'/><path fill='@a' d='M1 1h2v2h-2z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='nothing' fill-opacity='1e -2' d='nothing'/><path fill='@a' d='M1 1h2v2h-2z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='nothing' fill-opacity='..01' d='nothing'/><path fill='@a' d='M1 1h2v2h-2z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@a' d='M1 1h2v2h-2z'/></svg>"
+out 8 ["@a"] .........aa......aa.............................................
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@accent' d='M1 1h2v2h-2z'/></svg>"
+out 8 ["@accent"] .........aa......aa.............................................
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@Accent' d='M1 1h2v2h-2z'/></svg>"
+out 8 ["@Accent"] .........aa......aa.............................................
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@ACCENT' d='M1 1h2v2h-2z'/></svg>"
+out 8 ["@ACCENT"] .........aa......aa.............................................
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@a-b' d='M1 1h2v2h-2z'/></svg>"
+out 8 ["@a-b"] .........aa......aa.............................................
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@-' d='M1 1h2v2h-2z'/></svg>"
+out 8 ["@-"] .........aa......aa.............................................
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@1' d='M1 1h2v2h-2z'/></svg>"
+out 8 ["@1"] .........aa......aa.............................................
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@a_b' d='M1 1h2v2h-2z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@a b' d='M1 1h2v2h-2z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@' d='M1 1h2v2h-2z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@@a' d='M1 1h2v2h-2z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@\u00e9' d='M1 1h2v2h-2z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@a\u017f' d='M1 1h2v2h-2z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@\u212a' d='M1 1h2v2h-2z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='#123456' d='M1 1h2v2h-2z'/></svg>"
+out 8 ["#123456"] .........aa......aa.............................................
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='#abcdef' d='M1 1h2v2h-2z'/></svg>"
+out 8 ["#abcdef"] .........aa......aa.............................................
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='#ABCDEF' d='M1 1h2v2h-2z'/></svg>"
+out 8 ["#ABCDEF"] .........aa......aa.............................................
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='#AbCdEf' d='M1 1h2v2h-2z'/></svg>"
+out 8 ["#AbCdEf"] .........aa......aa.............................................
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='#12345' d='M1 1h2v2h-2z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='#1234567' d='M1 1h2v2h-2z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='#12345g' d='M1 1h2v2h-2z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='#fff' d='M1 1h2v2h-2z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='#12345\u0661' d='M1 1h2v2h-2z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='#\uff11\uff12\uff13\uff14\uff15\uff16' d='M1 1h2v2h-2z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='123456' d='M1 1h2v2h-2z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='red' d='M1 1h2v2h-2z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='none' d='M1 1h2v2h-2z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='' d='M1 1h2v2h-2z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill=' @a' d='M1 1h2v2h-2z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@a ' d='M1 1h2v2h-2z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='rgb(1,2,3)' d='M1 1h2v2h-2z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='url(#a)' d='M1 1h2v2h-2z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='currentColor' d='M1 1h2v2h-2z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@a' d='M1 1h2v2h-2z'/></svg>"
+out 8 ["@a"] .........aa......aa.............................................
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@a' d='M1 1h2v2h-2v-2z'/></svg>"
+out 8 ["@a"] .........aa......aa.............................................
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@a' d='M1 1h2v2h-2v-2'/></svg>"
+out 8 ["@a"] .........aa......aa.............................................
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@a' d='M1 1h2v2h-2'/></svg>"
+out 8 ["@a"] ...........aaaaa...aaaaa........................................
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@a' d='M1 1h2v2'/></svg>"
+out 8 ["@a"] ...........aaaaa...aaaaa........................................
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@a' d='M1 1h2'/></svg>"
+out 8 [] ................................................................
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@a' d='M1 1'/></svg>"
+out 8 [] ................................................................
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@a' d='z'/></svg>"
+out 8 [] ................................................................
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@a' d='h1'/></svg>"
+out 8 [] ................................................................
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@a' d='v1'/></svg>"
+out 8 ["@a"] aaaaaaaa........................................................
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@a' d='h2v2h-2z'/></svg>"
+out 8 ["@a"] aa......aa......................................................
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@a' d='M1 1v2h2v-2z'/></svg>"
+out 8 ["@a"] .........aa......aa.............................................
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@a' d='M1 1v2h2v-2h-2z'/></svg>"
+out 8 ["@a"] .........aa......aa.............................................
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@a' d='M3 3h-2v-2h2z'/></svg>"
+out 8 ["@a"] .........aa......aa.............................................
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@a' d='m1 1h2v2h-2z'/></svg>"
+out 8 ["@a"] .........aa......aa.............................................
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@a' d='m1 1h2v2h-2zm3 3h1v1h-1z'/></svg>"
+out 8 ["@a"] .........aa......aa.................a...........................
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@a' d='M1 1h2v2h-2zM4 4h1v1h-1z'/></svg>"
+out 8 ["@a"] .........aa......aa.................a...........................
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@a' d='M1 1h2v2h-2zm4 4h1v1h-1z'/></svg>"
+out 8 ["@a"] .........aa......aa..........................a..................
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@a' d='M1 1h2v2h-2zh1v1h-1z'/></svg>"
+out 8 ["@a"] .........aa......aa.............................................
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@a' d='M1 1h2v2h-2zz'/></svg>"
+out 8 ["@a"] .........aa......aa.............................................
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@a' d='M1 1zh2v2h-2z'/></svg>"
+out 8 ["@a"] .........aa......aa.............................................
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@a' d='M0 0h8v8h-8zM2 2h4v4h-4z'/></svg>"
+out 8 ["@a"] aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@a' d='M0 0h8v8h-8zM2 2v4h4v-4z'/></svg>"
+out 8 ["@a"] aaaaaaaaaaaaaaaaaa....aaaa....aaaa....aaaa....aaaaaaaaaaaaaaaaaa
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@a' d='M0 0h8v8h-8zM0 0h8v8h-8z'/></svg>"
+out 8 ["@a"] aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@a' d='M0 0h8v8h-8zM0 0v8h8v-8z'/></svg>"
+out 8 [] ................................................................
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@a' d='M1 1h2v2h-2zM2 2h2v2h-2z'/></svg>"
+out 8 ["@a"] .........aa......aaa......aa....................................
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@a' d='M1 1h1v1h1v1h-2z'/></svg>"
+out 8 ["@a"] .........a.......aa.............................................
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@a' d='M1 1h1v1h1v1h-1v-1h-1z'/></svg>"
+out 8 ["@a"] .........a........a.............................................
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@a' d='M1 1h2v2z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@a' d='M1 1h2v2h-1z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@a' d='M1 1v2h2z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@a' d='M1 1h2v1h-1v1z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@a' d='M1 1h2v2h-2M5 5z'/></svg>"
+out 8 ["@a"] ...........aaaaa...aaaaa........................................
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@a' d='M1 1h2v2h-2zM0 0'/></svg>"
+out 8 ["@a"] .........aa......aa.............................................
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@a' d='M1 1h2v2h-2zM0 0M0 0M3 7M1 2'/></svg>"
+out 8 ["@a"] .........aa......aa.............................................
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@a' d='M0 0M0 0M3 7M1 2M1 1h2v2h-2z'/></svg>"
+out 8 ["@a"] .........aa......aa.............................................
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@a' d='M-1 -1h3v3h-3z'/></svg>"
+out 8 ["@a"] aa......aa......................................................
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@a' d='M-5 -5h20v20h-20z'/></svg>"
+out 8 ["@a"] aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@a' d='M6 6h9v9h-9z'/></svg>"
+out 8 ["@a"] ......................................................aa......aa
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@a' d='M8 0h1v8h-1z'/></svg>"
+out 8 [] ................................................................
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@a' d='M9 0h1v8h-1z'/></svg>"
+out 8 [] ................................................................
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@a' d='M0 8h8v1h-8z'/></svg>"
+out 8 [] ................................................................
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@a' d='M0 -1h8v1h-8z'/></svg>"
+out 8 [] ................................................................
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@a' d='M-3 2h4v1h-4z'/></svg>"
+out 8 ["@a"] ................a...............................................
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@a' d='M1 1h-0v2h2v-2z'/></svg>"
+out 8 ["@a"] .........aa......aa.............................................
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@a' d='M1 1h+2v2h-2z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@a' d='M1 1h2 v2h-2z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@a' d='M1 1 h2v2h-2z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@a' d=' M1 1h2v2h-2z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@a' d='M1 1h2v2h-2z '/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@a' d='M1,1h2v2h-2z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@a' d='M 1 1h2v2h-2z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@a' d='M1  1h2v2h-2z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@a' d='M1 1h2v2h-2Z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@a' d='M1 1H3V3H1Z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@a' d='M1 1h2v2h-2zZ'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@a' d='M1 1l2 0v2h-2z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@a' d='M1 1h2.0v2h-2z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@a' d='M1 1h2.5v2h-2.5z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@a' d='M1.5 1h2v2h-2z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@a' d='M1 1h2e0v2h-2z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@a' d='M1 1h02v002h-2z'/></svg>"
+out 8 ["@a"] .........aa......aa.............................................
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@a' d='M01 01h2v2h-2z'/></svg>"
+out 8 ["@a"] .........aa......aa.............................................
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@a' d='M1 1h--2v2h-2z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@a' d='M1 1h-v2h-2z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@a' d='M1 1hv2h-2z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@a' d='M1 1h2v2h-2zM'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@a' d='M1 1h2v2h-2zM1'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@a' d='M1 1h2v2h-2zM1 '/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@a' d='M1h2v2h-2z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@a' d='M1 1 1h2v2h-2z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@a' d='M1 1h2 2v2h-2z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@a' d='M1 1h2v2h-2z1'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@a' d='M1 1h2v2h-2z 1'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@a' d='1 1h2v2h-2z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@a' d='M1 1h\u0662v2h-2z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@a' d='M1 1h2v2h\u22122z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@a' d='M1 1h99999999999999999999v2h-99999999999999999999z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@a' d='M1 1h9007199254740993v2h-9007199254740993z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@a' d='M99999999999999999999 1h2v2h-2z'/></svg>"
+out 8 [] ................................................................
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@a' d='M1 99999999999999999999h2v2h-2z'/></svg>"
+out 8 [] ................................................................
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@a' d='M1 1h2v99999999999999999999h-2z'/></svg>"
+out 8 ["@a"] .........aa......aa......aa......aa......aa......aa......aa.....
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@a' d='M1 1h2v-99999999999999999999h-2z'/></svg>"
+out 8 ["@a"] .aa.............................................................
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@a' d='M1 1h2v2h-2zM0 0v9999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999h3v-9999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@a' d='M0 0h9999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999h-9999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999v3h2v-3z'/></svg>"
+out 8 [] ................................................................
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@a' d='M9999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999 0v-9999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999v8z'/></svg>"
+out 8 [] ................................................................
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@a' d='M1 1h2v2h-2zM-0 -0h1v1h-1z'/></svg>"
+out 8 ["@a"] a........aa......aa.............................................
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@a' d='M3 0v8h-3v-8zM8 0v8h-3v-8z'/></svg>"
+out 8 ["@a"] aaa..aaaaaa..aaaaaa..aaaaaa..aaaaaa..aaaaaa..aaaaaa..aaaaaa..aaa
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@a' d='M0 0v8h3v-8z'/></svg>"
+out 8 ["@a"] aaa.....aaa.....aaa.....aaa.....aaa.....aaa.....aaa.....aaa.....
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@a' d='M0 0h3v8h-3zM0 0h3v8h-3zM0 0v8h3v-8z'/></svg>"
+out 8 ["@a"] aaa.....aaa.....aaa.....aaa.....aaa.....aaa.....aaa.....aaa.....
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@a' d='M2 0v8M5 8v-8'/></svg>"
+out 8 ["@a"] ..aaa.....aaa.....aaa.....aaa.....aaa.....aaa.....aaa.....aaa...
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@a' d='M2 0v8M5 8v-8z'/></svg>"
+out 8 ["@a"] ..aaaaaa..aaaaaa..aaaaaa..aaaaaa..aaaaaa..aaaaaa..aaaaaa..aaaaaa
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@a' d='M2 0v8zM5 8v-8z'/></svg>"
+out 8 [] ................................................................
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@a' d='M2 0v8h3v-8z'/></svg>"
+out 8 ["@a"] ..aaa.....aaa.....aaa.....aaa.....aaa.....aaa.....aaa.....aaa...
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@a' d='M2 0v8h3v-8'/></svg>"
+out 8 ["@a"] ..aaa.....aaa.....aaa.....aaa.....aaa.....aaa.....aaa.....aaa...
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@a' d='M2 0v8h3'/></svg>"
+out 8 ["@a"] ..aaaaaa..aaaaaa..aaaaaa..aaaaaa..aaaaaa..aaaaaa..aaaaaa..aaaaaa
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@a' d='M2 0v4h3v-4zv8'/></svg>"
+out 8 ["@a"] ..aaaaaa..aaaaaa..aaaaaa..aaaaaa..aaaaaa..aaaaaa..aaaaaa..aaaaaa
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='text' d='M3 2h2v1h-2z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@text' d='M5 1h3v7h-6v-3h2v-1h2v-1h-1z'/><path fill='@accent' d='M7 1h1v1h1-zM6 2h1v4h1v2h-2v-2h-2v-2h2z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><apth fill='@text' d='M6 0h1v6h1v2h-6v-2h4z'/><path fill='@accent'd ='M6 0h1v6h-1z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8'6shape-rendering='crispEdges'><path fill='@text' d='M7 2h1v6h-1zM1 4h3v4h-3z'/></svg>"
+out 8 ["@text"] .......................a.......a.aaa...a.aaa...a.aaa...a.aaa...a
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@text' d4='M5 1h3v7h-7v-4h4z'/><path fill='@accent' d='M6 5h1v2h-1zM7 7h1v1h-1z'/></svg>"
+out none
+in "<svg xlmns=\"http://www.w3.org/2000/svg\" viewBox='0 0 8 8' shape-rendering='crispEdges'><path d=\"M5 1h3v7h-7v-4h4z\"  fill=\"@accent\"/><path d/><path d=\"M5 1h3v4h-3z\"  fill=\"text\"/><path d=\"M6 5h1v2h-1z\"  fill=\"#ffffff\"/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-renderng='crispEdges'><path fill='@text' d='M3 0h5v8h-5v-1h-1v-2h1v-1h1v-1h-1v1h-2v-3h2z'/></svg>"
+out 8 ["@text"] ...aaaaa.aaaaaaa.aaaaaaa.aa.aaaa...aaaaa..aaaaaa..aaaaaa...aaaaa
+in "<svg viewBox='0 0 8 8' shape-renering='crispEdges'><path fill='@text' d='M5 2h3v6h-8v-3h2v2h1v-3h1v-1h1z'/>z<path fill='@accent' d='M0 5h2v2h1v1h-3z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fillpath fill='@text' d='M5 0h3v8h-4v-2h-1v-3h1v-1h1zM1 2h1v6h-2v-1h1z'/><path fill='#ffffff' d='M5 093v5h-3zM3 3h1v3h-1z'/><path fill='@accent' d='M0 7h1v1h-1z'/></svg>"
+out none
+in "<svg viewBoxp'0 0 8 8' shape-rendering='crispEdges'><path fill='@text' d='M5 3h3v5h-3zM1 6h2v2h-2z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@accent' d='M1 2h7v4h-5v-1h-2z'/></svg"
+out none
+in "<svg xmlns=\"http://www.w3.orgww.w3.org/2000/svg\" viewBox='0 0 8 8' shape-rendering='crispEdges'><path d=\"M4 0h4v3h-2v4h2v1h-3v-5h-1v2h-2v-3h-2v-1h4z\"p  fill=\"@text\"/><path d=\"M4 0h4v1h-4zM2 1h2v4h-2zM6 7h1v1h-1z\"  fill=\"@accent\"/><pathvd=\"M7 7h1v1h-1z\"  fill=\"#ffffff\"/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-renderig='crispEdges'><path fill='@t fill='@text' d='M1 1h2v1h-2zM5 5h3v3h-8v-1h4v-1h1z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEmges'><path fill='@text' d='M5 3h3v5h-3zM1 6h2v2h-2z'/></svg>"
+out 8 ["@text"] .............................aaa.....aaa.....aaa.aa..aaa.aa..aaa
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@text' d='M3 0h4v1h1v7h-7v-2h6v-4h-4v2h-1v-2h-1v-1h2z'/><path fill='@accent' d='M1 1h7v1h-7z'/><path ill='#ffffff' d='M7 5h1v3h-3v-2h2z'/></svgz'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@text' d='M3 0h5v8m-5v-1h-1v-2h1v-1h1v-1h-1v1h-2v-3h2z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' 5shape-rendering='crispEdges'><path fill='@accent' d='M3 0h3v1h1v1h1v6h-5v-1h-1v-1h-1v-4h1v-1h1z'/></svg>"
+out 8 ["@accent"] ...aaa....aaaaa..aaaaaaa.aaaaaaa.aaaaaaa.aaaaaaa..aaaaaa...aaaaa
+in "<svg xmlns=\"http://ww.w3.org/2000/svg\" viewBox='0 0 8 8' shape-rendering='crispEdges'><path d=\"M0 0h1v1h-1zM3 3h5v5h-4v-2h-1zM2 6h1v2h-1z\"  fill=\"@accent\"/><path d=\"M2 6h1v2h-1zM6 >6h2v2h-2z\"  fill=\"@text\"/><path d=\"M4 6h2v2h-2z\"  fill=\"#ffffff\"/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@@ext' d='M3 0h4v1h1v7h-7v-2h6v-4h-4v2h-1v-2h-1v-1h2z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@text' d='M3 2h2v1h-2z'/></svg></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@accent' d='M5 0h2v1h-2zM1 2h7v6h-v8-2h1z'/><path fill='@text' d='M1 2h2v4h-2z'=/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@text' d='M3 5h1v2h2v2h2v3h-7v-1hz'/></svg>"
+out none
+in "<svg viewBox'0 0 8 8' shape-rendering=c'rispEdges'><path fill='@txt' d='M1 0h4v2h1v-1h1v-1h1v7h-1v-1h-1v-1h-1v3h-4v-1h-1v-4h1z'/></svg>"
+out none
+in "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox='0 0 8 8' shape-rendering='crispEdges'><path d=\"M3 0h3v1h1v1h1v6h-5v-1h-1v-1h-1v-4h1v-1h1z\"  fill=\"#ffffff\"/><path d=\"M6 4h2v4h-2z\"  fill=\"@accent\"/></svnt\"/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@text' d='M7 2h1v6h-3v-1h1v-1h-3v2h-2v-2h1v-1h-1v-1h1vh-1v-1h1v-1h5z'/></svg>"
+out none
+in "<svg MiewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@text' d='M5 0h3v8h-4v-2h-1v-3h1v-1h1zM1 2h1v6h-2v-1h1z'/><path fill='@accent' d='M5 0h3v5h-3zM3 3h1v3h-1zM0 7h1v1h-1z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-renderig='crispEdges'><path fil='#ffffff' d='M1 1h2v1h-2zM5 5h3v3h-8v-1h4v-1h1z'/><path fill='@text' d='M0 7h4v1h-4z'/><path fill='@accent' d='M1 1h2v1h-2z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' slhape-rendering='crispEdges'><path fill='@text' d='M2 3h3v2h3v3h-6z'/></svg>"
+out 8 ["@text"] ..........................aaa.....aaa.....aaaaaa..aaaaaa..aaaaaa
+in "<svg viewBox='0 0 8h 8' shape-rendering='crispEdges'><path fill='@text'M d='M5 3h3v5h-3zM1 6h2v2@-2z'/></svg>"
+out none
+in "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox='0 0 8 8' shape-rendering='crispEdges'><path d=\"M5 0h3v8h-4v-2h-1v-3h1v-1h1zM1 2h1v6h-2v-1h1z\"  fill=\"@text\"/><path d=\"M5 0h3v5h-3zM3 3h1v3h-1z\" 7 fill=\"#ffffff\"/><path d=\"M0 7h1v1h-1z\"  fill=\"@accent\"/></svg>"
+out 8 ["#ffffff","@text","@accent"] .....aaa.....aaa.b..baaa.b.abaaa.b.abaaa.b.abbbb.b..bbbbcb..bbbb
+in "<svg viewBsvg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@text' =d'M0 0h1v1h-1zM3 3h5v5h-4v-2h-1zM2 6h1v2h-1z'/></svg>"
+out none
+in "<svg viepBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@accent' d='M1 4h7v4h-7z'/><path fill='@text' d='M5 4h3v2h-2v2h-1z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@text' d='M5 1h3v7h-6v-3h2v-1h2v-1h-1zh2v-1h-1z'9><path fill='#ffffff' d='M7 1h1v1h-1zM6 2h1v4h1v2h-2v-2h-2v-2h2z'/><path fill='@accent' d='M5 1h2v1h-1v1h-1zM5 7h1v1h-1z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-renderpe-rendering='crispEdges'><path fill='@text' d='M1 1h2v1h-2zM5 5h3v3h-8v-1h4v-1h1z'/></svg>"
+out 8 ["@text"] .........aa..................................aaa....aaaaaaaaaaaa
+in "<svg viewBox='' 0 8 8' shape-rendering='crispEdges'><path fill='@text' d='M3 5h1v2h2v-2h2v3h-7v-1h2z'/><path fill='@accent' d='M6 5h2v2h-2z'/></svg>"
+out none
+in "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox='0 0 8 8' shae-rendering='crispEdges'><path d=\"M3 0h5v8h-5v-1h-1v-2h1v-1h1v-1h-1v1h-2v-3h2z\"  fill=\"#ffffff\"/><path d=\"M1 1h3v2h-1v1h-2z\"  fhill=\"@accent\"/><path d=\"M3 4h1v4h-1v-1h-1v-2h1z\"  fill=\"@text\"/></svg>"
+out none
+in "<svg viewBox='0 0 @8 8' shape-rendering='crispEdges'><path fill='#@text' d='M3 2h2v1h-2z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@text' d='M7 2h1v6h-3v-h1v-1h-3v2h-2v-2h1v-1h-1v-1h1v-1h5z'/><path fi4ll='@accent' d='M1 6h2v2h-2zM5 7h2v1h-2z'/></svg>"
+out none
+in "<svg viewBox= viewBox='0 0 8 8' shape-rendering'=crispEdges'><path fill='#ffffff' d='M3 3h5v5h-5z'/>/svg>"
+out none
+in "<svg veiwBox='0 0 8 8' shape-rendering='crsipEdges'><path fill='@text' d='M6 0h2v6h-2v1h-5v-1h-1v-3h1v-1h5z'/></svg>"
+out none
+in "<svg view\nox='0 0 8 8' shape-rendering='crispEdges'><path fill='@text' d='M1 0h4v2h1v-1h1v-1h1v7h-1v-1h-11-1h-1v3h-4v-1hv3h-4v-1h-1v-4h1z'/></svg>"
+out none
+in "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox='0 0 - 8' shape-rendering='crispEdges'><path d=\"M5 0h2v2h-2zM1 2h2v1h5v5h-1v-1h-1v-1h-6v-3h1z\"  fill=\"#fffff\"f/><path d=\"M1 2h2v1h-2zM6 6h2v2h-1v-1h-1z\"  fill=\"@accent\"/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@t\"xt'd ='M1 4h7v4h-7z'/></vsg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><pathhfill='@texill='@text' d='M3 2h3v4h-3zM7 6h1v2h-1z'/><path fill='@accent' d='M7 6h1v2h-1z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'>.<p9ath fill='@text' d='M4 0h4v8h-3v-5h-1z'/><path ifll='#ffffff' d='M4 1h4v2h-4z'/><path fill='@accent' d='M4 0h4v1h-4z'/></svg>"
+out none
+in "<svg iewBox='0 0 8 8' shape-renderiMg='crering='crispEdges'><path fill='@text' d='M0 5h8v3h-8z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendhape-rendering='crispEdges'><path fill='@text' d='M3 5h1v2h2v-2h2v3h-7v-1h2z'/><path fill='@accent'7d='\"M6 5h2v2h-2z'/></svg>"
+out none
+in "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox='0 0 8 8' shape-rendering='crispEdges''><path d=\"M1 1h1v1h1v2h5v4h-1v-1h-1v1h-1v-1h-3v1h-1v-1h-1v-5h1z\"  fill=\"@accent\"/><path d=\"M5 7h1v1h-1z\"  fill=\"@text\"/></svg>"
+out 8 ["@accent","@text"] .........a......aaa.....aaa.....aaaaaaaaaaaaaaaaaaaaaaaa.a...b.a
+in "<svg viewBox='0 0 8 8' shape-renderintg='crispEdges'><path fill='@text' d='M4 0h4v8h-34-5h-1z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@text' d='M3 0h4'v1h1v7h-7v-2h6v-4h-4v2h-1v-2h-1v-1h2z'/><path fill='@accent' d='M7 5h1v3h-3v-2h2z'/></svg>"
+out 8 ["@accent"] ...............................................a.....aaa.....aaa
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path s'><path fill='@text' dd='M5 1h3v7h-6v-3h2v-1hv2-1h-1z'/><path fill='#ffffff' d='M7 1h1v1h-1zM6 2h1v4h1v2h-2v-2h-2v-2h2z'/><path fill='@accent' d='M5 1h2v1h-1v1h-1zM5 7h1v1h-1z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-erndering='crispEdges'><path fill='@text' d='M3 0h d='M3 0h3v1h1v1h1v6h-5v-2h-1v-3h1z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-renderin-rendering='crispEdges'><p6th fill='@text' d='M3 2h2v1h-2z'/></svg>"
+out none
+in "<svg xmlns=\"http://www.w3.org/p000/svg\" viewBox='0 0 8 8' shape-rendering='crispEdges'><path d=\"M4 2h4v4h-3v-2h1v-1h-2zM1 7h7v1h-7z\"  fill=\"@text\"/><path d=\"M3 7h5v1h-5z\"  fill=\"#ffffff\"/><path d=\"M1 7h2v1h-2z\"  fill=\"@accen\"t/></svg>/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='/@text' d='M3 3h5v5h-5z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@text' d='M7 2h#v6h-1zM1 4h3v4h-3z'/><path fill='@accent' d='M1 7h3v1h-3z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@text' d='M3xt' d='M3 5h1v2h2v-2h2v3h-7v-1h2z'/><path fill='#ffffff' d='M6 5h2v2h-2z'/><path fill='@accent' d='M1 7h4v1h-4z'/></svg>"
+out 8 ["@text","#ffffff","@accent"] ...........................................a..bb...a..bb.ccccaaa
+in "<svg viewBox='0 08 8 'shape-rendering='crispEdges'><path fill='@text' d='M3 2h2v1h-2z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@text' d='M1 0h4v2h1v-1h1v-1h1v7h-1v-1h-1v-1h-1.3h-4v-1h-1v-4h1z'/></svg>"
+out none
+in "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox='0 0 8 8' shape-rendering='crispEdges'><path d=\"M1 3h5v1h1v2h-1v1h-d5v-1h-1v-2h1z\"  fill=\"#ffffff\"/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@text' d='M3 0h4v1h1v7h-7v-2h6v-4h-4v2h-1v-2h-vh-1v-2h-v-1h2z'/></svg>"
+out none
+in "<svg 9viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@text' d='M1 2h2v3h1v-1h4v4h-7z'/><path fill='@accent''@accent' d='M1 2h2v6h-2z'/></svg>"
+out 8 ["@accent","@text"] .................aa......aa......aa.bbbb.aabbbbb.aabbbbb.aabbbbb
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@text' d='M3 0h4v1h1v7h-7v-2h6v-4h-4v2h-1v-2-h1v-1h2z'/><path fill='@accent' d='M1 1h7v1h-7z'h7v1h-7z'/><path fill='#ffffff' d='M7 5h1v3h-3v-2h2z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@text' d='M1 1h1va1h1v2h5v4h-1v-1h-1v1h-1v-1h-3v1h-1v-1h-1v-5h1z'/></svg>"
+out none
+in "<svg vie\"Box='0 0 8 8' shape-rendering='crispEdges'><path fill='@text' d='M5 1h3v7h-6v-3h2v-1h2v-1h-1z'/><path fill='@accent' d='M7 1h1v1h-1zM6 2h1v4h1v2h-2v-2h-2v-2h2z'/></svg>"
+out none
+in "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox='x0 0 8 8' shape-rendering='crispEdges'><path d=\"M5 2h3v6h-8v-3h2v2h1v-3h1v-1h1z\"  fill=\"@te4t\"/><path d=\"M0 5h2v2h1v1h-3z\"  fil2=\"@accent\"/></svg>"
+out none
+in "<svg view<svg view<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@text'd='M0 5h8v3h-8z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-renering='crispEdges'><pat hfill='@accent' d='M1 1h2v1h-2zM5 5h3v3h-8v-1h4v-1h1z'/><path fill='@text' d='M0 7h4v1h-4z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='#ffffff' d='M 3h5v1h1v2h-1v1h-5v-1h-1v-2h1z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shae-rendering='crispEdges'><path fill='@text' d='M1 0h4v2h1v-1h1v-1h1v7h-1v-1h-1v-1h-1v3h-4v-1h-1v-4h1z'/></svg>'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shaperendering='crispEdges'><path fill='@text' d='M7 0h1v7h-1v-1h-1v-1v-1h-1v-1-h1v-3h1v-1h1zM0 3h2v5h-2z'/><path fill='@accent' d='M0 3h2v5h-2z'/></svg>"
+out none
+in "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox='0 0 8 8' shape-rende\"ing='crispEdges'><path d=\"M3 3h5v5h-5z\"  fill=\"#ffffff\"/></svg>"
+out 8 ["#ffffff"] ...........................aaaaa...aaaaa...aaaaa...aaaaa...aaaaa
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><p.t hfill='@text' d='M5 3h3v5h-3zM1 6h2v2h-1 6h2v2h-2z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@txet' d='M1 0h7v8h-7v-1h-1v-6h1z'/><path fill='@accent' d='M1 7h3v1h-3zM7 7h1v1h-1z'/></svg>"
+out 8 ["@txet","@accent"] .aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.bbbaaab
+in "<sv8g viewBox='0 0 8 8' sape-rendering='crispEdges'><path fill='#ffffff' d='M2 3h3v2h3v3h-6z'/><pat hfill='@text' d='M5 5h3v3h-3z'/></svg>"
+out none
+in "<svg vieBwox='0 0 8 8' shape-renderign='crispEdges'><path fill='@text' d='M5 0h3v8h-4v-2h-1v-3h1v-1h1zM1 2h1v6h-2v-1h1zh-2v-1h1z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-endering='crispEdges'><path fill='@accent' d='M0 0h1v1h-1zM3 3h5v5h-4vt2h-1zM2 6h1v2h-1z'/><path fill='@text' d'=M0 0h1v1h-1zM2 6h1v2h-1zM6 6h2v2h-2z'/></svg>"
+out none
+in "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox='0 0 8 8' shape-rendering='crispEdges'><path d=\"M4 0h4v3h-2v4h2v1h-3v-5h-1v2h-2v-3h-2v-1h4z\"  fill=\"@text\"/><path d=\"M4 0h4v1h-4zM2 1h2v4h-2zM6 7h1v1h-1z\"  fill=\"@accent\"/><path d=\"M7 7h1v1h-1z\"  fil-1z\"  fill=\"#ffffff\"/></svg>"
+out 8 ["@accent","@text","#ffffff"] ....aaaabbaabbbb..aabbbb..aa.b....aa.b.......b.......b.......bac
+in "<svg viewBox='0 0 878' shape-rendering='cdering='crispEdges'><path fill='@text' d='M3 0hv31h1v1h1v6h-5v-1h-1v-1h-1v-4h1v-1h1z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@text' d='M1 0h7v8h-7v-1h-1v-6@h1z'/><path fill='@accent' d='M1 7h3v1h-3zM7 7h1v1h-1z'/></svg>"
+out none
+in "<svg ivewBdox='0 0 8 8' shape-rendering='crispEdges'><path fill='@text' d='M6 0h1v6h1v2h-6v-2h4z'/><path fill='@accent' d='M6 0h1v6h-1z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@text' d='M3 0h5v7h-3<vh1-3v-3h1z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path f ill='@accent' d='M1 1h2v1h-2zM5 5h3v3h-8v-1h4v-1h1z'/><path fill='th fill='@text' d='M0 7h4v1h-4z'/></svg>></svg>"
+out none
+in "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox='0 0 8 8' shape-rendering='crispEdges'><path d=\"M3 2h2v1h-2z\" h fill=\"@text\"/><s/vg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges><path fill='@etxt' d='1 1h1v1h1v2h5v4h-1v-1h-1v1h-1v-1h-3v1h-1v-1h-1v-5h1z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@accent' d='M3 0h3v2h-1v1h1-v1h-2v-1h-1v-1h1v-1h1zM5 5h3v3h-1v-1h-2z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispdEges'><apth fill='@text' d='M4 2h4v4hh-3v-2h1v-1h-2zM1 7h7v1h-7z'/><path fill='#ffffff' d='M3 7h5v1h-5z'/><path fill='@accent' d='M1 7h2v1h-2z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@text' d8='M3 2h3v4h-3zM7 6h1v2h-1z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@text' d='M3 5h1v='M3 5h1v2h2v-2h2v3h-7v-1h2z'/><path fill='@accent' d='M6 5h2v2h-2z'/></svg>"
+out none
+in "<svg xmlns=\"http://www.w3.org/2000/svg\"2000/svg\" viewBox='0 0 8 8' shape-rendering='crispEdges'><path d=\"M1 0h7v8h-7v-1h-1v-6h1z\"  fill=\"@text\"/><path d=\"M1 7h3vh-3zM7 7h1v1h-1z\"  fill=\"@accent\"/></svg>"
+out none
+in "<sg ivewBox='0 0 8 83 shape-rendering='crispEdges'><path fill='@text' d='M1 4h7v4h-7z'/></svg>"
+out none
+in "<svg viewBox='0 0 8=8' shape-rendering='crispEdges'><path fill='@text' d='M3 2h3v4h-3zM7 6h1v2h-z'/><path fill='@accent' d='M7 6h16v2h-1z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@accent' d='M7 0h1v7h-1v-1h-1v-1h1v-3h1v-1h1zM0 3h2v5h-2z'/><path fill='#ffffff' d='M1 3h1v5h-1z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@text' ='M5 0h2v1h-2z1M 2h7v6h-8v-2h1z'/></svg>"
+out none
+in "<svg viewBo x='0 0 8 8' shape-rendering='crispEdges'><path fill='@text' d='M6 0h1v6h1v2h-.6-2h4z'/><path fill='@accent' d='M6 0h1v6h-1z'/></svg>"
+out none
+in "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox='0 0 8 8' shape-rendering='crispEdges'><path d=\"M0 0h1v1h-1zM3 1h2v1h-2zM14 h4v1h1v1h-1v1h-4v-1h-41@-1h1z\"  fill=\"@accent\"/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path s'><path fill='@text' d='M3 0h3v2h-1v1h-1v1h-2v-1h-1v-1h1v-1h1zM5 5h3v3h-1v-1h-2z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><papth fill='@text' d='M4 2h4v4h-3v-2h1-v1h-2zM1 7h7v1h-7z'/><path fill='@accent' d='M1 7h7v1h-7z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendreing='crispEdges'><path fill='@accent' d='M5 3h3v5h-3zM1 6h2v2h-2z'/></svg>"
+out 8 ["@accent"] .............................aaa.....aaa.....aaa.aa..aaa.aa..aaa
+in "<svg viewBox='0 0 8 #' shape-rendering='crispEdges'><path fill='@txt' d='M5 0h2v2h-2zM1 2h2v1h5v5h-1v-1h-1v-1h-6v-3h1z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@text' d='M1 0h7v8h-7v-1h-1v-6h1z'/><path fill='@accent' d='M1 7h36v1h-3zM7 7h1v1h-z'/></svg>"
+out none
+in "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox='x 0 8 8' sha 8 8' shape-rendering='crispEdges'><path d=\"M5 0h2v2h-2zM1 2h2v1h5v5h-1v-1h-1v-1h-6v-3h1z\"  fill=\"#ffffff\"/><path d=\"M1 2h2v1h-2zM6 6h2v2h-1v-1h-1z\"  fill=\"@accent\"/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'>spEd4es'><path fill='@text' d='M3 0h4v1h1v70h-7v-2h6v-4h-4v2h-1v-2h-1v-1h2z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@accent' d='M3 0h5v8h-5v-1h-1v-2h1v-1h1v-1h-1v1h-2v-3h2z'/><path fill='@text' d='M3 4h1vhh-1v-1h-18-2h1z'-18-2h1z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><hpath fill='@accent' d='M5 3h3v5h-3zM1 6h2v2h-2z'/><svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fil=l'@text' d='M3 3h5v5h-5-1h-2v-1h2z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@text' d='M7 2h1v6h-3v-1hv1-1h-3v2h-2v-2h1v-1h-1v-1h1v-1h5z'/><path fill='@accent' d='M1 6h2v2h-2zM5 7h2v1h-2z'/></svg>"
+out none
+in "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox='0 0 8 8' shape-rendering='crispEdges'><path d=\"M5 h13v7h-7v-4h4z\"  fill=\"@accent\"/>path d=\"M5 1lh3v4h-3z\"  fill=\"@text\"/><path d=\"M6 5h1v2h-1z\"  fill=\"#ffffff\"/></svg>"
+out none
+in "<svg viewBox='0 0M 8 8' shape-rendering='crispEdges'><path fill='@text' i='M3 0h3v1h1v1h1v6h-5v-1h-1v-1h-1v-h1v-1h1z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@text' d='M5 0h2v1h-2zM1 2h7v6h-8v-2h1z'/><path fill='@accent='@accent' d='M0 6h3v2h-3z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@text' d='M4 2h4v4h-3v-2h1v-1h-2zM1 7h7v1h-7z'/><path fill='#ffffff' d='M37hv1h-5z'/><path fill='@accent' d='M1 7h2v1h-2z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@text' d='M4 0h4v8l-3v-5v-1z'/>-/svg>"
+out none
+in "<svg view<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@accent' d='M5 0h3v8h-7v-5h1v-2h3z'/><path fill='@text' d='M2 2h3v2h-1v1h-1v1h-1v1h1v1h-2v-5h1z'/></svg>"
+out 8 ["@accent","@text"] .....aaa..aaaaaa..bbbaaa.bbbbaaa.bbbaaaa.bbaaaaa.baaaaaa.bbaaaaa
+in "<svg xmlns=\"http://www.w3.org/2000/svg\"2000/svg\" viewBox='0 0 8 8' shape-rendering='crispEdges'><path d=\"M2 0h4v3h2v1h-2v1h-4v2h-1v-1h-1v-4h1v-1h1zM5 7h2v1h-2z\"  fill=\"@accent\"/><path d=\"M2 2h2v2h-2zM5 3h3v1h-3z\"  fill=\"#ffffff\"/><path d=\"M0 2h1v4h-1zM5 7h2v1h-2z\"  fill=\"@text\"/></svg>"
+out 8 ["@accent","@text","#ffffff"] ..aaaa...aaaaa..baccaa..baccacccbaaaaa..ba.......a...........bb.
+in "<svg 1viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@text' d='M0 5h8v3h-8z'/></svg>"
+out 8 ["@text"] ........................................aaaaaaaaaaaaaaaaaaaaaaaa
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@accent' d='M2 3h3v2h3v3h-6z'/><path fill='@tefill='@text' ='@text' d='M5 5h3v3h-3z'/></svg>"
+out none
+in "<svg viewBox='0v 0 8 8' shape-rendering='crispEdges'><path fill='@text' d='M1 0h7v8h-7v-1h-1v-6h1z'/><path fill='@accent' d='M1 7h3v1h-3zM 77h1v1h-1z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-erndering='crispEdges'><path fill='@text' d='M5 2h3v6h-7v-1h1v-2h1v-1h1v-11hz'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='>acce2nt' d='M3 3h5v5h-5z'/></svg>"
+out none
+in "<svg xmlns=\"htpx://www.w35.org/2000/svg\" viewBox='0 0 8 8' shape-rendering='crispEdges'><path d=\"M5 0h3v8h-7v-5h1v-2h3z\"  fill=\"@accent\"/><path d=\"M2 2h3v2h-1v1h-1v1h-1v1h1v1h-2v-5h1z\"  fill=\"@text\"/><path d=\"M2 1h3v1h-3zM2 6h2v1h-2z\"  fill=\"#ffffff\"/></svg>"
+out 8 ["@accent","#ffffff","@text"] .....aaa..bbbaaa..cccaaa.ccccaaa.cccaaaa.ccaaaaa.cbbaaaa.ccaaaaa
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@textll='@text' d='M0 5h8v3h-8z'/></sv>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@accent' d='M5 0h2v2h-2zM1 2h2v165v5h1-v-1h-1v-1h-6v-3h1z'/></svg>"
+out none
+in "<svg viewBox=0 0 8 8' shape-rendering='cripsEdges'><path fill='#ffffff' d='M5 0h2v2h-2zM1 2h2v1h5v5h-1v-1h-1v-1h-6v-3h1z'/><path f#ill='@accent' d='M1 2h2v1h-2zM6 6h2v2h-1v-1h-1z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEmdges'><path fill='@text' d='M5 3h3v5h-3zM1 6h2v2h-2z'/></svg>"
+out 8 ["@text"] .............................aaa.....aaa.....aaa.aa..aaa.aa..aaa
+in "x<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@text' d='M5 1h3v7h-7v-4h4z'/><path fill='@accent' d='M6 5h1v2h-1zM7 7h1v1h-1z'/></svg>"
+out none
+in "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox='0 0 8 8' shape-rendering='crispEdges'>.<path d=\"M6 0h2v6h-2v1h-5v-1h-1v-3h1v-1h5z\"  fill=\"@text\"/><p/th d=\"M6 0h2v2h-2z\"  fill=\"#ffffff\"/></svg>"
+out none
+in "<svg 1viewBox='0 0 8 8' shape-r6endering='crispEdges'><path f'><path fill='@text' d='M3 3h5v5h-5v-1h-2v-1h2z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@teMxt' d='M3 5h1v2h2v@-2h2v3h-7v-1hz'/><path fill='@accent' d='M6 5h2v2h-2z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crering='crispEdges'><path fill='#ffff\nf' d='M5 0h2v2h-2zM1 2h2v1h5v5h-1v-1h-1v-1h-6v-3h1z'/><ath fill='@accent' d='M1 2h2v1h-2zM6 6h2v2h-1v-1h-1z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><pta# fill='@text' d='M1 0h7v8h-7v-1h-1v-6h1z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-renderin'g='crispEdges'><pathfill='@text' d='M1 2h2v3h1v-1h4v4h-7z'/><path fill='@accent' d='M1 2h2v6h-2z'/></svg>"
+out none
+in "<svg xmlns=\"http://www.w3.org/2000/svg\" vifewBox='0 0 8 8' shape-rendering='crispEdges'><path d=\"M1 2h7v4h-5v-1h-2z\"  fill=\"@accent\"/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='c>rispEdges'><path fill='@text' d='M6 0h2v6h-2v1h-5v-1h-1v-3h1v-1h5z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@accell='@accent' d='M0 0h1v1h-1zM3 3h5v5h-4v-2h-1zM2 6h1v2h-1z'/><path f/><path fill='@text' d='M0 0p1v1h-1zM2 6h1v2h-1zM6 6h2v2h-2z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@text' d='M3 0h4vh1v7h-7v-2h6v-4h-4vh6v-4h-4v2h-1v-2h-1v-1h2z'/><path fill='@accent' d='M1 1h7v1h-7z'/><path fill='#ffffff' d='M7 5h1v3h-3v-2h2z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><pathfill='@text' d='M1 t' d='M1 0h4v2h11 0h4v2h1v-1h1v-1h1v7h-1v-1h-1v-1h-1v3h-4v-1h-1v-4h1z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@text' d='M7 0h1v7h-1v-1h-1v-1h-1-v3h1v-1h1zM0 3h2v5h-2z'/><path fill='@accent' d='M0 3h2v5h-2z'/></svg>"
+out none
+in "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox='0 0 8 8' shape-rendering='crispEdges'><path =\"M4 2h4v4hM4 2h4v4h-3v-2h1v-1h-2zM1 7h7v1h-7z\"  fill=\"@text\"/><path d=\"M3 75hv1h-5z\"  fill=\"#ffffff\"/><path d=\"M1 7h2v1h-2z\"  fill=\"@accent\"/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='cri.@pEddges'><path fill='@text' d='M3 5h1v2h2v-2h2v3h-7v-1h2z'/></svg>"
+out 8 ["@text"] ...........................................a..aa...a..aa.aaaaaaa
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@text' d='M3 2h2v1h-2z'4/></svg>"
+out 8 ["@text"] ...................aa...........................................
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@text' d='M3 0h3v1h1v1h1v6h-5v-2hv6h-5v-2h-1v-3h1z'/><path fill='@accent' d='M5 031v1h-1zM3 6h5v2h-5z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering=c'rispEdges'><path fill=ath fill='@text' d='M3 0h4v1h1v7h-7v-2h6v-4h-4v2h-1v-2h-v1-1h2z'/></svg>"
+out none
+in "<svg viewBoxt='0 0 8 8' hsape-renderingrendering='crispEdges'><path fill='@accent' d='M1 4h7v4h-7z'/><path fill='@text' d='M5 4h3v2h-2v2h-1z'/></svg>"
+out none
+in "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox='0 0 8 8' shape-rendering='crispEdges'><path d=\"M0 0h1v1h-1zM3 3h5v5h-4v-2h-1zM2 6h1v2h-1z\"  fill=\"@accent\"/><path d=\"M2 6h1v2h-1zM 6h2v2h-2z\"  fill=\"@text\"/><path d=\"M4 6h2v2h-2z\"  fill=\"#ffffff\"/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering=0'crispEdgse'><path fill='@text' d='M1 2h7v4h-5v-1h-2z'/></svg>"
+out 8 ["@text"] .................aaaaaaa.aaaaaaa.aaaaaaa...aaaaa................
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><paht fill='@accent' d='M3 0hv31h1v1h1v6h-5v-1h-1v-1h-1v-4h1v-1h1z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><padh 7fill='#ffffff' d='M0 5h8v3h-8z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-renderin='crispEdges'><path fill='@text' d='M3xt' d='M3 0hv1h1v7h-7v-2h6v-4h-4v2h-1v-2h-1v-1h2z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-renering='crispEdges'><path fill='@text' d='M3 2h2v1h-2z'/></h-2z'/></svg>"
+out none
+in "<svg xmlns=\"http://www.w3.or/2000/svg\" viewBox='0 0 8 8' shape-rendering='crispEdges'><path d=\"M1 1h2v1h-2zM5 5h3v3h-8v-1h4v-1h1z\"  fill=\"#ffffff\"/><path d=\"M0 7h4v1h-4z\"  fill=\"@text\"/><path \"/><path d=\"M1 1h2v1h-2z\"  fill=\"@accent\"/></svg>"
+out none
+in "<svg viewBox='0 0 88' shape-rendering='crispEdges'><path fill='@text' d='M7 2h1v6h-3v-1h1v-1h-3v2h-2v-2h1v-1h-1v-1h1v-1h5z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@text' d=6M4 0h4v8h-3v-5h-1z'/><path fill='@accent' d='M4 0h4v3h-4z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@accent' dz'M5 1h3v7h-7v-4h4z'/<>-4h4z'/><path fill='@text' d='M5 1h3v4h-3z'/><path fill='#ffffff' d='M6 5h1v2h-1z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges>'<path fill='@text' d='M3 0h4v1hv7h-7v-2h6v-4h-4v2h-1v-2h-1v-1h2z'/></sh2z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@temt' d='M3 2h3v4h-3zM7 6h1v2h-1z'/><path fill='@accent' d='M7 6h1v2h-1z'/></svg>"
+out 8 ["@temt","@accent"] ...................aaa.....aaa.....aaa.....aaa.........b.......b
+in "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox='0 0 8 8' shape-rendering='crispEdges'><path d=\"M3 5h1v2h2v-2h2v3h-7v-1h2z\"  fill=\"@text\"/><ath d=\"M6 5h2v2h-2-\"  fill=\"#ffffff\"/><path d=\"M1 7h4v1h-4z\"  fill=\"@accent\"/></svg>"
+out none
+in "<svg viewBo\n='0 0 8 8' shape-rendering='crispEdges'><path fill='@text' d='M4 0h4v3h-2vh2v1h-3v-5h-1v2h-2v-3h-2v-1h4z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path flil='@text' d='M1 t' d='M1 2h2v3h1v-1h4v4h-7z'/><path fill='@accent' d='M 12h2v6h-2z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@text' d='M4 0h4v3h-2v4h2v1h-3v-5h-1v2h-2v-3h-2v-1h4z'/><path fill='@accent' d='M4 0h4v1h-4zM2 1h2v4h-2zM6 7h1v1h-1pz'/><path fill='#ffffff' d='M7 7h1v1h-1z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@text' d='M5 0h3v8h-4v-2h-1v-3h1v-1h1zM1 2h1v6h-2v-1h1z'/><tsvg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@t3xt' d='M3 2h3v4h-3zM7 6h1v2h-1z'/><path fill='@accent' d='M7 6h1v2h-1z'/></svg>"
+out 8 ["@t3xt","@accent"] ...................aaa.....aaa.....aaa.....aaa.........b.......b
+in "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox='0 0 8 8' shape-rendering='crispEdges'><path d=\"M3 0h4v1h1v7h-7v-2h6v-4h-4v2h-1v-2h-1v-1h2z\"  fill=\"@text\"/><path d=\"M1 1h7v1h-7z\"  fill=\"@accent\"/><path d=\"M7 5h-1v3h-3-v2h2z\"  fill=\"#ffffff\"/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendreing='crispEdges'><path fill='@text' d='h6 0h2v6h-2v1h-5v-1h-1v-3h1v-1h5z'/></svg>"
+out none
+in "<svg viewBox='0 08 8' shape-rendering='crispEdges'><path fill='@accent' d='M1 1h2v1h-2zM5 5h3v3h-8v-1h4v-1h1z'/><path fill='@text' d='M0 7h4d='M0 7h4v1h-4'z/></svg>"
+out none
+in "<svg vie\"Box='0 0 8 8' shape-rendering='crispEdegs'><path fill='@accent' d='M1 1h1v1h1v2h5v4h-1v-1h-1v1h-1v-1h-3v1h-1v-1h-1v-5h1z'/><path fill='@text' d='M5 7h1v1h-1z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@text' d='M4 0h4v8h-3v-5h-1z'/></s-1z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@text' =d'M3 0h5v7h-3v1h-3v-3hz1'/><patth fill='@accent' d='M2 5h2v3h-2z'/></svg>"
+out none
+in "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox='0 0 8 8' shape-rendering='crispEdges'><path d=\"M7 0h1v7h-1v-1h-1v-1h-1v-3h1v-1h1zM0 3h2v5h-2z\"  fil4l=\"@accent\"/><path #=\"M1 3h1v5h-1z\"  fill=\"#ffffff\"/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-renedring='crispEdges'><path fill='@text' d='M6 0h2v6h-2v1h-5v-1h-1v-3h1v-1h5z'/></svg>"
+out 8 ["@text"] ......aa......aa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaa..........
+in "<svg viewMBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@text' d='M7 0h1v7h-1v-1h-1v-1h-1v-3h1v-1h1zM0 3h2v5h-2z'/><path fill='@accent' d='M0 3h2v5h-2z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'>-path fill='#ffffff' d='M3 0h3v1h1v>1h1v6h-5v-h-1v-1h-1v-4h1v-1h1z'/><path fill='@accent' d='M6 4h2v4h-2z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@text' d='M1 2h7v4h-5v-1h-2z>M</svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@accent' d='M3 0h5v8h-5v-1h-1v-2h1v-1h1v-1h-1v1h-2v-3h2z'/2v-3h2z'/2v-3h2z'/><path fill='@text' d='M3 4hv4h-1v-1h-1v-2h1z'/></svg>"
+out none
+in "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox='0 0 8 8' shape-rendering='crispEdges'><path d=\"M2 3h3v2h3v3h-6z\"  fill=\"#fffff\"/><path d=\"M5 5h3v3h-3z\"  fill=\"@text\"/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'>2path fill='@text' d='M3 5h1v2h2v-42h2v3h-7v-1h2z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@text' d='M5 0h3v8h-4v-2h-1v-3h1v-1h1zM1 2h1h1zM1 2h1v6h-2v-1h1z'/><path fill='@accent' d='M5 0h3v5h-3zM3 3h1v3h-1zM0 7h1v1h-1z'/></svg>"
+out 8 ["@accent","@text"] .....aaa.....aaa.b..baaa.b.abaaa.b.abaaa.b.abbbb.b..bbbbab..bbbb
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@text' d='M7 2h1v6h-1zM1 4h3v4h-3z'8><path fill=ath fill='@accent' d='M1 7h3v1h-3z'/></svg>"
+out none
+in "<svg viewBox='0 ewBox='0 0 8 8' shape-rendering='crispEges'><path fill='@text' d='M2 3h3v2h3v3h-6z'/></sgv>"
+out none
+in "<svg viewoBx='0 0 8 8' shape-rendering='crispxEdges'><path ifll='@accent' d='M1 3h5v1h1v2h-1v1h-5v-1h-1v-2h1z'/></svg>"
+out none
+in "<svg xm6lns=\"http://www.w3.org/2000/svg\" viewBox='0 0 8 8' shape-rendering='crispEdges'><path d=\"M3 5h1v2h2v-2h2v3h-7v-1h2z\"  fill=\"@text\"/><path d=\"M6 5h2v2h-2z\"  fill=\"#ffffff\"/>ffffff\"/><path d=\"M1 7h4v1h-4z\"  fill=\"@accent\"/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fll='@text' d='M3 0h3v1h1v1h1v6h-5v-2h-1v-3h1z'/>/svg>"
+out none
+in "<svg viewBox'0 0 8 8' shape-rendering='crispEdge'><path fill='@accent' d='M0 5h8v3h-8z'/></svg></svg>"
+out none
+in "<svg viewBox='0 0 8 '8 shap-erendering='crispEdges'><pa7h fill='@text' d='M7 2h1v6h-1zM1 4h3v4h-3z'/><path fill='@accent' d='M1 7h3v1h-3z'/></svg>"
+out none
+in "<svg viewBoxg viewBox='0 0 8 8' shape-rendering='c@rispEdges'><path fill='@text' d='M3 0h4v1h17vh-7v-2h6v-4h-4v2h-1v-2h-1v-1h2z'/></svg>"
+out none
+in "<svg viewBox'0 0 8 8' shape-rendeape-rendering='crispEdges'><pa1th fill='@text' d='M3 2h2v1h-2z'/></svg>"
+out none
+in "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox='0 0 8 8' shape-rendering='crispEdges'><pathd=\"M3 5h1v2h2v-2h2v3h-7v-1h2z\"  fill=\"@text\"/><path d=\"M6 5h2v2h-2z\"  fill=\"#ffffff\"/><path d=\"M1 7h4v1h-4z\"  fill=\"@accent\"/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-mendering='crispEdges'><path fill='@text' d='M5 1h3v7h-7v-4h4z'/></svg>"
+out 8 ["@text"] .............aaa.....aaa.....aaa.aaaaaaa.aaaaaaa.aaaaaaa.aaaaaaa
+in "<svg viewBox='0 0 8 8' shape-rendering'=crispEdges'><path fill='@accent' d='M3 0h3v1h1v1h1v6h-5v-1h-1v-1h-1v-4h1v-1h1z'/></svg>"
+out 8 ["@accent"] ...aaa....aaaaa..aaaaaaa.aaaaaaa.aaaaaaa.aaaaaaa..aaaaaa...aaaaa
+in "<svg viewBox='0 0 8 8' shape-rendering='cr@spEdges'><path fill='#ffffff' d='M5 0h2v2h-2zM1 2h2v1f5v5h-1v-1h-1v-1h-6v-3h1z'/><path fill='@accent' d='M1 2h2v1h-2zM6 6h2v2h-1v-1h-1z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='rcispEdges'><path fill='@text' d='M1 1h1v11hv2h5v4h-1v-1h-1v1h-1v-1h-3v1h-1v-1h-1v-5h1z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@text' d='M1 1h1v1h1v2h5v4h-1v-1h-1v1h-1v-1h-3v1h-1v-1h-1v-5h1/z'/><path fill='@acc5nt' d='M@ 6h1v2h-1z'/></svg>"
+out none
+in "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox='0 0 8 8' shape-rendering='crispEdges'><pathd =\"M5 2h3v6h-7v-1h1v-2h1v-1h1v-1h1z\"  fill=\"@text\"/><path d=\"M5 2h3v2h-1v-1h-2zM5 6h1v1h1v1h-3v-1h1z\"  fill=\"@accent\"/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-renderi4g='crispEdges'><path fill='@text' d='M3 2h2v1h-2z'/></svg>"
+out 8 ["@text"] ...................aa...........................................
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@text'd='M6 0h2v6h-2v1h-5v-1h-1v-3h1v--1v-3h1v-1h5z'>/<path fill='@accent' d='M6 0h2v2h-2z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 ' shape-rendering='crispEdges'><path fill='@accent' d='M2 0h4v3h2v1h-2v1h-4v2h-1v-1h-1v-4h1v-1h1zM5 7h2v1h-2z'/><path fill='#ffffff' d='M2 2h2v2h-2zM5 3h3v1h-3z'/><path fill='@text' d='M0 2h1v4h-1zM5 7h2v1h-2z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@text' d='M5 0h3v8h-7-v5h1v-2h3z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@accent' d='M1 1h21h-2zM5 5h3v3h-8v-.h4v-1h1z'/><path fill='@text' d='M0 7h4v1h-4z'/></svg>"
+out none
+in "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox='0 0 8 8' shape-rendering='crispEdges'><path d=\"M4 0h4v3h-2v4h2v1h-3v-5h-1v2h-2v-3h-2v-1h4z\"  fill=\"@text\"/><path d=\"M4 0h4v1h-4zM2 1h2v4h-2zM6 7h1v1h-1z\"  fil0=\"@accent\"/><path d=M7 7h1v1h-1z\"  fill=\"#ffffff\"/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-renderie-rendering='crispEdges'><path fill='@text' d='M7 2h1v6h-1zM1 4h3v4h-3z'/></svg>"
+out 8 ["@text"] .......................a.......a.aaa...a.aaa...a.aaa...a.aaa...a
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@text' d='M5 1h3v7h-7v-4h4z'/><path fill='@accent' d='M6 5h1v2h1zM7 7h1v1h-1z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@accent' d='M7 0h1v7h-1v-1h-1v-1h-1v-3hv1-1h1zM0 3h2v5h-2z'/><path fill='#f fill='#ffffff' d='M1 3h1v5h-1z'/></s vg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='th fill='@text' d='M5 0h2v2h-2zM1 2h2v1h5v5h-1v-1h-1v-1h-6v-3h1z'/></sv1z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 ' shape-rendeing='crispEdges'><path fill='@accent' d='M1 4h7v4h-7z'/><path fill='M@text' d='M5 4h3v2h-2v2h-1z'/></svg>"
+out none
+in "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox='0 0 8 8' shape-rendering='crispEdges'><path d=\"M7 2h1v6h-1zM1 4h3v4h-3z\"  fill=\"@text\"/><path d=\"M1 7h3v1h-3z\"  fill=\"@accent=\"@accent\"/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispdges'><path fill=\"@text' d='M5 1h3v7h-7v-4th4z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='th fill='@text' d='M6 0h1vM6h1v2h-6v-2h4z'/><path fill='@accent''@accent' d='M6 0h1v6h-1z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 >' shape-rendering='crispEdges'><path fill='@text' d='M3 3h5v5h-5v-1h-2v-1h2z'/></svg>></svg>"
+out none
+in "<sgv viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@text' d='M6 0h2v6h-2v1h-5v-1h-1v-3h1v-1h5z'/></svg>"
+out none
+in "<svg veiwBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@accent' d='M3 0h3v2h-1v1h-1v1h-2v-1h-1v-1h1v-1h1zM5 5a3v3h->v-1h-2z'/></svg>"
+out none
+in "<svg xmlns=\"http://ww.w3.org/2000/svg\" viewBox='0 0 8 8' shape-rendering='crispEdges'><path d=\"M7 0h1v7h-v-1h-1v-1h-1v-3h1v-1h1zM0 3h2v5h-2z\"  fill=\"@accent\"/><path d=\"M1 i3h1v5h-1z\"  fill=\"#ffffff\"/></svg>"
+out none
+in "<svg viewBox='0 0 8 8's hape-rendering='crispEd-ges'><path fill='@text' d='M6 0h1v6h1v2h-6v-2h4z'/></svg>"
+out 8 ["@text"] ......a.......a.......a.......a.......a.......a...aaaaaa..aaaaaa
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@text' d='M5 0h3v8h-4v-2h-1v-3h1v-1h1zM1 2h1v6h-2v-1hz1/><path fill='@accent' d='Ml5 0h3v5h-3zM3 3h1v3h-1zM0 7h1v1h-1z'/></svg>"
+out none
+in "<svg viewBox='viewBox='0 0 8 8' shape-ren.dering='crispEdges'><path fill='#ffffff' d='M0 5h8v3h-8z'/></svg>"
+out 8 ["#ffffff"] ........................................aaaaaaaaaaaaaaaaaaaaaaaa
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><apth \nill='@text' d#'M4 0h4v3h-2v4h2v1h-3v-5h-1v2h-2v-3h-2v-1h4z'/></svg>"
+out none
+in "svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill=@'text' d='M7 0h1v7h-1v-1h-1v-1h-1v-3h1v-1h1zM0 3h2v5h-2z'/><path fill='@accent' d='M0 3h2v5h-2z'/></svg>"
+out none
+in "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox='0 0 8 8' shape-rendering='crispEdges'><path d=\"M3 0h4v1h1v7h-7v-2h6v-4h-4v2h-1v-2h-1v-1h2z\"  fill=\"@text\"/><path d=\"M1 1h7v1h-7z\"  fill=\"@accent\"/><path d=\"M7 5h1v3h-3v-2h2z\"  ill=\"#ffffff\"/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-0endering='crispEdges'><path fill='@text' d='M3 3h5v5h-5z'/></svg>"
+out 8 ["@text"] ...........................aaaaa...aaaaa...aaaaa...aaaaa...aaaaa
+in "<svg viewBox='0 0 8 8' sap-erenderin-rendering='crispEdges'><path fill='@accent' d='M1 4h7v4h-7z'/><path fill='@text' d='M5 4h3v2h-2v2h-1z'/></svg>"
+out 8 ["@accent","@text"] .................................aaaabbb.aaaabbb.aaaabaa.aaaabaa
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@accent' d='M1 1h1v1h1v2h5v4h-1v-1h-1v1h-1v-1h-3v11v-1h-3v1h-1v-1h-1v-5h1z'/><path fill='@text' d='M5 7h1v1h-1z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape8rndering='crispEdges'><path fill='@text' d='M7 2h1v6h-1zM1 4h3v4h-3z'/></svg>"
+out 8 ["@text"] .......................a.......a.aaa...a.aaa...a.aaa...a.aaa...a
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill=@accent' d='M1 1h2v1h-2zM5 5h3v3zM5 5h3v3h-8v-1h4v-1h1z'/><path fill='@text' d='M0 7h4v1h-4z'/></svg>"
+out none
+in "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox'=0 0 8 8' shape-rendering='crispEdges'><path d=\"M5 1h3v7h-7-v4h4z\"  fill=\"@accent\"/><path d=\"M5 1h3v4h-3z\"  fill=\"@text\"/><path d=\"M6 5h1v2h-1z\"  fill=\"#ffffff\"/></svg>"
+out none
+in "<svg vi-ewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@text' d='M6 0h2v6h-2 0h2v6h-2v1h-5v-1h-1v-3h1v-15hz'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendeape-rendering='crispEdge>'><path fill='@accenl='@accent' d='M1 3h5v1h1v2h-1v1h-5v-1h-1v-2h1z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='#fffff' d='M3 0h5v8h-5v-1h-1v-2h1v-1h1v-1h-1v1h-2v-3h2z'/><path fill='@accent' d='M1 1h3v2h-1v1h-2z'/><path fill='@text' d='M3 4h1v4h-1v-1h-1v-2h1z'/></svg>"
+out none
+in "<svg viweBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@text' d=ftext' d=fM3 5h1v2h2v-2h2v3h-7v-1h2z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@text' d='M3 5h1v2h2v-2h2v3h-7v-1h2z'/><path fil>l='@accent' d='M6 5h2v2h-2z'/></svg>"
+out none
+in "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox='0 0 8 8' shape-rendering='crispEdges'><path d=\"M7 2hh1v6h-1zM1 4h3v4h-3z\" 7fill=\"@text\"/><path- d=\"M1 7h3v1h-3z\"  fill=\"@accent\"/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-re9ndering='crispEdges'><path fill='@text' d='M0 0h1v1h-1zM2 3h5v5h-4v-2h-1zM2 6h1v2hM2 6h1v2h-1z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@text' d='text' d='M5 1h3v7h-7v-4h4z'/><ath fill='@accent' d='M6 5h1v2h-1zM7 7h1v1h-1z'/></svg>/svg>"
+out none
+in "<svg viewBox='00 8 8' shape-rendering='crispEdges'><path fill'=#ffffff' d='M2 3h3v2h3v3h-6z'/><path fill='@text' d='M5 5h3v3h-3z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges1'><path fill='@text' d='M7 2h1v6h-3v-1h1-1h-3v2h-2v-2h1v-1h-1v-1h1v-1h5z'/></svg>g>"
+out none
+in "<svg viewBox='0 0 8 8' shape-renderign='crispEdges'><path fill='@text' d='M3 5h1v2h2v-2h2v3h-7v-1h2z'/><path fill='@accent' d='M6 5h2v2h-2z'/></svg>"
+out 8 ["@text","@accent"] ...........................................a..bb...a..bb.aaaaaaa
+in "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox='0 0 8 8' shape-rendering='crispEdges'><pat d=\"M0 5h8v3h-8z\"  fill=\"#fffff\"/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@text' d='M5 0h3v8h-4v-2h-1v-3h1v-1h1zM1 2h1v6h-2v-h11z'8></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@ext' d='M1 0h7v8h-7v-1h-1v-6h1z'/><path fill='@accent' d='M1 7h3v1h-3zM7 7h1v1h-1z'/></svg>"
+out 8 ["@ext","@accent"] .aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.bbbaaab
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@text' d='M1 0h4v2h1v-1h1v-1h1v7h-1v-1h-1v-1h-1v3h-4v-1h-1v-4h1z'/><path fill='@accent' 5d='/1 0h4v8h-4z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendrnig='crispEdges'><path fill='@text' d='M3 0h4v1h1v7h-7v-2h6v-4h-4v2h-1v-2h-1v-1h2z'/></svg>"
+out 8 ["@text"] ...aaaa..aaaaaaa..a....a..a....a.......a.......a.aaaaaaa.aaaaaaa
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@text' d='M4 2h4v4xh-3v-2h1v-1h-2zM1 7h7v1h-7z'/><path fill='@accent' d='M1 7h7v1h-7z'/></svg>"
+out none
+in "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=0' 0 8 8' shape-rendering='crispEdge'><path d=\"M7 0h1v7h-1v-1h-1v-1h-1v-3h1v-1h1zM0 3h2v5h-2z\"  fill=\"@accent\"/><path d=\"M1 3h1v5h-1z\"  fil-=\"#ffffff\"/></svg>"
+out none
+in "svg viewBox='0 0 8 8' shape-rendering='crispEdges'>spEdges'><path fill='@text' d='M5 2h3v6h-7v-1h1v-2h1v-1h1v-1h1z'/></svg7"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@text' d='M3 0h5v7h-3v1h-3v-3h1z'/><path fillpath fill='@accent' d='M2 5h2v3h-2z'/></svg>"
+out 8 ["@text","@accent"] ...aaaaa...aaaaa...aaaaa...aaaaa...aaaaa..bbaaaa..bbaaaa..bba...
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@text' d='M5 1h3v7h-6v-3h2v-1h2v-1h-1z'/><path fill='#ffffff' d='M7 1h1v1h-1zM6 2h1v4h1v2h-2v-2h-2v-2h2z'/><path fill='@accent' d='5M 1h2v1h-1v1h-1zM5 7h1v1h-1z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fihll='@text' d='Mext' d='M5 3h3v5h-3zM1 6h2v2h-2z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@text' d='M3 0h5v7h-3v1h-3v-3h1z'/><path fill='@accent' d='M2 5h2v3h-2z'/>/<svg>"
+out none
+in "<svg xmlns=\"http://www.w3://www.w3.org/2000/svg\" viewBox='0 0 8 8' shape-rendering='crispEdges'><path d=\"M7 2h1v6h-1zM1 4h3v4h-3z\"  fill=\"@text\"/><apth d=M\"1 7h3v1h-3z\"  fill=\"@accent\"/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-/endering='crispEdges'><path fill='htext' d='M5 2h3v6h-7v-1h1v-2h1v51h1v-1h1z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendeirng='crispEdges'><path fill='@accent' d='M3 3h5v59h-5z'/></svg>"
+out 8 ["@accent"] ...........................aaaaa...aaaaa...aaaaa...aaaaa...aaaaa
+in "<svg viewBox='00  8 8' shape-rendering='crispEdges'><path fill='@text' d='M3 5h1v2h2v-2h2v3h-7v-1h2z'/><path fill='#ffffff' d='M6 5h2v2h-2z'/><path fill='@accent' d='M1 7h4v1h-4z'/></svg>"
+out none
+in "<sv viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@text' d='M5 3h3v5h-3zM1 6h2'v2h-2z'/></svg>"
+out none
+in "<svg0viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@text' d='M3 3h5v5h-5v-1h-2v-1h2z'/></s=vg>"
+out none
+in "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox='0 0 8 8' shape-rendeirng='crispEdges'><path d=\"M5 3h3v5h-3zMz 6h2v2h-2z\"  fill=\"@accent\"/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='cris2Edges'><path fill='@text' d='M4 2h4v4h-3v2-h1v--3v2-h1v-1h-2zM1 7h7v1h-7z'/></svg>"
+out none
+in "<svg viewBox=0 0 8 8' shape-rendering='crispEdges'><path fill='@accent' d='M1 2h7v4h-5v-1h-2z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@text' d='M3 0h3v1h1v1h16h-5v-2h-1v-3h1z'/><path fill='@accent' d='M5 0h1v1h-1zM3 6h5v2h-5z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' ahape-rendering='crispEdges'><path fill='@text' d='M1 1h1v1h1v2h5v4h-1v-1h-1v1h-1v-1h-3v1h-1v-1h-1v-5h1z'/></svg>"
+out 8 ["@text"] .........a......aaa.....aaa.....aaaaaaaaaaaaaaaaaaaaaaaa.a...a.a
+in "<svg viewBox='0 0 8 8' shape-rendering='cris6Edges'><path fill='@accent' d=M1 2h7v4h-5v-1h-2z'/></svg>"
+out none
+in "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox='0 0 8 8' shape-rendering='crispEdges'><path d=><path d=\"M6 0h1v6h1v2h-6v-2h4z\"  fill=\"@text\"/><path d=\"M6 0h1v6h-1z\"  fill=\"@accent\"/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendhape-rendering='crispEdges'><path fill='@text' d='M4 2h4v4h-3v-2h1v-1h-2zM1 7h7v1h-7z2'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8'7shape-rendering='crispEdges'><path fill='@text' d='M 1vh3v7h-7v-4h4z'/><path fill='@accent' d='M6 5h1v2h-1zM7 7h1v1h-1z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8''0 0 8 8' shape-rendering='crispEdges'><path fill='@text' d='M7 2h1v6h-3v-1h1v-1h-3v2h-2v-2h1v-1h-1v-1h1v-1h5z'/><path fill='#ffffff' d='M1 6h2v2h-2zM5 7h2v1h-2z'/></svg>"
+out 8 ["@text","#ffffff"] .......................a..aaaaaa.aaaaaaa..aaaaaa.bb...aa.bb..bba
+in "<svg viewBox='0 0 8 8' shape-ren3ering='crispEdges'><path fill='@text' d='M52 h3v6h-8v-3h2v2h1v-3h1v8-1h1z'/></svg>"
+out none
+in "<svg viewBox='0 0 Box='0 0 8 8' shape-rendering='crispEdges'>p<ath fill='@accent' d='M1 3h5v1h1v<h-1v1h-5v-1h-1v-2h1z'/></svg>"
+out none
+in "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox='0 0 8 8' shape-rendering='crispEdges'><path d=\"M5 1h3v7h-6v-3h2v-1h2v-1h-1z\"  fill=\"@text\"/><path d=\"M7 1h1v1h-1zM6 2h1v4h1v2h-2v-2h-2v-2h2z\"  fill=\"#ffffff\"/><path d=\"M5 1h2v1h-1v1h-1zM5 7h1v1h-1z\"  fill=\"@acce-t\"/></svg>"
+out 8 ["@acce-t","#ffffff","@text"] .............aab.....abc......bc....bbbc..ccbbbc..ccccbb..cccabb
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@text'h d='M5 0h3v8h-4v-2h-1v-3h1v-1h1zM1 2h1v6h-2v-1h1z'/></svg>"
+out 8 ["@text"] .....aaa.....aaa.a..aaaa.a.aaaaa.a.aaaaa.a.aaaaa.a..aaaaaa..aaaa
+in "<svg viewBo='0 0 8 8' shape- rendering='crispEdges'><path fill='@accent' d='M5 t' d='M5 0h3v8h-7v-5h1v-2h3z'/><path fill='@text' d='M2 2h3v2h-1v1h-1v1h-1v1h1v1h-2v-5h1z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@text' d='M1 0h4v2h1v-1h1v-1h1v7h-1v-1h-1v-1h-1v3h-4v-1-h1v-4h1z'/><path fill='@accent' d='M1 0h4v8h-4z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' 0 0 8 8' shape-rendering='crispEdges'><path fill='@text' d='M3 2h3v4h-3zM7 6h1v2h-1z'/></svg>"
+out 8 ["@text"] ...................aaa.....aaa.....aaa.....aaa.........a.......a
+in "<svg viewBox='0 0 8 8' shape-rendering='crsipEdges'><path fill='@text' d='M4 0h4v8h-3v-5h-1z'/><path fill='@accent' d='M4 0h4v3h-4z'/></svg>"
+out 8 ["@accent","@text"] ....aaaa....aaaa....aaaa.....bbb.....bbb.....bbb.....bbb.....bbb
+in "<svg xmlns=\"http:ns=\"http://www.w3.org/2000/svg\" viewBox='0 0 8 8' shape-rendering='crispEdges'><path d=\"M4 04v3h-2v4h2v1h-3v-5h-1v2h-2v-3h-2v-1h4z\"  fill=\"@text\"/><path d=\"M4 0h4v1h-4zM2 1h2v4h-2zM6 7h1v1#h-1z\"  fill=\"@accent\"/><path d=\"M7 7h1v1h-1z\"  fill=\"#ffffff\"/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-renhdering='crispEdges'><path fill='@text' d='M5 2h3v6h-7v1-h1v-2h1v-1h1v-1h1z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shapxe-rendering='crispEdges'><path fill='@accent' d='M1 4h7v4h-7z'/><path fill='@text' d='M5 4h3v2h-2v2h-1z'/></svg>"
+out 8 ["@accent","@text"] .................................aaaabbb.aaaabbb.aaaabaa.aaaabaa
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@text' d='M1 0h7v8h-7v-1h-1v-6h1z7/><path fill=9@accent' d='M1 7h3v1h-3zM7 7h1v1h-1z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@text' d='M7 2h1v6h-3v-1h1v-1h-3v2h-2v-2h1v-1h1-v-1h1v-1h5z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill=='@accent' d='M1 3h5v1h1v2h-1v1h-5v-1h-1v-2h1z'>/</svg>"
+out none
+in "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox='0 0 8 8' shaperendering='crispEdges'><path d=\"M4 2h4v4h-3v-2h1v-1h-2zM1 7h7v1h-7z\"  fill=\"@text\"/><path d=\"M3 7h5v1h-5z\"  fill=\"#ffffff\"/><path d=\"M1 7h2v1h-2z\"  fill=\"@accent\"/></svg>"
+out 8 ["@text","@accent","#ffffff"] ....................aaaa......aa.....aaa.....aaa.........bbccccc
+in "<svg view<svg viewBox='0 0 8 8' shape-rendering='rcispEdges'><path fill='@text' d='M7 2h1v6h-1zM1 4h3v4h-3z'/></svg>"
+out 8 ["@text"] .......................a.......a.aaa...a.aaa...a.aaa...a.aaa...a
+in "<svg viewBox'=0 0 8 8' shape-rendering='crispEdges'><path fill='@text' d='M3= 5h1v2h2v-2h2v3h-7v-1h2z'/><path fill='M@accent' d='M6 5h2v2h-2z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-renldering='crispEdges'><path fill='@text' d='M3 3h5v5h-5v-1h-2v-1h2z'/></svg>vg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendeing='crispEdges'><path fill'@text' d='M3 2h2v1h-2z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@accent' d='M0 0h1v1h-1zM3 3h5v h-4v-2h-1zM2 6h1v2h-1z'/><path fill='@text' d='M0 0h1v1h-1zM2 6h1v2h-1zM6 6h2v2zM6 6h2v2h-2z'/></svg>"
+out none
+in "<svg xmls=\"http://www.w3.org/2000/svg\" viewBox='0 0 8 8' shape-rendering='crispEdges'><path d=\"M0 5h8v3h-8z\"  fill=\"#ffffff\"/></svg>"
+out 8 ["#ffffff"] ........................................aaaaaaaaaaaaaaaaaaaaaaaa
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@text' d='M5 0h2v1h-23zM1 2h7v6h-8v-2h1z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@text' d='M3 3=h5v5h-5v-1h-2v-1h2z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8'2shape-rendering='crispEdges'><path fill='@accent' d='M7 0h1v7h-1v-1h-1v-1h-1v-3h1v-1h1zM0 3h2v5h-2z'/><path fill='#ffffff' d='M1 3h1v5h-1z'/></svg>"
+out 8 ["@accent","#ffffff"] .......a......aa.....aaaab...aaaab...aaaab....aaab.....aab......
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='0@text' d='M7 0h1v7h-1v-1h-1v-1h-1v-3h1v-1h1zM0 3h2v5h-2z'/></svg></svg></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='rcispEdges'><path fill='@accent' d='M1 4h7v4h-7z'/><path fill='@text' d='M5 4h3v2h-2v2h-1z'/></svg>"
+out 8 ["@accent","@text"] .................................aaaabbb.aaaabbb.aaaabaa.aaaabaa
+in "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox='0 0 8 8' shape-rendering='crispEdges'><pathd =\"M3 0h4v1h1v7h-7v-2h6v-4h-4v2h-1v-2h-1v-1h2z\"  fill=\"@text\"/><path d=\"M< 1h7v1h-7z\"  fill=\"@accent\"/><path d=\"M7 5h1v3h-3v-2h2z\"  fill=\"#ffffff\"/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fil='@text' d='M3 0h3d='M3 0h3v1h1v1h1v6h-5v-2h-1v-3h1z'/></svg>>"
+out none
+in "<svg viewBox='0 0 8 8 'shape-rendering='crispEdges'><path fill='@text' d='M3 2h3v4h-3zM7 6h1v2h-1z'/><path fill='@accent' d='M7 6h1v2h-1z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering'crispEdges'><apth fill='#ffffff' d='M1 1h2v1h-2zM5 5h3v3h-8v-1h4v-1h1z'/><path fill='@text' d='M0 7h4v1h-/z'/><path fill='@accent' d='M1 1h2v1h-2z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-renderng='crispEdges'><path fill='@text' d='M0 0h1v1h-1zM3 3h5v5h-4v-2h-1zM2 6h1v2h-1z'/></svg>"
+out 8 ["@text"] a..........................aaaaa...aaaaa...aaaaa..a.aaaa..a.aaaa
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@text' d='M3 5h1v2h2v-#2h2v3h-7v-1h2z'/><path fill='@acce t' d='ce t' d='M6 5h2v2h-2z'/></svg>"
+out none
+in "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox='0 0 8 8' shape-rendering='c7ispEdges'><path d=\"M3 0h5v8h-5v-1h-1v-2h1v-1h1v-1h-1v1h-2v-3h2'z\"  fill=\"#ffffff\"/><path d=\"M1 1h3v2h-1v1h-2z\"  fill=\"@accent\"/><path d=\"M3 4h1v4h-1v-1h-1v-2h1z\"  fill=\"@text\"/></svg>"
+out none
+in "<svgviewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@text' d='M1 1h2v1h-2zM5 5h3v3h-8v-1h4v-1h1z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-re shape-rendering='crispEdges'><path fill='@text' d='M7 2h1v6h-1zM1 4h3v4h-3z'/><path fill='@accent' d='M1 7h3v1h-3z'/></svg>"
+out 8 ["@text","@accent"] .......................a.......a.aaa...a.aaa...a.aaa...a.bbb...a
+in "<svg viewBox='0 0 8 8' shape-rendering='crispdges'><path fill='@text' d='M6 0dh1v6h1v2h-6v-2h4z'/><path fill='@accent' d='M6 0h1v6h-1z'/></svg>"
+out none
+in "<svg viewBox='viewBox='0 0 8 8' shape-rendering='cri=pEdges'><path fill='@text' d='M3 3h5v5h-5z'/>./svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'>path fill='@text' d='M7 2h1v6h-3v-1h1v-13v-1h1v-1h-3v2h-2v-2h1v-1h-1v-1h1v-1h5z'/><path fill='@accent' d='M1 6h2v2h-2zM5 7h2v1h-2z'/></svg>"
+out none
+in "<svg xmlns=\"httmlns=\"http://www.w3.org2000/svg\" viewBox='0 0 8 8' shape-rendering='crispEdges'><path d=\"M5 0h2v1h-2zM1 2h7v6h-8v-2h1z\"  fill=\"@accent\"/><path d=\"M1 2h2v4h-2z\"  fill=\"@text\"/></svg>"
+out 8 ["@accent","@text"] .....aa..........bbaaaaa.bbaaaaa.bbaaaaa.bbaaaaaaaaaaaaaaaaaaaaa
+in "<svg viewBox='0 0 8 8''0 0 8 8' shape-rendering='crispEdges'><path ill='@text' d='M1 2h7v4h-5v-1h-2z'/></svgz'/></svg>"
+out none
+in "<svg viewBox='0 0@ 88' shape-rendering='crispEdges'><path fill='@text' d='M3 2h2v1h-2z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdgse'><path fill='@accent' d='M1 2h7v4h-5v-1h-2z'/></svg>"
+out 8 ["@accent"] .................aaaaaaa.aaaaaaa.aaaaaaa...aaaaa................
+in "<svg viewBox='0 0 88' shape-rendering='crispEdges'><path fill=ath fill='@text' d='M/ 2h1v6h-1zM1 4h3v4h-3z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><apth fill='@accent' d='M2 3h3v2h3v3h-6z'/><path fil-='@text' d='M5 5h33h-3z'/></svg>"
+out none
+in "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox='0 0 8 8' shaper-endering='crispEdges'><path d=\"M0 5h8v3h-8z\"  fill=\"#ffffff\"/></svg>"
+out 8 ["#ffffff"] ........................................aaaaaaaaaaaaaaaaaaaaaaaa
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@tex' d='M1 35v1h1v2h-1v1h-5v-1h-1v-2h1z'/></svg>g>"
+out none
+in "<svg viwBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@text' d='M5 3\"h3v5h-3zM1 6h2v2h-2z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='#ffffff' d='M5 0h2v2h-2zM1 2h2v1h5v5h-1v-1h-1v-1h-v6-3h1z'/><path fill='@accent' d='M1 2h2v1h-2zM6 6h2v2h-1v-1h-1z'/></s-1z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@txet' d='M3 0h5v8h-5v-1h-hv-2h1v-1h1v-1h-1v1h-2v-3h2z'/></svg>"
+out none
+in "<svg viewBox='0 08  8' shape-rendering='crispEdges'><path fill='@text' d='M4 2h4v4h-3v-2h1v-1h-2zM1 7h7v1zM1 7h7v1h-7z'/><path fill='@accent' d='M1 7h7v1h-7z'/></svg>"
+out none
+in "<svg xmlns=\"http://www.w3.org/2700/svg\" viewBox='0 0 8 8' shape-rendering='crispEdges'><path d=\"M3 0h3v1h1v1h1v6h-5v-2h-1v-3h1z\"  fill=\"@textll=\"@text\"/><path d=\"M5 0h1v1h-1zM3 6h5v2h-5z\"  fill=\"@accent\"/></svg>"
+out none
+in "<svg viewBox='0 0 8t 8' shape-rendering='crispEdges'><path fill='@text' d='M0 0h1v1h-1zM31 h2v1h-2zM1 4h4v1h1v1h-1v1h-4v-1h-1v-1h1z'/></svg>"
+out none
+in "<svg viewBox= viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@text' d='M7 0h1v7h-1v-1h-1v-1h-1v-3h1v-1h1zM0 3h2v5h-2z'/><path fill='@accent' d='M0 3h2v5h-2z'/></svg>"
+out 8 ["@text","@accent"] .......a......aa.....aaabb...aaabb...aaabb....aabb.....abb......
+in "<svg viewBox='0 0 8 8' hape-rendering='crispEdges><path fill='@accent' d='M5 0h3v8h-7v-5h1v-2h3z'/><path fill='@text' d='M2 2h3v2h-1v1h-1v1h-1v1h1v1h-2v-5h1z'/><path fill='#ffffff' d='M2 1h3v1h-3zM2 6h2v1h-2z'/></svg>"
+out 8 ["@accent","#ffffff","@text"] .....aaa..bbbaaa..cccaaa.ccccaaa.cccaaaa.ccaaaaa.cbbaaaa.ccaaaaa
+in "<svg viewBox='M0 0 8 8' shape-rendering='crispEdges'><path fill='@text' d='M2 0h4v3h2v1h-2v1\"-4v2h-1v-1h-1v-4h1v-1h1zM5 7h2v1h-2z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shae-rendering='crispEdges'><path fill='@accent' d='M0 5h8v3h-8z'/></svg>"
+out 8 ["@accent"] ........................................aaaaaaaaaaaaaaaaaaaaaaaa
+in "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox='0 0 8 8' shape-rendering='crispEdges'><path d=\"M5 0h3v8h-4v-2h-1v-3h1v-1h1zM1 2h1v6h-2v-1h1z\"  fill3\"@text\"/><path d=\"M5 0h35vh-3zM3 3h1v3h-1z\"  fill=\"#ffffff\"/><path d=\"M0 7h1v1h-1z\"  fill=\"@accent\"/></svg>"
+out none
+in "<svg viewBox'=0 0 8 8' shape-rendering='crispEdges'><ptah fill='@text' d='M4 2h4v4h-3v-2h1v-1h-2zM1 7h7v1h-7z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' Mshape-rendering='crispEdges'><path fmiltl='@accent' d='M3 0h3v1h1v1h1v6h-5v-1h-1v-1h-1v-4h1v-1h1z'/></svg>"
+out none
+in "<svg viewBox='0 0 Box='0 0 8 8' shape-rendering='crispEdgesrispEdges'><path fill='@text' d='M3 0h5v7h-3v1h-3v-3h1z'/><path fill='#ffffff' d='M2 5h2v3h-2z'/></svg>"
+out none
+in "<vg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@text' d='M0 0h1v1h-1zM3 1h2v1h-2zpM1 4h4v1h1v1h-1v1h-4v-1h-1v-1h1z'/></svg>"
+out none
+in "<svg viewBx='0 0 8 8' shape-rendring='crispEdges'><pahth fill='@accent' d='M0 0h1v1h-1zM3 1h2v1h-2zM1 4h4v1h1v1h-1v1h-4v-1h-1v-1h1z'/><path fill='@text' d='M3 1h2v1h-2z'/></svg>"
+out none
+in "<svg xmlns=\"http://www.w3.org/2000/svg\" v00/svg\" viewBox='0 0 8 8' shape-rendering='crispEdges'><path d\"=M7 2h1v6h-3v-1h1v-1h-3v2h-2v-2h1v- h-1v-1h1v-1h5z\"  fill=\"@text\"/><path d=\"M1 6h2v2h-2zM5 7h2v1h-2z\"  fill=\"#ffffff\"/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='cripsEdges'><path fill='@text' d='M5 2h3v6h-8v-3h2v2h1v-3h1v-1h1z'/></svg>"
+out 8 ["@text"] .....................aaa....aaaa...aaaaaaa.aaaaaaa.aaaaaaaaaaaaa
+in "<svg viewBxo='0 0 8 8t' shape-rendering='crispEdges'><path fill='@text' d='M7 2h1v6h-3v-1h1v-1t-3v2h-2v-2h1v-1h-1v-1h1v-1h5z'/><path fill='@accent' d='M1 6h2v2h-2zM5 7h2v1h-2z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='#ffffff' d='M1 4h7v4h-7z'/><ath fill='@text' d='M5 4h3v2h-2v2h-1z'/><path fill='@accent' d='M6 6h2v2h-2z'/></svg>"
+out none
+in "<svg v2ewBox='0 0 8 8' shape-rendering='crispEg='rcispEdges'><path fill='@text' d='M0 0h1v1h-1zM3 3h5v5h-4v-2h-1zM2 6h1v2h-1z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-renderi4ng='crispEdges'><path fill='@text' d='M1 0h7v8h-7v-1h-3v-6h1z'/><path fill='@accen ' d='M1 7h3v1h-3zM7 7h1v1h-1z'/></svg>"
+out none
+in "<svg xmlns=\"http://9www.w3.org/2000/svg\" viewBox='0 0 8 8' shape-rendering='crispEdges'><path d=\"M5 0h3v8h-4v-2h-1v-3h1v-1h1zM1 2h1v6h-2v-1h1z\"  fill=\"@text\"/><path d=\"M5 0h3v5h-3zM3 3h1v3h-1z\"  fill=\"#ffffff\"/><path d=\"M0 7h1v1h-1z\"  fill=\"@accent\"/></svg>"
+out 8 ["#ffffff","@text","@accent"] .....aaa.....aaa.b..baaa.b.abaaa.b.abaaa.b.abbbb.b..bbbbcb..bbbb
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path f.ll='@text' d='M6 0h1v6h1v2h-6v6h1v2h-6v-21v2h-6v-2h4z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendring='crispEdges'><path fill='@accent' d='M5 0h3v8ph-7v-5h1v-2h3z'/><path fill='@text' d='M2 2h3v2h-1v1h-1v1h-1v1h1v1h-2v-5h1z'-2v-5h1z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crisEpdges'><path fill='@text' d='M5 2h3v6h-8v-3h2v2h1v-3h1v-1h1z'/><path fill='@accent' d='M0 5h2v2h1v1h-3z'/></svg>"
+out 8 ["@text","@accent"] .....................aaa....aaaa...aaaaabb.aaaaabb.aaaaabbbaaaaa
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'>spEdges'>spEdges'><path fill='@text' d='M4 0h4v8h-3v-5h-1z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@text' d='M5 1h3v7h-6v-3h2v-1h2vp-1h-1z'/><path fill='@accent' d='M7 1h1v1h-1zM6 2h1v4h1v2h-2v-2h-2v-2h2z'/></svg>"
+out none
+in "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox='0 0 8 8' shape-rendering='crispEdges'><path d=\"M7 0h1v7h-1v-1h-1v-1h-1v-3h1v-1h1zM0 3h2v5h-2z\"  fill=\"@accent\"/><path d=\"M1 3h1v5h-1z\"  fill=\"#fffdfff\"/></svg>"
+out none
+in "<sv viewBox='0 0 8 8' shape-rendering='crispEdges'><ath fill='@text' d='M2 3h3.2h3v3h-6z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='c0rispEdges'><path fill='@accent' d='M3 0h3v2h-1v1h-1v1h-2v-1h-1v-1h1v-1h1zM5 5h3v3h-1v-1h-2z'/></svg>"
+out 8 ["@accent"] ...aaa....aaaa...aaaa.....aa.................aaa.....aaa.......a
+in "<svg viewBox='0 08  8' shape-rendering='crispEdges'><path fill='@text' d='M3 2h2v1h-2z'/></\nsvg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@text' d='M3 3h5v5h-5v-1h-2v-h12z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@text' d='M1 0h7v8h-7v-1h-1v-6h1z'/><path fill='@accent' d='M1 /7h3v1h-3zM7 v1h-3zM7 7h1v1h-1z'/></h-1z'/></svg>"
+out none
+in "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox='0 0 8 8' shape-rendering='crispEdges'><path d=\"M5 2h3v6h-8v-3h2v2h1v-3h1v-1h1z\"  fill=\"@text\"/><path d=\"M0 5h22v2h1v1h-3z\"  fill=\"@accent\"/></svg>"
+out none
+in "<svg viewBox='0 0 8 x='0 0 8 8' shape-rendering='crispEdges'><path fill='@text' d='M4 0h4v3h-2v4h2v1h-3v-5h-1v2h-2v-3h-2v1-h4z'/></svg>"
+out none
+in "<svgx viewBox='0 0 8 8' shape-rendering='crispEdges'><path= fill='@t4ext' d='M3 5h1v2h2v-2h2v3h-7v-1h2z'/><path fill='@accent' d='M6 5h2v2h-2z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@accent' d='M0 0h1v1h-1zM371h2v1h-2zM1 4h4v1h1v1h-1v1h-4v-1h-1v-1h1z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rnedering='crispEdges'><path fill='@text' d='M3 0h4v1h1v7h-7v-2h68-4h-4v2h-1v-2h-1v-1h2z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><pathfill='@text' ad='M5 3h3v5h-3z1 6h2v2h-2z'/></svg>"
+out none
+in "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=0 0 8 8' shape-rendering='crispEdges'><path d=\"M7 2h1v6h-3v-1h1v-1h-3v2h-2v-2h1v-1h-1v-1h1v-1h5z\"  fill=\"@text\"/><path d=\"M1 6h2v2h-2zM5 7h2v1h-2z\"  fill=\"#ffffff\"/></svg>"
+out none
+in "<svgvi ewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@text' d='M5 1h3v7h-6v-3h2v-1h2v-1h-1z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@text' d='M6 <h2v6h-2v1h-5v-1h-1v-3h1v-1h5z'/><path fill='@accent' d='M6 0h2v2h-2z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><pathf ill='@text' d-='M3 2h2v1h-2z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><pat fill='@text' d='M3 3h5v5h-5v-1h-2v-1h2z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><p'tges'><p'th fill='@accent' d='M5 0h3v8h-7v-5h1v-2h3z'/><path fil='@text' d='M2 2h3v2h-1v1h-1v1h-1v1h1v1h-2v-5h1z'/></svg>"
+out none
+in "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBo=x'0 0 8 8' shape-rendering='crispEdges'><path d=\"M5 1h3v7h-6v-3h2v-1h2v-1h-1z\"  fill=\"@text\"/><path d=\"M7 1h1v1h-1zM6 2h1v4h1v2h-2v-2h-2v-2h2z\"  fill=\"#ffffff\"/><path d=\"M5 1h2v1h-1v1h-1zM5 7h1v1h-1z\"  fill=\"@accent\"/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><pah fill='@text'l='@text' d= 'M2 3h3v2h3v3h-6z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@text 'd='M5 3h3v5h-3zM1 6h2v2h-2z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@text' d='M5 0h3v8h-4v-2h-1v-3h1v-1h1zM1 2h1v6h-2v-1h1z'/><path fill='#ffffff' d='M5 0hv35h-3zM3 3h1v3h-1z'/><path fill='@accent' d='M0 7h1v1h-1z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='ptext' d='M1 2h7v4h-5v1-h-2z'/></svg>"
+out none
+in "<svgviewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@text'd='M5 1h3v7h-6v-3h2v-1h2v-1h-1z'/><path fill='@accent' d='M7 1h1v1h-1zM6 2h1v4h1v2h-2v-2h-2v-2h2z'/></svg>"
+out none
+in "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox='0 0 8 8' shape-rendering='rispEdges'><path d=\"M6 0h2v6h-2v1h-5v-1h-1v-3h1v-1h5z\"  fill=\"@text\"/><path d=\"M6 0h2v2h-2z\"  fill=\"#fffff\"/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendeing='crispEdges'><path fill='>text' d='M1 2h7v4h-5v-1h-2z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering'crispEdges'><path fill='@text' d='M4 0h4v8h-3v-5h-1z'/><path fill='@accent' d='M4 0h4v3h-4z'/></svg>"
+out 8 ["@accent","@text"] ....aaaa....aaaa....aaaa.....bbb.....bbb.....bbb.....bbb.....bbb
+in "<svg viewBox=' 00 8 8' shape-rendering='cirispEdges'><path fill='@text' d='M1 0h4v2h1v-1h1v-1h1v7h-1v-1h-1v-1h-1v3h-4v-1h-1v-4h1z'/><path fill='@accent' d='M1 0h4v8h-4z'/></svg>"
+out none
+in "<svg viewBox='0iewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@text' d='M1 4h7v4h-7z'/></svg>"
+out none
+in "<svg viewox='0 0 8 8' shape-rendering='crispEdges'><path fill='@text' d='M3 5h1v2h2v-2h2v3h-7v-1h2z'/><path fill='@accent' d='M6 5h2v2h-2z'/></svg>"
+out none
+in "<svg xmlns=\"h xmlns=\"http://www.w3.org/2000/svg\" viewBox='0 0 8 8' shape-rendering='crispEdges'><path d=\"M5 0h2v1h-2zM1 2h7v6h-8v-2h1z\"  fill1z\"  fill=\"@accent\"/><path d=\"M1 2h2v4h-2z\"  fill=\"@text\"/></svg>"
+out 8 ["@accent","@text"] .....aa..........bbaaaaa.bbaaaaa.bbaaaaa.bbaaaaaaaaaaaaaaaaaaaaa
+in "<svg viewBox='0 0 8\n 8' shaperendering='crispEdges'><path fill='@text' d='M3 0h3v1h1v1h1v6h-5v-2h-1v-3h1z'/></svg>"
+out none
+in "<svg viewBoxg fviewoBx='0 0 8 8' shape-rendering='crispEdges'><path fill='@accent' d='M0 0h1v1h-1zM3 3h5v5h-4v-2h-1zM2 6h1v2h-1z'/><path fill='@text' d='M0 0h1v1h-1zM2 6h1v2h-1zM6 6h2v2h-2z'/></svg>"
+out none
+in "<svg viewBox=0' 0 8 8' shape-rendering='cirspEdges'><path fill='@text' d='M3 0h5v7h-3v1h-3v-3h1z'/><path fill='#ffffff' d='M2 5h2v3h-2z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill4='@text' d='M7 2h1v6h-3v-1h1v-1h-3v2h-2v-2h1v-1h-1v-1h51v-1h5z3/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@text' d='M1 1h1v1h1v2h5v4h-1v-1h-1v1h-1v-1h-3v1h-1v-1h-1v-5h1z'/><path fill='@accent' d='M7 h61v2h-1z'/></svg>"
+out none
+in "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox='0 0 8 8' shape-rendering='crering='crispEdges'><path d=\"M5 1h3v7h-7v-4h4z\"  fill=\"@accent\"/><path d=\"M5 1h3v4h-3z\"  fill=\"@text\"/><path d=\"M6 5h1v2h-1z\"  fill=\"#ffffff\"/></svg>"
+out 8 ["@text","@accent","#ffffff"] .............aaa.....aaa.....aaa.bbbbaaa.bbbbbcb.bbbbbcb.bbbbbbb
+in "<svg viewBox='0 0 8 8' s 0 8 8' shape-rendering='crispEdges'><path fill='@text' d='M5 0h3v8h-4v-2h-1v-3h1v-1h1zM1 2h1v6h-2v-1h1z'/></svg>"
+out 8 ["@text"] .....aaa.....aaa.a..aaaa.a.aaaaa.a.aaaaa.a.aaaaa.a..aaaaaa..aaaa
+in "<svg viewBox='0 0 8 8' shape 8' shape-renderin=g'cristpEdges'><path fill='@text' d='M3 2h2v1h-2z'/></svg>"
+out 8 ["@text"] ...................aa...........................................
+in "<svg viewBox='0 0 8 8' shape-renderind='rispEdges'><path fill='#ffffff' d='M3 0h3v1h1v1h1v6h-5v-1h-1v-1h-1v-4h1v-1h1z'/><path fill='@accent' d='M6 4h2v4h-2z'/></svg>"
+out 8 ["#ffffff","@accent"] ...aaa....aaaaa..aaaaaaa.aaaaaaa.aaaaabb.aaaaabb..aaaabb...aaabb
+in "<svg viewBox='0 0 8 8' shape-rendering=fcrispEdge's><path flil='@text' d='M3 0h5v8h-5v-1h-1v-2h1v-1h1v-1h-1v1h-2v-3h2z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@accent' d='M3 0h5v8h-3 0h5v8h-5v-1h-1v-2h1v-1h1v-1h-1v1h-2v-3h2z'/><path fill='@text' d='M3 4h1v4h-1v-1h-1v-2h1z'/></svg>"
+out none
+in "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox='0 0 8 8' shape-rendering='crispEdges'><path d=\"M4 2h4v4h-3v-2h1v-1h-2zM1 7h7v1h-7z\"  fill=\"@text\"/><path d=\"M3 7h5v1h-5z\"  fillh=\"#ffffff\"/><path d=\"M1 7h2v1h-2z\"  fill=\"@accent\"/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' 0 0 8 8' shape-rendering='crispEdges'><path fill='@text' d='M2 3h3v2h3v3h-6z'/></svg>"
+out 8 ["@text"] ..........................aaa.....aaa.....aaaaaa..aaaaaa..aaaaaa
+in "<sv-g viewBox='0 0 8 8' shape-renderming='crispEdge's><path fill='@text' d='M3 5h1v2h2v-2h2v3h-7v-1h2z'/><path fill='@accent' d='M6 5h2v2h-2z'/></svg>"
+out none
+in "<svv viewBoxv viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@text' d='M3 2h2v1h1-2z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crspEdges'><path fill='@text' d='M3 0h5v8h-5v-1h-1v-2h1v-1h1v-1h-1v1h-2v-3h2z'/></svg>"
+out 8 ["@text"] ...aaaaa.aaaaaaa.aaaaaaa.aa.aaaa...aaaaa..aaaaaa..aaaaaa...aaaaa
+in "<svg viewBox='0 0 8 8' shape-renshape-rendering='crispEdges'><path fill='@text' d='M4 2h4v4h-3v-2h1v-1h-2zM1 7h7v1h-7z'/><path fill='@accent' d7='M1 mh7v1h-7z'/></svg>"
+out none
+in "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox='0 0 8 8' shape-rendering='crispEdges'><path d=\"M6 0h2v6h-2v1h-5v-1h-1v-3h1v1-h5z\"  fill=\"@text\"/><path d=\"M6 0h2v2h-2z\"  fill=\"#ffffff\"/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@text'vd='M5 0h3v8h-7v-5h1v-2h3z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='<accent' d='M3 0h3v1h1v1h1v6h5-v-1h-1v-1h-1v-4h1v-1h1z'/></svg>"
+out none
+in "<svg viewBox=' 0 8 8' shape-renderign='crispEdges'><path fill='@text' d='M6 0h1v6h1v2h-6v-2h4z'/><path fill='@accent' d='M6 0h1v6h-1z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fil='@text' d='M3 0h4v1h1v7h-7v-2h6v-4h-4v2h-1v-2h-1v-1h2z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@accent' d='M0 0h1v1h-1zM3 3h5v5h-4v-2h-1zM2 6h1v2h-1z'/><path fill='@text' d='M0 0h1v1h-1zM2 6h1v1zM2 6h1v2h-1zM6 6h2v2h-2z'/></svg>"
+out none
+in "<svg xm.lns=\"http://www.w3.org/2000/sivg\" viewBox='0 0 8 8' shape-rendering='crspEdges'><path d=\"M5 2h3v6h-8v-3h2v2h1v-3h1v-1h1z\"  fill=\"@text\"/><path d=\"M0 5h2v2h1v1h-3z\"  fill=\"@accent\"/></svg>"
+out 8 ["@text","@accent"] .....................aaa....aaaa...aaaaabb.aaaaabb.aaaaabbbaaaaa
+in "<svg viewBox='0 0 8 8' shape-rendering='crering='crispEdges'><path fill='@text' d='M3 3h5v5h-5'/></svg>"
+out 8 [] ................................................................
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@accent' d='M5 0h3v8h-7v-5h1v-2h3z'/><path fll='@text' d='M2 2h3v2h-1v1h-1v1h-1v1h1v1h-2v-5h1z'/></svg>"
+out none
+in "<svg vi\"ewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@accent' d='M5 0h3v8h-7v-5h1v-2h3z'/><path fill='@text' d='M2 2h3v2h-1v1h-1v1h-1v1h1v1h-2v-5h1z'/><path fill='#ffffff' d='M2h 1h3v1h-3zM2 6h2v1h-2z'/></sg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crspEdges><path fill='@text' d='M1 1h2v1h-2zM5 5h3v3h/8v-1h4v-1h1z'/></svg>"
+out none
+in "<svg viewBxo='0 0 8 8' shap-e-rendering='crispEdegs'><path fill='@text' d='M1 0h7v8h-7v-1h-1v-6h1z'/><path fill='@accent' d='M1 7h3v1h-3zM7 7h1v1h-1z'/></svg>"
+out none
+in "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox='0 0 8 8' shape-rendering='rcispEdges'><path d=\"M4 2h4v4h-3v-2h1v-1h-2zM1 7h7v1h-7z\"  fill=\"@text\"/><path =\"M3 7h5v1h-5z\"  fill=\"#ffffff\"/><path d=\"M1 7h2v1h-2z\"  fill=\"@accent\"/></svg>/svg>"
+out none
+in "<svg viewBox='0 0 8 8' sh9pe-rendering='crispEdges'><path mfill='@text' d='M1 1h1v1h1v2h5v4h-1v-1h-1v1h-1v-1h-3v1h-1v-1h-1v-5h1z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering=c'rispEdges'><path fill='@text' d='M6 0h2v6h-2v1h-5v-1h-1v-3h1v-1h5z'/><path fill='@accent' d='M6 0h2v2h2z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@text' d='M6 0h2v6h-2v1h-v-1h-1v-3h1v-1h5z'/><path fill='#fffff'f d='M6 0h2v2h-2z'/></svg>"
+out none
+in "<svg viewBox='x0 0 8 8' shape-renderi'ng='crisp5dges'><path fill='@text' d='M7 2h1v6h-1zM1 4h3v4h-3z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@text' d='M7 h21v6h-3v-1h1v-1h-3v2h-2v-2h1v-1h-1v-1h1v-1h5z'/><path fill='@accent' d='M1 6h2v2h-2zM5 7h2v1h-2z'/></svg>"
+out none
+in "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox='0 0 8 8' shape-rendering='crispEdges'><pat1h d=\"M2 0h4v3h2v1h-2v1h-4v2h-1v-1h-1v-4h1v-1h1zM5 7h2v1h-2z\"  fill=\"@accent\"/><path d=\"M2 2h2v2h-2zM5 3h3v1h-3z\"  fill=\"#ffffff\"/><path d=\"M0 2h1v4h-1zM5 7h2v1h-2z\"  fill=\"\"  fill=\"@text\"/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shap-erendering='crispEg='crispEdges'><path fill='@text' d='M3 0h3v1h1v1h1v6h-5v-1h-1v-1h-1v-4h1v-1h1z'/></svg>"
+out 8 ["@text"] ...aaa....aaaaa..aaaaaaa.aaaaaaa.aaaaaaa.aaaaaaa..aaaaaa...aaaaa
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdgesp'><path fill='@accent' d='M3 0h3v1h1v1h1v6h-5v-1h-pv-1h-1v-4h1v-1h1z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8='0 0  8' shape-rendering='crispEdges'><path fill='#ffffff' d='M1 2h2v3h1v-1h4v4h-7z'/><path fill='@accent' d='M3 5h5v3h-5z'/><path fill='@t0xt' d='M4 4h4v1h-4z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering'crispEdges'><path fill='@text' d='M5 3h3v5h-3zM1 6h2v2h-2z'/></svg8>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@text' d='M7 2h1v6h-3v-1h1v-1h-3v2-2v-2h1v-1h-1v-1h1v-1h5z'/><path fill='@accent' d='M1 6h2v2h-2zM5 7h2v1h-2z'/></svg>"
+out none
+in "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox='0 0 8 8' shape-rendering='crispEdges'><path d=\"M1 2h2v3h1v-1h4v4h-7z\"  fill=\"#ffffff\"/><path d=\"M3 5h5v3h-5z \" fill=\"@accent\"/><path d=\"M4 4h4v1h-4z\"  fill=\"@text\"/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill@text' d='M5 2h3v6h-7v-1h1v-2h1v-1h1v1h1z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><ptah fill='@text' d='<6 0h1v6h1v2h-6v-2h4z'/><path fill='@accetn' d='M6 0h1v6h-1z'/></svg>"
+out none
+in "<sv5g viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='#ffffff' d='M5 0h2v2h-2zM1 2h2v1h5v5h-1v-1h-1v-1h-6v-3h1z'/><path fill='@accent' d='M1 2h2v1h-2zM6 6h2v2h-1v-1h-1z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@text' d='M7 0p1v7h-1v-1h-1v-1h-1v-3h1-11hzM0 3h2v5h-2z'/></svg>"
+out none
+in "<svg v8ewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@accent' d='M2 3h3v2h3v3h-6z'/><path fill='@text' d='M5 5h3v3h-3z'/></svg>"
+out none
+in "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox='0 0 8 8' shape-rendering='crispEdges'><path d=\"M1 0h4v2h1v-1h1v-1h1v7h-1v-1h-1v-1h-1v3h-4v-1h-1v-4h1z\"  fill=\"@text\"/><patxt\"/><path d=\"M1 0h4v8h-4z\"  fill=\"@accent\"/></svg>"
+out none
+in "<svg tviewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@text' d='M3 0h3v1h1v1h1v6h-5v-2h-1v-3h1z'/></svg>"
+out 8 ["@text"] ...aaa.....aaaa....aaaaa..aaaaaa..aaaaaa..aaaaaa...aaaaa...aaaaa
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@text' d='M6 0h1v6h1v2h-6v-2h4z'/><path fill='@accent' d='M6 0h1v6hz-1z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdg'crispEdges'><path fill='#ffffff' d='M5 0h2v2h-2zM1 2h2v1h5v5h-1v-1h-1v-1h-6v-3h1z'/><path fill='@accent' d='M1 2h2v1h-2zM6 6h2v2h-1v-1h-1z'/></svg>/></svg>"
+out none
+in ".svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@text' d='M0 5h8v3h-8z'/></svg>"
+out none
+in "<svg viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='@accent' d='MM5 0h2v2h-2zM1 2h2v1h5v5h-1v-1h-1v-1h-6v-3h1z'/></svg>"
+out none
+in "<svg xmlns=\"htp://www.w3.org/2000/svg\" viewBox=0 0 8 8' shape-r' shape-rendering='crispEdges'><path d=\"M1 1h2v1h-2zM5 5h3v3h-8v-1h4v-1h1z\"  fill=\"#ffffff\"/><path d=\"M0 7h4v1h-4z\"  fill=\"@text\"/><path d=\"M1 1h2v1h-2z\"  fill=\"@accent\"/></svg>"
+out none

@@ -1,0 +1,1015 @@
+mirror none | No mirror
+mirror sideways | Two halves
+mirror both | Four quarters
+mirror four | Pinwheel
+mirror eight | Snowflake
+tool pen | Pen | pencil
+tool eraser | Eraser | eraser
+tool fill | Fill | paint-bucket
+tool line | Line | slash
+tool rectangle | Rectangle | square
+tool circle | Circle | circle
+ground 8 8 ["@text","@accent","#ffffff"] .............aaa.....aaa.....aaa.bbbbaaa.bbbbbcb.bbbbbcb.bbbbbbc
+pen none 2 8 ["@text","@accent","#ffffff","@wet"] .............aaa.....aaa.....aaa.bbbbaaa.bbbbbcbdbbbbbcb.ddbbbbc
+pen sideways 4 8 ["@wet","@text","@accent","#ffffff"] .a....a...aaaabb..aaaabbaa.aabaa.ccaabbb.ccaacdc.cccccdc.ccccccd
+pen both 2 8 ["@wet","@text","@accent","#ffffff"] .aa..aa.a....bba.....bbb.....bbb.ccccbbb.cccccdcacccccda.aaccaad
+pen four 2 8 ["@wet","@text","@accent","#ffffff"] .a...aa.a....bbaa....bbb.....bbb.ccccbbb.cccccdaacccccda.aacccad
+pen eight 2 8 ["@wet","@text","@accent","#ffffff"] ...aa......aabbb..a..abbaa...baaaacccbaa.caccadc.ccaacdc.ccaaccd
+eraser none 3 8 ["@text","@accent","#ffffff"] .............aaa.....aaa.....aaa.bbb.a.a.bbb.b.b.bbbb.cb.bbbb.bc
+eraser sideways 1 8 ["@text","@accent","#ffffff"] .............aaa.....aaa.....aaa.bbbbaaa.bbbbbcb.bbbbbcb.bbbbbbc
+eraser both 3 8 ["@text","@accent","#ffffff"] ..............aa.....a.a.....a.a..b..a.a..b..b.b.b....cb.b....bc
+eraser four 3 8 ["@text","@accent","#ffffff"] ..............aa.....a.................a..b..b.b.b....cb.bbb..bc
+eraser eight 2 8 ["@text","@accent","#ffffff"] .............aaa.....aaa.................bb..bcb.bb..bcb.bb..bbc
+fill none 3 8 ["@text","@wet","#ffffff","@accent"] .............aaa.....aaa.....aaa.bbbbaaa.bbbbbcd.bbbbbcd.bbbbbbc
+fill sideways 3 8 ["@wet","@text","@accent","#ffffff"] aaaaaaaaaaaaabbbaaaaabbbaaaaabbbaccccbbbacccccdaacccccdaaccccccd
+fill both 3 8 ["@wet","@text","#ffffff","@accent"] aaaaaaaaaaaaabbbaaaaabbbaaaaabbbaaaaabbbaaaaaacdaaaaaacdaaaaaaac
+fill four 3 8 ["@wet","#ffffff","@accent"] aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaabcaaaaaabcaaaaaaab
+fill eight 1 8 ["@wet","#ffffff"] aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaabaaaaaaabaaaaaaaab
+line none 3 8 ["@text","@wet","@accent","#ffffff"] .............aaa.....aaa..b..aaa.ccbcaaa.cccbcdc.cccbcdc.ccccbcd
+line sideways 3 8 ["@text","@wet","@accent","#ffffff"] .............aaa...bbaaa...bbaaa.bbccbbabcccccdb.cccccdc.ccccccd
+line both 3 8 ["@wet","@text","@accent","#ffffff"] ..a..a.....aabbb...aabbb..aaaabb.caaaabb.ccaacdc.ccaacdc.caccacd
+line four 3 8 ["@wet","@text","@accent","#ffffff"] ..a........a.bbb...aabba..aaaaab.aaaaabbaccaacdc.cccacdc.ccccacd
+line eight 1 8 ["@wet","@text","@accent","#ffffff"] ..a..a.......bbba....bba.....bbb.ccccbbbacccccda.cccccdc.caccacd
+rectangle none 3 8 ["@text","@wet","@accent","#ffffff"] .............aaa.....abb.....abb.ccccabb.cccccbb.cccccdc.ccccccd
+rectangle sideways 3 8 ["@wet","@text","@accent","#ffffff"] ..aaaa....aaaabb..aaaabb.....bbb.ccccbbb.cccccdc.cccccdc.ccccccd
+rectangle both 3 8 ["@text","@wet","@accent","#ffffff"] .............aaabb...abbbb...abbbbcccabbbbccccbb.cccccdc.ccccccd
+rectangle four 3 8 ["@wet","@text","@accent","#ffffff"] ..aaaa....aaaabbaa...baaaa...baaaacccbaaaaccccaa.caaaadc.caaaacd
+rectangle eight 1 8 ["@wet","@text","@accent","#ffffff"] .........a...bab.....bbb.....bbb.ccccbbb.cccccdc.accccac.ccccccd
+circle none 3 8 ["@wet","@text","@accent","#ffffff"] ....aa.....a.bab...a.bab...a.bab.cccaabb.cccccdc.cccccdc.ccccccd
+circle sideways 1 8 ["@text","@wet","@accent","#ffffff"] .............aaa.....aaa...bbaaa.ccccaaa.cccccdc.cccccdc.ccccccd
+circle both 3 8 ["@wet","@text","@accent","#ffffff"] ..aaaa...a.aabab.a.aabab.aaaaaab.aaaaaab.acaacac.acaacac.caaaacd
+circle four 3 8 ["@wet","@text","@accent","#ffffff"] ....aa...aaa.baba..aababa.aaaaab.aaaaaba.acaacda.accaaac.caacccd
+circle eight 2 8 ["@wet","@text","@accent","#ffffff"] ...aa......aabbb...aabbbaaaaaaaaaaaaaaaa.ccaacdc.ccaacdc.ccaaccd
+ground 12 12 ["#ffffff","@accent","@text"] .......aaaaa.bbaacccccca...aaccccccc...aacccccca...aa..c.......aa..c...........c...........c...........c...........c...........c...........c.bb.
+pen none 2 12 ["#ffffff","@accent","@text","@wet"] .......aaaaa.bbaacccccca...aaccccccc...aacccccca...aa..c.......aa..c...........c...........c...........c..d........c...d.......c...d.......c.bb.
+pen sideways 2 12 ["#ffffff","@accent","@text","@wet"] .......aaaaa.bbaacccccca.d.aacccccdc..daaccccdca...aa..c.......aa..c...........c...........c...........c...........c...........c...........c.bb.
+pen both 2 12 ["#ffffff","@wet","@accent","@text"] .......aaaaabccaaddddddbb..aaddddddb.b.aadddddba...aa..d.......aa..d...........d...........d.....b.....d..b.b......d...bb......d...b.......d.cc.
+pen four 2 12 ["#ffffff","@wet","@accent","@text"] .......aabbabccaadddbddab..aaddddddd.b.aadddddda...aa..d.......aa..d...........d...........d...........d..b........d...b...b...d...b.bb....d.cc.
+pen eight 2 12 ["#ffffff","@accent","@wet","@text"] .......aaaaa.bcccddcccda.c.aadddddcd.c.aadddddca.c.aa..d..c....aa..d...........d.....c.....d..c..c.....d..c..c.....d..c...ccc..ccc.........d.bb.
+eraser none 4 12 ["#ffffff","@accent","@text"] .......aaaaa..baacccccca...aaccccccc...aacccc..a....a..............c...........c...........c...................................c...........c.bb.
+eraser sideways 2 12 ["#ffffff","@accent","@text"] .......aaaaa.bbaacccccca...aaccccccc...aacccccca....a..c........a..c...........c...........c...........c...........c...........c...........c.bb.
+eraser both 4 12 ["#ffffff","@accent","@text"] .......aaaaa..baa..ccc.a...a....c.cc...a....c..a...............................................................................c...........c.bb.
+eraser four 4 12 ["#ffffff","@accent","@text"] .......aaaaa..b.a.cccc.a.......c..cc...a....c..a...............................................................................c...........c.bb.
+eraser eight 3 12 ["#ffffff","@accent","@text"] .......aaaaa.bbaacccccca.....cc...cc...a....c.ca....a..c........a..c...........c...........c...................................c...........c.bb.
+fill none 2 12 ["@wet","#ffffff","@accent","@text"] aaaaaaabbbbbaccbbddddddbaaabbdddddddaaabbddddddbaaabbaad....aaabbaad....aaaaaaad....aaaaaaad....aaaaaaad....aaaaaaad....aaaaaaad....aaaaaaad.cc.
+fill sideways 1 12 ["@wet","#ffffff","@accent"] aaaaaaabbbbbaccbbaaaaaabaaabbaaaaaaaaaabbaaaaaabaaabbaaa....aaabbaaa....aaaaaaaa....aaaaaaaa....aaaaaaaa....aaaaaaaa....aaaaaaaa....aaaaaaaa.cc.
+fill both 2 12 ["@wet","#ffffff","@accent"] aaaaaaabbbbbaccbbaaaaaabaaabbaaaaaaaaaabbaaaaaabaaabbaaa....aaabbaaa....aaaaaaaa....aaaaaaaa....aaaaaaaa....aaaaaaaa....aaaaaaaa....aaaaaaaa.cc.
+fill four 2 12 ["@wet","#ffffff","@accent"] aaaaaaabbbbbaccbbaaaaaabaaabbaaaaaaaaaabbaaaaaabaaabbaaaaaaaaaabbaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaacca
+fill eight 4 12 ["@wet","@accent","#ffffff","@text"] aaaaaaaaaaaaabbccddddddaaaaccdddddddaaaccddddddcaaaccaadaaaaaaaccaadaaaaaaaaaaadaaaaaaaaaaadaaaaaaaaaaadaaaaaaaaaaadaaaaaaaaaaadaaaaaaaaaaadaaaa
+line none 2 12 ["#ffffff","@accent","@text","@wet"] .......aaaaa.bbaacccccca...aaccccccc...aacccccca...aa..c.......aa..c...........c...........c..........dc..........dc...........c...........c.bb.
+line sideways 1 12 ["#ffffff","@accent","@text","@wet"] .......aaaaa.bbaacccccca...aaccccccc...aacccccca...aa..c.......aa..c...........c...........c...........c...........c........d..d...........c.bb.
+line both 2 12 ["#ffffff","@accent","@text","@wet"] .......aaaaa.bbaacccccca...aaddccccc...aaddcccca...aa..c.......aa..c...........c...........c.........ddc.........ddc...........c...........c.bb.
+line four 2 12 ["#ffffff","@accent","@text","@wet"] .......aaaaa.bbaacccccca...aadcccccc...aadccccca...aa..c.......aa..cdd....dd...c...........c..........dc..........dc...........c...........c.bb.
+line eight 4 12 ["@wet","#ffffff","@accent","@text"] .a.....bbbabacabbddddada.a.abdddadad..abaaaadadb...abaada......aa..aa......aa..aa......a.aada.....a.aaaa.a...a.a...da.a.a.a....d.a.a.a.....d.ca.
+rectangle none 3 12 ["#ffffff","@accent","@wet","@text"] .......aaaaa.bbaacccccca...aacddddcd...aacddddca...aac.d..c....aacccccc........d...........d...........d...........d...........d...........d.bb.
+rectangle sideways 4 12 ["#ffffff","@wet","@accent","@text"] .......aaaaa.bcaadddddba.b.aadddddbd.b.aadddddba.b.aa..d..b..b.aa..d..b..b.....d..b..b.....d..b..b.....d..b..b.....d..b..b.....d..b..b.....d.cb.
+rectangle both 3 12 ["#ffffff","@wet","@text","@accent"] .......aaaaa.bbbbbbbbbba.b.aabbcccbc.b.aabbcccba.b.aabbc..b..bbbbbbbbbb..bbbbbbbbbb..b...bbc..b..b...bbc..b..b...bbc..b..bbbbbbbbbb........c.dd.
+rectangle four 3 12 ["#ffffff","@wet","@text","@accent"] .......aaaaa.bbbbbbbbbba.b.aabccccbc.b.aabccccba.b.aab.c..b..b.aabbbbbb..bbbbbbc..b..b....bc..b..b....bc..b..b....bc..b..bbbbbbbbbb........c.dd.
+rectangle eight 2 12 ["@wet","#ffffff","@text"] .aaaa..aaaabaaaaaaaaaaaaaa.baaaaccaaaa.baaaaccaaaaaaaaaaaaaa.aaaa..aaaa..aaaa..aaaa.aaaaaaaaaaaaaa..aaaa..aaaa..aaaa..aaaaaaaaaaaaaa.aaaa..aaaa.
+circle none 4 12 ["#ffffff","@wet","@text","@accent"] .......aaaaa.bbaacccccca.bbaaccccccc.bbaacccccca.bbaa..c.....bbaa..c.....bb....c...........c...........c...........c...........c...........c.dd.
+circle sideways 2 12 ["#ffffff","@accent","@text","@wet"] .......aaaaa.bbaacccccca...aaccccccc...aacccccca..daa..c.d...d.da..cd.d..d.d...cd.d..d.d...cd.d..d.d...cd.d...d....c.d.........c...........c.bb.
+circle both 4 12 ["#ffffff","@wet","@text","@accent"] .......aaaaa.bbaaccccbba.bbaaccccbbc.bbaaccccbba.bbaa..c.bb..bbaa..c.bb..bb....c.bb..bb....c.bb..bb....c.bb..bb....c.bb..bb....c.bb........c.dd.
+circle four 4 12 ["#ffffff","@wet","@text","@accent"] .......aaaaa.bbaabbbbbba.bbaabbbbbbc.bbaacccccca.bbaa..c.....bbaa..c.bb..bb....c.bb........c.bb........c.bb..bbbbbbc.bb..bbbbbbc.bb........c.dd.
+circle eight 3 12 ["#ffffff","@accent","@text","@wet"] .......aaaaa.bbaacccccca...aaccccccc...addddccca...da..cd......da..cd......d...cd......d...cd.......dddd...........c...........c...........c.bb.
+ground 16 16 ["@accent","@text","#ffffff"] ...........................aaaa....................................bbbaaaaaaaaaa...bbbaaaaaaaaaa...bbbaaaaaaaaaa...bbbaaaaaaaaaa...bbbaaaaaaaaaa...bbbaaaaaaaaaa...bbbaaaaaaaaaa...bbbaaaaaaaaaa...bbbaaaaaaaaaa.cccccaaaaaaaaaa.cccccaaaaaaaaaa.cccccccb.......
+pen none 2 296 2028331777
+pen sideways 1 296 1655011002
+pen both 2 296 3399473771
+pen four 2 296 2581541513
+pen eight 3 296 4081092187
+eraser none 3 289 3673307476
+eraser sideways 3 289 2285228751
+eraser both 3 289 3948875336
+eraser four 3 289 556160004
+eraser eight 2 289 3560502790
+fill none 4 296 1536934790
+fill sideways 4 296 4098250329
+fill both 4 296 3582774516
+fill four 4 296 3582774516
+fill eight 4 296 3816165406
+line none 4 296 1121020899
+line sideways 4 296 878316156
+line both 4 296 312140852
+line four 4 296 323775661
+line eight 4 296 350286703
+rectangle none 3 296 2678792078
+rectangle sideways 3 296 3422663596
+rectangle both 3 296 2569294782
+rectangle four 3 296 4127377317
+rectangle eight 1 296 1182498434
+circle none 3 296 3513345020
+circle sideways 3 296 3579089544
+circle both 3 296 1628862008
+circle four 3 296 3521036138
+circle eight 2 296 2854458343
+ground 24 24 ["#ffffff","@text","@accent"] .....................................................................................................................................................................................................a......................aaa.....................aaa.....................aaa....................aaaaa......bbbbbbbbbb...aaaaa......bbbbbbbbbc...aaaaa......bbbbbbbbcc...aaaaa......bbbbbbbbcc...aaaaa...ccccccccccccc...aaaaacccccccccccccccc...aaaaacccccccccccccccc...aaaaacccccccccccccccc...aaaaacccccccccccccccc...aaaaacccccccccccccccc...aaaaacccccccccccccccc....aaaccccccccccccccccc
+pen none 3 616 253858382
+pen sideways 4 616 3142318326
+pen both 3 616 352970171
+pen four 3 616 237913342
+pen eight 1 616 1508486801
+eraser none 3 609 420228278
+eraser sideways 1 609 4169159120
+eraser both 3 609 78023314
+eraser four 3 609 3754577642
+eraser eight 1 609 3575801096
+fill none 3 616 3268202538
+fill sideways 2 606 618151538
+fill both 3 616 3268202538
+fill four 3 616 3268202538
+fill eight 4 588 2528231699
+line none 3 616 3437776293
+line sideways 2 616 223864646
+line both 3 616 1726980857
+line four 3 616 1189366705
+line eight 4 616 2573202804
+rectangle none 4 616 2778044220
+rectangle sideways 2 616 2360988891
+rectangle both 4 616 4129071534
+rectangle four 4 616 271891258
+rectangle eight 3 616 3796546986
+circle none 3 616 2104960708
+circle sideways 1 616 198470344
+circle both 3 616 1995957428
+circle four 3 616 2402712919
+circle eight 1 616 1074620512
+ground 32 32 ["#ffffff"] .......................................................................................................................................................................................................................................................................................................................................aaaaaaaaaaaaaaaaaaaaa...........aaaaaaaaaaaaaaaaaaaaaaaaa.......aaaaaaaaaaaaaaaaaaaaaaaaa.......aaaaaaaaaaaaaaaaaaaaaaaaa.......aaaaaaaaaaaaaaaaaaaaaaaaa.......aaaaaaaaaaaaaaaaaaaaaaaaa.......aaaaaaaaaaaaaaaaaaaaaaaaa.......aaaaaaaaaaaaaaaaaaaaaaaaa.......aaaaaaaaaaaaaaaaaaaaaaaaa............aaaaaaaaaaaaaaaaaaaa............aaaaaaaaaaaaaaaaaaaa............aaaaaaaaaaaaaaaaaaaa............aaaaaaaaaaaaaaaaaaaa............aaaaaaaaaaaaaaaaaaaa............aaaaaaaaaaaaaaaaaaaa............aaaaaaaaaaaaaaaaaaaa................................................................................................................................................................................................
+pen none 1 1046 1574253304
+pen sideways 2 1046 20559983
+pen both 1 1046 4000811011
+pen four 1 1046 307703979
+pen eight 4 1046 3642766067
+eraser none 4 1039 1275825092
+eraser sideways 2 1039 2594004194
+eraser both 4 1039 1881395852
+eraser four 4 1039 492908927
+eraser eight 3 1039 2277675839
+fill none 1 1046 915554658
+fill sideways 1 1036 2971350725
+fill both 1 1046 915554658
+fill four 1 1036 1612002888
+fill eight 4 1046 915554658
+line none 1 1046 3350141586
+line sideways 1 1046 3349971370
+line both 1 1046 4044287063
+line four 1 1046 1012756863
+line eight 4 1046 2349883079
+rectangle none 1 1046 920590130
+rectangle sideways 1 1046 3950155024
+rectangle both 1 1046 1516163511
+rectangle four 1 1046 1223415035
+rectangle eight 1 1046 1237294623
+circle none 4 1046 433684072
+circle sideways 2 1046 3272063810
+circle both 4 1046 2621002431
+circle four 4 1046 2652373199
+circle eight 3 1046 1356665563
+stroke 0 0 rectangle eight 1 12 [] ................................................................................................................................................
+stroke 0 1 fill both 1 12 ["#ffffff"] aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+stroke 0 2 eraser sideways 1 12 ["#ffffff"] aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaa
+stroke 0 3 rectangle eight 3 12 ["#ffffff",""] abbbaaaabbbabbbbaaaabbbbbbabaaaababbbbbbaaaabbbbaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaabbbbaaaabbbbbbabaaaababbbbbbaaaabbbbabbbaaaabbba
+stroke 0 4 pen sideways 5 12 ["","#ffffff"] aaaaaaaaaaaaaaaaaaaaaaaaaabaaaaaabaaaaaabaabaaaaababbaabbababbababbababbbbbaabbaabbbbbbabbbbabbbaaaabbbbaaaaaababbbbabaaaaaabbbbaaaabaaabbbbaaab
+stroke 0 5 rectangle both 2 12 ["","@text","#ffffff"] abbbbbbbbbbaabbbbbbbbbbaabbaaaaaabbaabbacaacabbaabbccaaccbbacbbcaccacbbccbbaaccaabbccbbaccccabbcabbaccccabbaabbaccccabbaabbbbbbbbbbacbbbbbbbbbbc
+stroke 0 6 eraser both 3 12 ["","@text","#ffffff"] abbbbbbbbbbaabbbbbbbbbba...aaaaaa...ab........baab........ba..bcaccacb....baaccaab..cb........bcab........ba...acccca...abbbbbbbbbbacbbbbbbbbbbc
+stroke 0 7 eraser both 2 12 ["","@text","#ffffff"] abbbbbbbbbba.bbbbbbbbbb....aaaaaa...ab........baab........ba..bcaccacb....baaccaab..cb........bcab........ba...acccca....bbbbbbbbbb.cbbbbbbbbbbc
+stroke 0 8 line four 2 12 ["","@text","#ffffff"] abbbbbbbbbba.bbbbbbbabb....aaaaaa...aaaaaaaaa.baab.a....a.ba..baaccaab....baaccaab..cb.a....a.bcab.aaaaaaaaa...acccca....bbabbbbbbb.cbbbbbbbbbbc
+stroke 0 9 rectangle sideways 1 12 ["","@text","@accent","#ffffff"] abbbbbbbbbba.bbbbbbbabb....aaaaaa...aaaaaaaaa.baabca....acba..baaddaab....baaddaab..db.a....a.bdab.aaaaaaaaa...adddda....bbabbbbbbb.dbbbbbbbbbbd
+stroke 0 10 eraser four 4 12 ["","@text","@accent","#ffffff"] abbbbbb.bbba.bbbb.bb.bb......aaa....a..aaaaaa.ba.bca....a.ba..baaddaab....baaddaab..db.a....a.b.ab.aaaaaa..a....ddd......bb.bb.bbbb.dbbb.bbbbbbd
+stroke 0 11 circle none 4 12 ["","@text","#ffffff","@accent"] abbbbbb.bbba.bbbbccb.bb......cca....a..acaaca.ba.bdac..ca.ba..baccccab....baccccab..cb.ac..ca.b.ab.acaaca..a....cccc.....bb.bccbbbb.cbbb.ccbbbbc
+stroke 0 12 rectangle none 5 12 ["@wet","@text","#ffffff","","@accent"] aaaaaaaaaaaaabbbbccb.bbaa....ccd...aa..dcddcd.baabedc..cd.baa.bdccccdb.aa.bdccccdb.aab.dc..cd.baab.dcddcd..aa...cccc...aabb.bccbbbbaaaaaaaaaaaaa
+stroke 0 13 circle four 0 12 ["@wet","@text","#ffffff","","@accent"] aaaaaaaaaaaaabbbbccb.bbaa....ccd...aa..dcddcd.baabedc..cd.baa.bdccccdb.aa.bdccccdb.aab.dc..cd.baab.dcddcd..aa...cccc...aabb.bccbbbbaaaaaaaaaaaaa
+stroke 1 0 rectangle both 4 8 ["@wet"] ................aaa..aaaaaa..aaaaaa..aaaaaa..aaa................
+stroke 1 1 fill both 3 8 ["@text","@wet"] aaaaaaaaaaaaaaaabbbaabbbbbbaabbbbbbaabbbbbbaabbbaaaaaaaaaaaaaaaa
+stroke 1 2 eraser none 4 8 ["@text","@wet"] aaaaaaaaaaaaaaaabbbaabbbbbbaabbbbbbaabbbbbbaabb.aaaaa...aaa...aa
+stroke 1 3 rectangle none 3 8 ["@text","@wet"] abbbbaaaaaaaaaaabbbaabbbbbbaabbbbbbaabbbbbbaabb.aaaaa...aaa...aa
+stroke 1 4 line eight 3 8 ["@text","@wet"] abbbbaaaaaaaaaaabbbaabbbbbbaabbbbbbaabbbbbbaabb.aaaaa...aaa...aa
+stroke 1 5 line sideways 1 8 ["@text","@wet"] abbbbaaaaaaaaaaabbbaabbbbbbaabbbbbbaabbbbbbaabb.aaaaa...aaa...aa
+stroke 1 6 fill eight 2 8 ["@accent","@text"] aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaabb
+stroke 1 7 rectangle eight 4 8 ["@accent","#ffffff","@text"] aaaaaaaaaabbbbaaabbbbbbaabbbbbbaabbbbbbaabbbbbbaaabbbbaaaaaaaacc
+stroke 1 8 line four 0 8 ["@accent","#ffffff","@text"] aaaaaaaaaabbbbaaabbbbbbaabbbbbbaabbbbbbaabbbbbbaaabbbbaaaaaaaacc
+stroke 1 9 fill eight 1 8 ["@accent","@wet","@text"] aaaaaaaaaabbbbaaabbbbbbaabbbbbbaabbbbbbaabbbbbbaaabbbbaaaaaaaacc
+stroke 1 10 pen eight 5 8 ["@accent","@text","@wet"] abbbbbbabbbbbbbbbbbbbbbbbbbccbbbbbbccbbbbbbbbbbbbbbbbbbbabbbbbbb
+stroke 1 11 line both 3 8 ["@accent","@text","@wet"] abaaaababbaaaabbaabbbbaabbbccbbbbbbccbbbaabbbbaabbaaaabbabaaaabb
+stroke 1 12 line four 4 8 ["@accent","@text","","@wet"] abaccccacbaaaabbcabbbbaacbbddbbccbbddbbcaabbbbacbbaaaabcaccccabb
+stroke 1 13 circle four 4 8 ["@wet","@accent","","@text"] aabccaaaaabbbaaaaaddddbbcddaaddccddaaddcbbddddaaaaabbbaaaaaccbaa
+stroke 2 0 rectangle eight 2 16 ["#ffffff","@accent"] .......................aaa............aaaaa..........aaaaa.........aaaaaaaa........aaaaaaaa........aaaaaaaa..........aaaa..................................................aaaaa...........aaaaa...........aaaaa...........aaaaa..............................bb
+stroke 2 1 pen none 2 16 ["#ffffff","@accent"] .......................aaa............aaaaa..........aaaaa.........aaaaaaaa........aaaaaaaa........aaaaaaaa..........aaaa..................................................aaaaa...........aaaaa...........aaaaa...........aaaaa..............................bb
+stroke 2 2 circle four 5 16 ["@wet","#ffffff","@accent"] ............aa.........bbb..aa..aaaa..bbbbb.aa..aaaa.bbbbb..aa.....bbbbbbbb........bbbbbbbb........bbbbbbbb..........bbbb..................................................bbbbb...........bbbbb..aa.......baaaa..aa.......baaaa..aa..............aa..........cc
+stroke 2 3 circle none 0 16 ["@wet","#ffffff","@accent"] ............aa.........bbb..aa..aaaa..bbbbb.aa..aaaa.bbbbb..aa.....bbbbbbbb........bbbbbbbb........bbbbbbbb..........bbbb..................................................bbbbb...........bbbbb..aa.......baaaa..aa.......baaaa..aa..............aa..........cc
+stroke 2 4 eraser both 2 16 ["@wet","#ffffff","@accent"] ............aa.........bbb..aa..aa....bbbbb.....aaaa..bbbb..aa.....bbb....b........bbb....b........b..bbbb...........bbbb..................................................bbbbb...........bbbbb..aa........aaaa...........b..aa..aa..............aa..........cc
+stroke 2 5 pen four 0 16 ["@wet","#ffffff","@accent"] ............aa.........bbb..aa..aa....bbbbb.....aaaa..bbbb..aa.....bbb....b........bbb....b........b..bbbb...........bbbb..................................................bbbbb...........bbbbb..aa........aaaa...........b..aa..aa..............aa..........cc
+stroke 2 6 eraser sideways 5 16 ["@wet","#ffffff","@accent"] ............aa.........bbb..aa..aa....bbbbb........................b.b....b.........bb....b...........bbbb...........bbbb..................................................bb.bb...........bb.bb...a........a.aa...............a..aa...........................c
+stroke 2 7 eraser none 0 16 ["@wet","#ffffff","@accent"] ............aa.........bbb..aa..aa....bbbbb........................b.b....b.........bb....b...........bbbb...........bbbb..................................................bb.bb...........bb.bb...a........a.aa...............a..aa...........................c
+stroke 2 8 line both 0 16 ["@wet","#ffffff","@accent"] ............aa.........bbb..aa..aa....bbbbb........................b.b....b.........bb....b...........bbbb...........bbbb..................................................bb.bb...........bb.bb...a........a.aa...............a..aa...........................c
+stroke 2 9 eraser none 4 16 ["@wet","#ffffff","@accent"] ............aa.........bbb..aa..a.....bbbbb........................b.b....b.........bb....b...........bbbb...........bbbb..................................................b..bb............b.bb...a........a.aa...............a..aa...........................c
+stroke 2 10 eraser sideways 5 16 ["@wet","#ffffff","@accent"] ............aa.........bbb..aa..a.....bbbbb........................b................bb....b...........b..b...........bb....................................................b..bb............b.bb...a........a.aa...............a..aa...........................c
+stroke 2 11 fill four 5 16 ["@text","@wet","#ffffff","@accent"] aaaaaaaaaaaabbaaaaaaaaacccaabbaabaaaaacccccaaaaaaaaaaaaaaaaaaaaaaaacaaaaaaaaaaaaaaaaccaaaacaaaaaaaaaaacaacaaaaaaaaaaaccaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaacaaccaaaaaaaaaaaacaccaaabaaaaaaaababbaaaaaaaaaaaaaaabaabbaaaaaaaaaaaaaaaaaaaaaaaaaaad
+stroke 2 12 circle eight 3 16 ["@text","@wet","#ffffff","@accent"] abbaaaaaaaaabbbabaaaaaacccaabbabbaaaaacccccaaaabaaaaaaaaaaaaaaaaaaacaaaaaaaaaaaaaaaaccaaaacaaaaaaaaaaacaacaaaaaaaaaaaccaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaacaaccaaaaaaaaaaaacaccaaabaaaaaaaababbbaaaaaaaaaaaaaabbabbaaaaaaaaaaababbaaaaaaaaaabbd
+stroke 2 13 pen eight 1 16 ["@text","@wet","#ffffff","@accent"] abbaaaaaaaaabbbabaaaaaacccaabbabbaaacaccccccaaabaaaaaaaaaaaaaaaaaaccaaaaaaaaacaaaaaaccaaaacaaaaaaaaaaacaacaaaaaaaaaaaccaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaacaaccaacaaaaaaaaaccccaaabaaaaaaaababbbaaacaaaaaacaaabbabbaaaaaaaaaaababbaaaaaaaaaabbd
+stroke 3 0 eraser sideways 4 1030 3809147276
+stroke 3 1 fill eight 0 1030 3809147276
+stroke 3 2 rectangle sideways 1 1030 3809147276
+stroke 3 3 line both 5 1039 2063942493
+stroke 3 4 line four 1 1046 1694535011
+stroke 3 5 rectangle both 5 1046 1694535011
+stroke 3 6 line eight 0 1046 1694535011
+stroke 3 7 eraser both 0 1046 1694535011
+stroke 3 8 pen four 5 1046 543253843
+stroke 3 9 circle four 0 1046 543253843
+stroke 3 10 circle eight 0 1046 543253843
+stroke 3 11 fill both 3 1049 908476571
+stroke 3 12 pen sideways 2 1059 1795028573
+stroke 3 13 rectangle sideways 0 1059 1795028573
+stroke 4 0 fill sideways 2 12 ["@accent"] aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+stroke 4 1 pen sideways 2 12 ["@accent",""] aaaabaabaaaaaaaabaabaaaaaaaaabbaaaaaaaaaabbaaaaaaaaaabbaaaaaaaaaabbaaaaaaaaabaabaaaaaaaabaabaaaaaaabaaaabaaaaaabaaaabaaaaabaaaaaabaaaabaaaaaabaa
+stroke 4 2 line sideways 1 12 ["@accent",""] aaaabaabaaaaaaaabaabaaaaaaaaabbaaaaaaaaaabbaaaaaaaaaabbaaaaaaaaaabbaaaaaaaaabaabaaaaaaaabaabaaaaaaabbaabbaaaaaabaaaabaaaaabaaaaaabaaaabaaaaaabaa
+stroke 4 3 fill eight 4 12 ["#ffffff","","@accent"] aaaabccbaaaaaaaabccbaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaabaaaaaabaaaabaaaaaabaa
+stroke 4 4 circle none 0 12 ["#ffffff","","@accent"] aaaabccbaaaaaaaabccbaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaabaaaaaabaaaabaaaaaabaa
+stroke 4 5 fill four 1 12 ["","@accent"] aaaaabbaaaaaaaaaabbaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+stroke 4 6 fill four 3 12 ["@wet","@accent"] aaaaabbaaaaaaaaaabbaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+stroke 4 7 line four 1 12 ["@wet","@accent",""] aaaaabbaaaaaaaaaabbaaaaaaaaaaaaaaaaaaaaaaaacaaaaaaacaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaacaaaaaaacaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+stroke 4 8 rectangle four 2 12 ["@wet","@accent","#ffffff",""] aaaaabbaaaaaaaaaabbaaaaaaaaaaaaaaaaaaaaaaccdaaaaaaadaccaaaaaaaaccccccaaaaaaccccccaaaaaaaaccadaaaaaaadccaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+stroke 4 9 circle none 1 12 ["@wet","@accent","#ffffff",""] aaaaabbaaaaaaaaaabbaaaaaaaaaaaaaaaaaaaaaaccdaaaaaaadaccaaaaaaaaccccccaaaaaaccccccaaaaaaaaccadaaaaaaadccaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+stroke 4 10 rectangle both 3 12 ["@wet","@accent","#ffffff"] aaaaabbaaaaaaaaaabbaaaaaaaaaaaaaaaaaaaaccccccaaaaaaccccccaaaaaaccccccaaaaaaccccccaaaaaaccccccaaaaaaccccccaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+stroke 4 11 pen four 5 12 ["@wet","","@accent","#ffffff"] aaaabccbaaaaaaaabccbaaaaaaaabaabaaaaaaadbbbbdaaabbbbbbbbbbbbaaabbbbbbaaaaaabbbbbbaaabbbbbbbbbbbbaaadbbbbdaaaaaaabaabaaaaaaaabaabaaaaaaaabaabaaaa
+stroke 4 12 circle eight 0 12 ["@wet","","@accent","#ffffff"] aaaabccbaaaaaaaabccbaaaaaaaabaabaaaaaaadbbbbdaaabbbbbbbbbbbbaaabbbbbbaaaaaabbbbbbaaabbbbbbbbbbbbaaadbbbbdaaaaaaabaabaaaaaaaabaabaaaaaaaabaabaaaa
+stroke 4 13 line none 5 12 ["@wet","","@accent","#ffffff"] aaaabccbaaaaaaaabccbaaaaaaaabaabaaaaaaadbbbbdaaabbbbbbbbbbbbaaabbbbbbaaaaaabbbbbbaaabbbbbbbbbbbbaaadbbbbdaaaaaaabaabaaaaaaaabaabaaaaaaaabaabaaaa
+stroke 5 0 rectangle four 3 12 ["@text","#ffffff"] .....aaaaaa.aaaaaaaaa.a.a....a..a.a.aaaaaaa.a.a.aa...aa.a.a.aa.aaaaaaaaaaaaaaaaaa.aa.a.a.aa...aabababaaaaaaabababbabbbbababaaaaaaaaabaaaaaabbbbb
+stroke 5 1 eraser both 1 12 ["@text","#ffffff"] .....aaaaaa.aaaaaaaaa.a.a....a..a.a.aaaaaaa.a.a.aa...aa.a.a.aa.aa..aaaaaaaaaa..aa.aa.a.a.aa...aabababaaaaaaabababbabbbbababaaaaaaaaabaaaaaabbbbb
+stroke 5 2 pen sideways 5 12 ["@text","#ffffff"] .....aaaaaa.aaaaaaaaa.a.a...aa.aa.a.aaaaaaa.a.a.aa.aaaaaa.a.aaaaa..aaaaaaaaaaaaaa.aa.aaaaaaaaaaabaaabaaaaaaabababbabbbbababaaaaaaaaabaaaaaabbbbb
+stroke 5 3 circle eight 1 12 ["@wet","@text","#ffffff"] ..a..bbbbab.bbbbbbbbb.b.a...bb.bb.babbbbbbb.b.b.bb.bbbbbb.b.bbbbb..bbbbbbbbbbbbbb.bb.bbbbbbbbbbbcbbbcbbbbbbbabcbccbccccacbcbbbbbbbbbcbabbbbccacc
+stroke 5 4 circle none 3 12 ["@wet","@text","#ffffff"] ..a.bbbbbbbbbbbbbbbbb.b.a...bb.bb.babbbbbbb.b.b.bb.bbbbbb.b.bbbbb..bbbbbbbbbbbbbb.bb.bbbbbbbbbbbcbbbcbbbbbbbabcbccbccccacbcbbbbbbbbbcbabbbbccacc
+stroke 5 5 pen sideways 3 12 ["@wet","@text","#ffffff"] ..a.bbbbbbbbbbbbabbab.b.a...ab.ab.babbbbabbab.b.bb.abbbba.b.bbbab..babbbbbbabbbba.bb.bbabbbbabbbcbbacbbbabbbababccbccacacbabbbbbbabbcbaaaaaaaacc
+stroke 5 6 rectangle eight 3 12 ["@accent","@text","@wet","#ffffff"] .aaaabbaaaabaaaaaaaaaaaaaa..aaaab.aaaabbaaaab.aaaaaaaaaaaaaabaaaa..aaaabbaaaabbaaaabaaaaaaaaaaaaaabcaaaacbaaaacbaaaadcaaaaaaaaaaaaaadaaaaccaaaad
+stroke 5 7 circle eight 2 12 ["@accent","@text","","@wet","#ffffff"] .aaaabbaaaabaaaaaaaaaaaaaa..accab.aaaabbccccb.aaaaaccccccaaabaccccccccabbaccccccccabaaaccccccaaaaabdccccdbaaaadbaccaedaaaaaaaaaaaaaaeaaaaddaaaae
+stroke 5 8 eraser four 1 12 ["@accent","@text","","@wet","#ffffff"] .aaaabbaaaabaaaaaa.aaaaaaa..accab.aaaabbccccb.aaaaaccccccaaab.ccccccccabbacccccccc.baaaccccccaaaaabdccccdbaaaadbaccaedaaaaaaa.aaaaaaeaaaaddaaaae
+stroke 5 9 pen eight 3 12 ["@accent","@text","","#ffffff","@wet"] .aaaabbaaaabaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaacaacaaaabaaaaccaaaabbaaaaccaaaabaaaacaacaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaadaaaaeeaaaad
+stroke 5 10 circle both 0 12 ["@accent","@text","","#ffffff","@wet"] .aaaabbaaaabaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaacaacaaaabaaaaccaaaabbaaaaccaaaabaaaacaacaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaadaaaaeeaaaad
+stroke 5 11 rectangle none 2 12 ["@accent","@text","@wet","","#ffffff"] .aaaabbaaaacaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaadaadaaaabaaaaddaaaabbaaaaddaaaabaaaadaadaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaeaaaaccaaaae
+stroke 5 12 pen none 3 12 ["@accent","@text","@wet","","#ffffff"] .aaaabbaaaacaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaadaadaaaabaaaaddaaaabbaaaaddaaaabaaaadaadaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaeaaaaccaaaae
+stroke 5 13 line none 0 12 ["@accent","@text","@wet","","#ffffff"] .aaaabbaaaacaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaadaadaaaabaaaaddaaaabbaaaaddaaaabaaaadaadaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaeaaaaccaaaae
+stroke 6 0 eraser sideways 1 582 3858198659
+stroke 6 1 eraser both 4 582 3858198659
+stroke 6 2 eraser four 4 582 3858198659
+stroke 6 3 rectangle eight 0 582 3858198659
+stroke 6 4 eraser sideways 4 582 3858198659
+stroke 6 5 eraser none 3 582 3858198659
+stroke 6 6 line both 1 584 3177138899
+stroke 6 7 circle both 1 594 2506041546
+stroke 6 8 circle eight 4 584 193820199
+stroke 6 9 pen four 0 584 193820199
+stroke 6 10 eraser both 3 584 705084995
+stroke 6 11 fill four 3 594 2713390797
+stroke 6 12 line none 2 594 2713390797
+stroke 6 13 rectangle four 4 594 2239675643
+stroke 7 0 rectangle none 1 1039 2726791297
+stroke 7 1 line eight 2 1049 2264300531
+stroke 7 2 fill four 0 1049 2264300531
+stroke 7 3 circle none 2 1057 272730946
+stroke 7 4 rectangle eight 5 1047 3025697985
+stroke 7 5 rectangle sideways 1 1050 1390687165
+stroke 7 6 circle eight 2 1060 2928233046
+stroke 7 7 pen none 4 1060 2627038719
+stroke 7 8 fill sideways 4 1060 1470981026
+stroke 7 9 eraser sideways 2 1060 274819289
+stroke 7 10 fill four 0 1060 274819289
+stroke 7 11 eraser eight 1 1060 171149925
+stroke 7 12 fill none 1 1060 171149925
+stroke 7 13 circle sideways 2 1060 103717938
+stroke 8 0 eraser both 4 16 [] ................................................................................................................................................................................................................................................................
+stroke 8 1 line four 1 16 [] ................................................................................................................................................................................................................................................................
+stroke 8 2 rectangle sideways 1 16 ["@wet"] ......................................................................................................................................a..a......................................................................................................................
+stroke 8 3 circle sideways 3 16 ["@text","@wet"] ..................................aaaaaaaaaaaa....aaaaaaaaaaaa........................................................................b..b......................................................................................................................
+stroke 8 4 circle eight 1 16 ["@text","#ffffff","@wet"] ..................................aaaaaaaaaaaa....aaaaaaaaaaaa.......................b....b...........................................c..c...........................b....b.....................................................................................
+stroke 8 5 pen none 4 16 ["@wet","@text","#ffffff"] ...............a...............a..bbbbbbbbbbbb.a..bbbbbbbbbbbbaa..............a......c....c...a...............a...............a.......a..a...aa..............aa......c....c..aa..............aa..............a...............a...............a...............a..
+stroke 8 6 line four 3 16 ["@text","@wet"] a..............a.a............ab..aaaaaaaaaaaa.b..aaaaaaaaaaaabb....a.....aa..b.....aaa..aa...b......a.aa.a...b.......aaaa....b.......aaaa...bb......a.aa.a..bb......aa..aaa.bb.....aa.....a.bb....a........ab....a..........a...a...........ba.a............b.a
+stroke 8 7 rectangle both 2 16 ["@text","@wet",""] a..............a.a............ab..aaaaaaaaaaaa.b..aaaaaaaaaaaabb....a.....aa..b...ccccc..cccccb...cccccaacccccb.......aaaa....b.......aaaa...bb...cccccaacccccb...ccccc..cccccb.....aa.....a.bb....a........ab....a..........a...a...........ba.a............b.a
+stroke 8 8 circle none 5 16 ["@text","@wet",""] a..............a.a...aaaaa....ab..aaaaaaaaaaaa.b..aaaaaaaaaaaabb..a.a.....aaa.b..accccc..ccccab..acccccaaccccab..a....aaaa...ab..a....aaaa...ab..acccccaaccccab...acccc..cccacb...a.aa.....aabb....aa.....aaab....a..aaaaa...a...a...........ba.a............b.a
+stroke 8 9 pen both 0 16 ["@text","@wet",""] a..............a.a...aaaaa....ab..aaaaaaaaaaaa.b..aaaaaaaaaaaabb..a.a.....aaa.b..accccc..ccccab..acccccaaccccab..a....aaaa...ab..a....aaaa...ab..acccccaaccccab...acccc..cccacb...a.aa.....aabb....aa.....aaab....a..aaaaa...a...a...........ba.a............b.a
+stroke 8 10 rectangle none 4 16 ["@text","@wet",""] a.............bb.a...aaaaa....bb..aaaaaaaaaaaabb..aaaaaaaaaaaabb..a.a.....aaa.bb.accccc..ccccabb.acccccaaccccabb.a....aaaa...abb.a....aaaa...abb.acccccaaccccabb..acccc..cccacbb..a.aa.....aabbb...aa.....aaab....a..aaaaa...a...a...........ba.a............b.a
+stroke 8 11 rectangle both 4 16 ["@text","","@wet"] abbbbbb..bbbbbbc.b...abaab....bc.bbbbbbaabbbbbbc..aaaaaaaaaaaacc..a.a.....aaa.cc.abbbbb..bbbbacc.abbbbbaabbbbacc.a....aaaa...acc.a....aaaa...acc.abbbbbaabbbbacc..abbbb..bbbabcc..a.aa.....aaccc...aa.....aaac...bbbbbbaabbbbbb..b....b..b...cb.abbbbbb..bbbbbba
+stroke 8 12 fill four 4 16 ["@wet","","@text"] abbbbbb..bbbbbba.b...cbccb....ba.bbbbbbccbbbbbba..ccccccccccccaa..c.c.....ccc.aa.cbbbbb..bbbbcaa.cbbbbbccbbbbcaa.c....cccc...caa.c....cccc...caa.cbbbbbccbbbbcaa..cbbbb..bbbcbaa..c.cc.....ccaaa...cc.....ccca...bbbbbbccbbbbbb..b....b..b...ab.abbbbbb..bbbbbba
+stroke 8 13 pen sideways 2 16 ["@wet","","@text"] abbbbbb..bbbbbba.b...cbccb....ba.bbbbbbccbbbbbba..ccccccccccccaa..c.c.....ccc.aa.cbbbbb..bbbbcaa.cbbbbbccbbbbcaa.c..b.cccc.b.caa.c.b..cccc..bcaa.cbbbbbccbbbbcaa..cbbbb..bbbcbaa..c.cc.....ccaaa...cc.....ccca...bbbbbbccbbbbbb..b....b..b...ab.abbbbbb..bbbbbba
+stroke 9 0 pen eight 5 16 ["#ffffff"] aa....aaaa....aaa.aaaa.aa.aaaa.a.aaaa.aaaa.aaaa..aaaaaaaaaaaaaa..aaaaaaaaaaaaaa..a.aaaa..aaaa.a.a.aaaa....aaaa.aaaaaa......aaaaaaaaaa......aaaaaa.aaaa....aaaa.a.a.aaaa..aaaa.a..aaaaaaaaaaaaaa..aaaaaaaaaaaaaa..aaaa.aaaa.aaaa.a.aaaa.aa.aaaa.aaa....aaaa....aa
+stroke 9 1 fill none 3 16 ["#ffffff",""] aa....aaaa....bba.aaaa.aa.aaaa.b.aaaa.aaaa.aaaa..aaaaaaaaaaaaaa..aaaaaaaaaaaaaa..a.aaaa..aaaa.a.a.aaaa....aaaa.aaaaaa......aaaaaaaaaa......aaaaaa.aaaa....aaaa.a.a.aaaa..aaaa.a..aaaaaaaaaaaaaa..aaaaaaaaaaaaaa..aaaa.aaaa.aaaa.a.aaaa.aa.aaaa.aaa....aaaa....aa
+stroke 9 2 eraser none 1 16 ["#ffffff",""] aa....aaaa....bba.aaaa.aa.aaaa.b.aaaa.aaaa.aaaa..aaaaaaaaaaaaaa..aaaaaaaaaaaaaa..a.aaaa..aaaa.a.a.aaaa....aaaa.aaaaaa......aaaaaaaaaa......aaaaaa.aaaa....aaaa.a.a.aaaa..aaaa.a..aaaaaaaaaaaaaa..aaaaaaaaaaa.aa..aaaa.aaaa.aaaa.a.aaaa.aa.aaaa.aaa....aaaa....aa
+stroke 9 3 circle sideways 2 16 ["#ffffff","","@accent"] aa....aaaa....bba.aaaa.aa.aaaa.b.aaaa.aaaa.aaaa..aaaaaaaaaaaaaa..aaaaaaaaaaaaaa..a.aaaa..aaaa.a.a.aaaa....aaaa.aaaaaa......aaaaaaaaca......acaaaa.acaa....aaca.a.a.caaa..aaac.a..aacaaaaaaaacaa..aacaaaaaaaacaa..aaaa.aaaa.aaaa.a.aaaa.aa.aaaa.aaa....aaaa....aa
+stroke 9 4 eraser four 5 16 ["#ffffff","","@accent"] aa....aaaa....bba.aaaa.a....aa.b.aaaa.aa...aaaa..aaaa....aa.aaa...a.....aaa.aaa....aaa...aa...a.a..aaa.......a.aa...a........aaaaaa........a...aa.a.......aac..a.a...aa...aac....aac.aaa.....a...aac.aa....acaa..aaaa...aa.aaaa.a.aa....a.aaaa.aaa....aaaa....aa
+stroke 9 5 circle sideways 4 16 ["#ffffff","","@accent"] aa....aaaa....bba.aaaa.a....aa.b.aaaa.aa...aaaa..aaaa....aa.aaa...a.....aaa.aaa....aac...ac...a.a..aac....c..a.aa...ac....c..aaaaaa..c....ca...aa.a..c....cac..a.a...ca...cac....aac.caa..c..a...aac.ca...cacaa..aaaac..aacaaaa.a.aa....a.aaaa.aaa....aaaa....aa
+stroke 9 6 line eight 3 16 ["#ffffff","","@accent"] aa.b..aaaa..b.bba.aaba.a...baa.b.aaab.aa...baaa.baaaab...ab.aaab.bb..b..aab.abb....bbcb..bcbb.a.a..aabb..bb..a.aa...ac.bb.c..aaaaaa..c.bb.ca...aa.a..bb..bbac..a.a.bbcb..bcbb....bbc.baa..b..bb.baac.ba...bacaab.aaabc..aacbaaa.a.aab...a.abaa.aaa.b..aaaa..b.aa
+stroke 9 7 rectangle eight 0 16 ["#ffffff","","@accent"] aa.b..aaaa..b.bba.aaba.a...baa.b.aaab.aa...baaa.baaaab...ab.aaab.bb..b..aab.abb....bbcb..bcbb.a.a..aabb..bb..a.aa...ac.bb.c..aaaaaa..c.bb.ca...aa.a..bb..bbac..a.a.bbcb..bcbb....bbc.baa..b..bb.baac.ba...bacaab.aaabc..aacbaaa.a.aab...a.abaa.aaa.b..aaaa..b.aa
+stroke 9 8 circle both 0 16 ["#ffffff","","@accent"] aa.b..aaaa..b.bba.aaba.a...baa.b.aaab.aa...baaa.baaaab...ab.aaab.bb..b..aab.abb....bbcb..bcbb.a.a..aabb..bb..a.aa...ac.bb.c..aaaaaa..c.bb.ca...aa.a..bb..bbac..a.a.bbcb..bcbb....bbc.baa..b..bb.baac.ba...bacaab.aaabc..aacbaaa.a.aab...a.abaa.aaa.b..aaaa..b.aa
+stroke 9 9 rectangle eight 3 16 ["#ffffff","","@accent"] aa.bccccccccb.bba.aaccccccccaa.b.aaac.acc..caaa.baaacb.ccabcaaabcccccccccccccccccc.bccbccbccb.cccc.acbbccbbc.acccccccccccccccccccccccccccccccccccca.cbbccbbcc.cccc.bccbccbccb.ccccccccccccccccccbaaccbacc.bccaab.aaacc.ccaccaaa.a.aaccccccccaa.aaa.bccccccccb.aa
+stroke 9 10 pen sideways 1 16 ["#ffffff","","@accent"] aa.bccccccccb.bba.aaccccccccaa.b.aaac.acc..caaa.baaacb.ccabcaaabcccccccccccccccccc.bccbccbccb.cccc.acbbccbbc.accccaccccccccccacccccccccccccccccccca.cbbccbbcc.cccc.bccbccbccb.ccccccccccccccccccbaaccbacc.bccaab.aaacc.ccaccaaa.a.aaccccccccaa.aaa.bccccccccb.aa
+stroke 9 11 circle eight 3 16 ["#ffffff","","@accent"] aa.bccccccccb.bbaaaaaaaaaaaaaaab.aaac.acc..caaa.baaacb.ccabcaaabcaccccccccccccacca.bccbccbccb.acca.acbbccbbc.aaccaaccccccccccaaccaccccccccccccaccaa.cbbccbbcc.acca.bccbccbccb.accaccccccccccccacbaaccbacc.bccaab.aaacc.ccaccaaa.aaaaaaaaaaaaaaaaaa.bccccccccb.aa
+stroke 9 12 pen four 1 16 ["#ffffff","","@accent","@wet"] aa.bccccccccb.bbaaaaaaaaaaaaaaab.aaac.acc..caaa.baaacb.ccabdaaabcacdccccccccccacca.bccbccbccb.acca.acbbccbbc.aaccaaccccccccccaaccaccccccccccccaccaa.cbbccbbcc.acca.bccbccbccb.accaccccccccccdcacbaacdbacc.bccaab.aaacc.ccaccaaa.aaaaaaaaaaaaaaaaaa.bccccccccb.aa
+stroke 9 13 eraser none 3 16 ["#ffffff","","@accent","@wet"] aa.bccccccccb.b.aaaaaaaaaaaaaa...aaac.acc..ca.a.baaacb.ccab..aa.cacdcccccc.ccc.cca.bccbcc.ccb..cca.acbbc.bbc.a.ccaacccc.ccccca.ccaccc..ccccccc.ccaa..bbccbbcc..cca..ccbccbccb..cca.cccccccccdc.cbaacdbacc.bcc.ab.aaacc.ccacca.a.aaaaaaaaaaaaa.aaaa.bccccccccb.aa
+stroke 10 0 circle both 1 582 3858198659
+stroke 10 1 eraser eight 0 582 3858198659
+stroke 10 2 circle none 0 582 3858198659
+stroke 10 3 pen none 0 582 3858198659
+stroke 10 4 eraser sideways 0 582 3858198659
+stroke 10 5 rectangle none 3 589 2607161204
+stroke 10 6 eraser none 2 589 164942861
+stroke 10 7 fill both 1 584 7333855
+stroke 10 8 circle four 1 592 603397196
+stroke 10 9 fill both 2 599 1552591221
+stroke 10 10 fill four 4 596 1479067744
+stroke 10 11 pen both 2 606 4112844814
+stroke 10 12 circle four 2 606 1647860844
+stroke 10 13 eraser none 5 606 1392125286
+stroke 11 0 circle none 3 12 ["#ffffff","@text"] .............aa.......aa.aa.......aa.aabbbbb..aa.aabbbbbbbbbbaabbbbbbbbbbaabbbbbbbbbbaabbbbbbbbb.aabbbbbbbbb.aabbbbb.....aa.....................
+stroke 11 1 line sideways 2 12 ["#ffffff","@text",""] .............aa.......aa.aa.......aa.aabbbbb..aa.aabbbbbbbbbbaabbbbbbbbbbaabbbbbbbbbbaabbbbbbbbb.aacbbbbcbbb.aabcccc.....aa.....................
+stroke 11 2 line both 3 12 ["@text","#ffffff",""] ...a....a....bba....a.bb.bb.a..a..bb.bbaaaaa..bb.bbaaaaaaaaaabbaaaaaaaaaabbaaaaaaaaaabbaaaaaaaaa.bbcaaaacaaa.bbaacca.....bba....a......a....a...
+stroke 11 3 fill sideways 4 12 ["@text","#ffffff",""] ...a....aaaa.aaa....aabb.aa.a..aaabb.aaaaaaaaabb.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aacaaaacaaa.aaaacca.....aaa....a......a....a...
+stroke 11 4 rectangle eight 5 12 ["@text","@accent","#ffffff",""] ...a....aaaa.bbbbbbbbbbc.babb..bbabc.bbbbbbbbbbc.bbbaaaabbbaababaaaababaababaaaababaabbbaaaabbba.bbbbbbbbbba.babbddbb.b..bbbbbbbbbb....a....a...
+stroke 11 5 rectangle both 0 12 ["@text","@accent","#ffffff",""] ...a....aaaa.bbbbbbbbbbc.babb..bbabc.bbbbbbbbbbc.bbbaaaabbbaababaaaababaababaaaababaabbbaaaabbba.bbbbbbbbbba.babbddbb.b..bbbbbbbbbb....a....a...
+stroke 11 6 rectangle eight 0 12 ["@text","@accent","#ffffff",""] ...a....aaaa.bbbbbbbbbbc.babb..bbabc.bbbbbbbbbbc.bbbaaaabbbaababaaaababaababaaaababaabbbaaaabbba.bbbbbbbbbba.babbddbb.b..bbbbbbbbbb....a....a...
+stroke 11 7 eraser both 2 12 ["@text","@accent","#ffffff",""] ...a....aaaa.bbbbbbbbbbc.babb..bbabc.bbbbbbbbbbc.bbbaaaabbbaababaaaababaababaaaababaabbbaaaabbba.bbbbbbbbbba.babbddbb.b..bbbbbbbbbb....a....a...
+stroke 11 8 pen four 3 12 ["@accent","@text","#ffffff",""] ..aaa...bbbb.aaaaaaaaaac.abaa.aaabaa.aaaaaaaaaaa.aaabbbbaaaabaaabbbbababbababbbbaaabaaaabbbbaaabaaaaaaaaaaabaabaaadaa.a..aaaaaaaaaa....b...aaa..
+stroke 11 9 line none 0 12 ["@accent","@text","#ffffff",""] ..aaa...bbbb.aaaaaaaaaac.abaa.aaabaa.aaaaaaaaaaa.aaabbbbaaaabaaabbbbababbababbbbaaabaaaabbbbaaabaaaaaaaaaaabaabaaadaa.a..aaaaaaaaaa....b...aaa..
+stroke 11 10 line sideways 4 12 ["@accent","@text","#ffffff",""] ..aabbbbbbbb.bbbbaabbbbc.abaa.aaabaa.aaaaaaaaaaa.aaabbbbaaaabaaabbbbababbababbbbaaabaaaabbbbaaabaaaaaaaaaaabaabaaadaa.a..aaaaaaaaaa....b...aaa..
+stroke 11 11 pen four 5 12 ["@text","@accent"] aaaaaaaaaaaa.aaaaaaaaaaa.aabbabbaaaa.baababaabaa.abaaaaabbabaabbaaaaaaaaaaaaaaaabbaababbaaaaabaaaabaababaabaaaaabbabbaa.aaabaaaaaaa.a..a...baaaa
+stroke 11 12 pen four 1 12 ["@text","@accent"] aaaaaaaaaababaaaaaaaaaaa.aabbabbaaaa.baababaabaa.abaaaaabbabaabbaaaaaaaaaaaaaaaabbaababbaaaaabaaaabaababaabaaaaabbabbaa.aaabaaaaaaabab.a...baaaa
+stroke 11 13 eraser four 3 12 ["@text","@accent"] aaaaa.aaaababaaaaaaaaaaa.aabbabbaaaa.baababaabaa.abaaaaabbabaabbaaaaaaa..aaaaaaabbaababbaaaaabaaaabaababaabaaaaabbabbaa.aaabaaaaaaabab.a...baaaa
+stroke 12 0 fill none 1 612 450630992
+stroke 12 1 eraser none 1 612 41431481
+stroke 12 2 eraser none 0 612 41431481
+stroke 12 3 eraser none 1 612 1179808846
+stroke 12 4 rectangle eight 2 602 2385144289
+stroke 12 5 pen both 5 609 1591912809
+stroke 12 6 rectangle four 4 609 1700738034
+stroke 12 7 rectangle sideways 1 609 768302233
+stroke 12 8 line eight 4 609 1264439802
+stroke 12 9 rectangle both 0 609 1264439802
+stroke 12 10 fill sideways 2 609 3668472415
+stroke 12 11 eraser sideways 5 609 4075064996
+stroke 12 12 eraser both 2 609 1556121246
+stroke 12 13 fill four 5 609 917174051
+stroke 13 0 fill none 4 16 ["#ffffff"] aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+stroke 13 1 circle sideways 3 16 ["#ffffff","@text"] aaaaaaaaaaaaaaaaabbbbbaaaabbbbbaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+stroke 13 2 circle both 4 16 ["#ffffff","@wet","@text"] aaaaaaaaaaaaaaaaabccccaaaaccccbababaaaaaaaaaababbabaaaaaaaaaabababaaaaaaaaaaaabaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaabaaaaaaaaaaaabababaaaaaaaaaababbabaaaaaaaaaabababaaaaaaaaaaaabaaaaaaaaaaaaaaaaa
+stroke 13 3 pen none 4 16 ["#ffffff","@wet","@text"] aaaaaaaaaaaaaaaaabccccaaaaccccbababaaaaaaaaaababbabaaaaaaaaaabababaaaaaaaaaaaababaaaaaaaaaaaaaaaabbaaaaaaaaaaaaaaaabbaaaaaabbaaaaaaaabbbbbbaaaaaaaaaabbbbaaaaaaaaaaaaaabbbbaaaaaabaaaaaaabbbbabababaaaaaaaaabbabbabaaaaaaaaaabababaaaaaaaaaaaabaaaaaaaaaaaaaaaaa
+stroke 13 4 line eight 2 16 ["#ffffff","@text","@wet"] aaaaaabbbbaaaaaaacbbbbaaaabbbbcacacaaaaaaaaaacaccacaaaaaaaaaacacacaaaaaaaaaaaacacaaaaaaaaaaaaaaabccaaaaaaaaaaaabbaaccaaaaaaccaabbaaaaccccccaaaabbaaaaccccaaaaaabaaaaaaaccccaaaaaacaaaaaaaccccacacacaaaaaaaaaccaccacaaaaaaaaaacacacaaaaaaaaaaaacaaaaaaabbbbaaaaaa
+stroke 13 5 circle eight 5 16 ["#ffffff","@text","@wet","@accent"] aaaaaabbbbaaaaaaacbbbbaaaabbbbcacacaaaaaaaaaacaccacaaaaaaaaaacacacaaaaddddaaaacacaaaaaaaaaaaaaaabccadaaaaaadaaabbaacdaaaaaadcaabbaaadccccccdaaabbaaadccccaadaaabaaaaaaaccccaaaaaacaaaaddddcccacacacaaaaaaaaaccaccacaaaaaaaaaacacacaaaaaaaaaaaacaaaaaaabbbbaaaaaa
+stroke 13 6 fill none 1 16 ["#ffffff","@text","@wet","@accent"] aaaaaabbbbaaaaaaacbbbbaaaabbbbcacacaaaaaaaaaacaccacaaaaaaaaaacacacaaaaddddaaaacacaaaaaaaaaaaaaaabccadaaaaaadaaabbaacdaaaaaadcaabbaaadccccccdaaabbaaadccccaadaaabaaaaaaaccccaaaaaacaaaaddddcccacacacaaaaaaaaaccaccacaaaaaaaaaacacacaaaaaaaaaaaacaaaaaaabbbbaaaaaa
+stroke 13 7 line none 2 16 ["#ffffff","@text","@wet","@accent"] aaaaaabbbbaaaaaaacbbbbaaaabbbbcacacaaaaaaaaaacaccacaaaaaaaaaacacacaaaaddddaaaacacaaaaaaaaaaaaaaabccadaaaaaadaaabbaacdaaaaaadcaabbaaadccccccdaaabbaaadccccaadaaabaaaaaaaccccaaaaaacaaaaddddcccacacacaaaaaaaaaccaccacaaaaaaaaaacacacaaaaaaaaaaaacaaaaaaabbbbaaaaaa
+stroke 13 8 circle none 3 16 ["#ffffff","@text","@wet","@accent"] aaaaaabbbbaaaaaaacbbbbaaaabbbbcacacaaaaaaaaaacaccacaaaaaaaaaacacacaaaaddddaaaacacaaaaaaaaaaaaaaabccadaaaaaadaaabbaacdabbbbbbbaabbaaabbcccccdabbbbaabdccccaadaaabaaabaaaccccaaaabacaabbddddcccbbacacaaabbbbbbbcaccacaaaaaaaaaacacacaaaaaaaaaaaacaaaaaaabbbbaaaaaa
+stroke 13 9 fill both 0 16 ["#ffffff","@text","@wet","@accent"] aaaaaabbbbaaaaaaacbbbbaaaabbbbcacacaaaaaaaaaacaccacaaaaaaaaaacacacaaaaddddaaaacacaaaaaaaaaaaaaaabccadaaaaaadaaabbaacdabbbbbbbaabbaaabbcccccdabbbbaabdccccaadaaabaaabaaaccccaaaabacaabbddddcccbbacacaaabbbbbbbcaccacaaaaaaaaaacacacaaaaaaaaaaaacaaaaaaabbbbaaaaaa
+stroke 13 10 eraser none 0 16 ["#ffffff","@text","@wet","@accent"] aaaaaabbbbaaaaaaacbbbbaaaabbbbcacacaaaaaaaaaacaccacaaaaaaaaaacacacaaaaddddaaaacacaaaaaaaaaaaaaaabccadaaaaaadaaabbaacdabbbbbbbaabbaaabbcccccdabbbbaabdccccaadaaabaaabaaaccccaaaabacaabbddddcccbbacacaaabbbbbbbcaccacaaaaaaaaaacacacaaaaaaaaaaaacaaaaaaabbbbaaaaaa
+stroke 13 11 rectangle sideways 4 16 ["#ffffff","@text","@wet","@accent"] aaaaaabbbbaaaaaaacbbbbaaaabbbbcacacaaaaaaaaaacaccacaabbbbbbaacacacaaabdbbdbaaacacaaaababbabaaaaabccadbabbabdaaabbaacdbbbbbbbbaabbaaabbcccccdabbbbaabdccccaadaaabaaabaaaccccaaaabacaabbddddcccbbacacaaabbbbbbbcaccacaaaaaaaaaacacacaaaaaaaaaaaacaaaaaaabbbbaaaaaa
+stroke 13 12 rectangle eight 0 16 ["#ffffff","@text","@wet","@accent"] aaaaaabbbbaaaaaaacbbbbaaaabbbbcacacaaaaaaaaaacaccacaabbbbbbaacacacaaabdbbdbaaacacaaaababbabaaaaabccadbabbabdaaabbaacdbbbbbbbbaabbaaabbcccccdabbbbaabdccccaadaaabaaabaaaccccaaaabacaabbddddcccbbacacaaabbbbbbbcaccacaaaaaaaaaacacacaaaaaaaaaaaacaaaaaaabbbbaaaaaa
+stroke 13 13 pen both 5 16 ["#ffffff","@text","@wet","@accent"] abbaaabbbbaaabbaacbbbbaaaabbbbcacacbaabbbbaabcaccacabbbbbbbbacacacabbbdbbdbbbacacaaabbbbbbbbaaaabccabbabbabbaaabbabbbbbbbbbbbbabbabbbbbbbbbbbbbbbaabbccbbaabaaabaaabbabccbcbaaabacabbbddddbbbbbacacabbbbbbbbbcaccacbaabbbbaabcacacbbbbaaaabbbbcaabbaaabbbbaaabba
+stroke 14 0 circle eight 4 8 [""] .aaaaaa.a..aa..aa..aa..aaaaaaaaaaaaaaaaaa..aa..aa..aa..a.aaaaaa.
+stroke 14 1 eraser none 0 8 [""] .aaaaaa.a..aa..aa..aa..aaaaaaaaaaaaaaaaaa..aa..aa..aa..a.aaaaaa.
+stroke 14 2 circle four 4 8 ["","#ffffff"] .abbaaa.ab.abbbaab.ab..babbbbaabbaabbbbab..ba.baabbba.ba.aaabba.
+stroke 14 3 pen sideways 1 8 ["","#ffffff"] .abbaaa.ab.abbbaab.ab..babbbbaabbaabbbbab..ba.baabbba.ba.aaabba.
+stroke 14 4 circle eight 1 8 ["","#ffffff","@text"] .abbaaa.ab.abbbaab.ab..babbccaabbaaccbbab..ba.baabbba.ba.aaabba.
+stroke 14 5 fill none 4 8 ["","#ffffff","@text","@wet"] .abbaaa.ab.abbbaab.ab..babbccaabbaaccbbdb..ba.bdabbba.bd.aaabba.
+stroke 14 6 line eight 3 8 ["","#ffffff","@accent","@text","@wet"] .abbaaa.accccccaac.ab.cbacbddacbbcaddbcebc.ba.ceacccccce.aaabba.
+stroke 14 7 eraser none 3 8 ["","#ffffff","@accent","@text","@wet"] .ab.aaa.acc.cccaac.a..cbacbd..cbbcad..cebc.ba.ceacccc.ce.aaabba.
+stroke 14 8 line none 5 8 ["","#ffffff","@accent","@wet","@text"] .ab.aaa.acc.ccdaac.addcbacdd..cbbdae..cdbc.ba.cdacccc.cd.aaabba.
+stroke 14 9 circle both 1 8 ["","#ffffff","@accent","@wet","@text"] .ab.aaa.acc.ccdaac.addcbacdd..cbbdae..cdbc.ba.cdacccc.ca.aaabba.
+stroke 14 10 line eight 0 8 ["","#ffffff","@accent","@wet","@text"] .ab.aaa.acc.ccdaac.addcbacdd..cbbdae..cdbc.ba.cdacccc.ca.aaabba.
+stroke 14 11 pen both 0 8 ["","#ffffff","@accent","@wet","@text"] .ab.aaa.acc.ccdaac.addcbacdd..cbbdae..cdbc.ba.cdacccc.ca.aaabba.
+stroke 14 12 eraser eight 3 8 ["","#ffffff","@accent","@wet"] .ab.aaa.ac....daa......ba......bb......db......dac....ca.aaabba.
+stroke 14 13 pen four 5 8 ["","#ffffff","@wet"] aabaaaaaaaaaa.aaa..aa.abaaaaaaaaaaaaaaacba.aa..aaa.aaaaaaaaaabaa
+stroke 15 0 line none 0 582 3858198659
+stroke 15 1 pen four 3 588 1821579299
+stroke 15 2 pen four 5 598 2702784449
+stroke 15 3 fill sideways 5 606 148876331
+stroke 15 4 fill both 4 606 2734582349
+stroke 15 5 circle eight 0 606 2734582349
+stroke 15 6 line both 5 609 1941648967
+stroke 15 7 rectangle four 4 619 617003821
+stroke 15 8 rectangle none 2 619 617003821
+stroke 15 9 rectangle both 4 619 617003821
+stroke 15 10 rectangle four 1 619 2383306565
+stroke 15 11 pen none 3 619 3249724445
+stroke 15 12 pen four 3 619 2914548800
+stroke 15 13 line eight 0 619 2914548800
+stroke 16 0 eraser sideways 5 582 3858198659
+stroke 16 1 circle sideways 4 591 1438684369
+stroke 16 2 fill both 4 591 2379898401
+stroke 16 3 rectangle four 1 591 973115369
+stroke 16 4 circle four 1 594 2070695889
+stroke 16 5 line eight 3 594 2070695889
+stroke 16 6 circle sideways 1 594 2070695889
+stroke 16 7 line none 3 604 1595127722
+stroke 16 8 line eight 3 604 947925790
+stroke 16 9 fill eight 2 604 1102424166
+stroke 16 10 pen four 3 611 577385422
+stroke 16 11 fill none 0 611 577385422
+stroke 16 12 rectangle none 4 611 577385422
+stroke 16 13 pen both 0 611 577385422
+stroke 17 0 pen both 4 177 2747528580
+stroke 17 1 pen four 1 177 2208461560
+stroke 17 2 fill eight 2 167 579251653
+stroke 17 3 eraser eight 4 167 2967622705
+stroke 17 4 eraser none 0 167 2967622705
+stroke 17 5 eraser none 0 167 2967622705
+stroke 17 6 fill sideways 2 167 1238439775
+stroke 17 7 fill both 3 170 2277249705
+stroke 17 8 eraser both 4 170 2112913458
+stroke 17 9 pen both 4 170 2768973026
+stroke 17 10 pen both 2 170 491252790
+stroke 17 11 line both 4 170 2955955498
+stroke 17 12 eraser both 1 170 2955955498
+stroke 17 13 pen none 5 170 1271672742
+stroke 18 0 line four 3 78 3694054000
+stroke 18 1 fill eight 4 81 2778284148
+stroke 18 2 circle four 3 78 3675104288
+stroke 18 3 eraser none 3 78 3913635885
+stroke 18 4 pen sideways 2 85 213321600
+stroke 18 5 line eight 3 88 129684454
+stroke 18 6 pen eight 0 88 129684454
+stroke 18 7 pen both 5 96 4121542761
+stroke 18 8 line both 1 96 1098452765
+stroke 18 9 eraser none 5 96 2094395714
+stroke 18 10 pen eight 3 88 1886188769
+stroke 18 11 circle eight 5 98 984235500
+stroke 18 12 circle both 2 88 1293139825
+stroke 18 13 fill four 3 88 461099693
+stroke 19 0 circle four 1 152 830224126
+stroke 19 1 line four 3 152 830224126
+stroke 19 2 rectangle eight 1 162 699047592
+stroke 19 3 fill none 5 162 2294202728
+stroke 19 4 line sideways 4 162 2294202728
+stroke 19 5 pen none 4 172 4028920607
+stroke 19 6 pen four 1 172 2965848683
+stroke 19 7 eraser four 0 172 2965848683
+stroke 19 8 line eight 3 172 2965848683
+stroke 19 9 eraser both 2 172 139234555
+stroke 19 10 line four 1 172 392442797
+stroke 19 11 rectangle both 4 172 392442797
+stroke 19 12 rectangle none 1 179 1191228707
+stroke 19 13 fill four 3 169 3583730869
+stroke 20 0 circle four 3 271 2931299163
+stroke 20 1 rectangle none 0 271 2931299163
+stroke 20 2 fill four 2 281 3020544384
+stroke 20 3 rectangle both 5 288 4087177353
+stroke 20 4 fill sideways 3 288 4087177353
+stroke 20 5 rectangle both 1 296 347517224
+stroke 20 6 fill none 4 292 4269866444
+stroke 20 7 eraser four 5 292 2635951860
+stroke 20 8 line both 1 299 1335948922
+stroke 20 9 rectangle eight 1 299 4204195419
+stroke 20 10 line sideways 0 299 4204195419
+stroke 20 11 circle sideways 1 299 899304032
+stroke 20 12 rectangle both 3 299 845291060
+stroke 20 13 eraser eight 1 299 984775392
+stroke 21 0 rectangle none 5 167 1510212133
+stroke 21 1 circle both 0 167 1510212133
+stroke 21 2 rectangle both 0 167 1510212133
+stroke 21 3 line both 2 167 1119015131
+stroke 21 4 line none 0 167 1119015131
+stroke 21 5 fill four 4 162 1957305130
+stroke 21 6 rectangle eight 5 162 1957305130
+stroke 21 7 circle eight 3 162 683345533
+stroke 21 8 circle sideways 4 172 2352857223
+stroke 21 9 line sideways 4 172 464002408
+stroke 21 10 eraser both 5 172 4053305472
+stroke 21 11 fill four 1 172 3691087990
+stroke 21 12 circle sideways 3 172 218788214
+stroke 21 13 line both 0 172 218788214
+stroke 22 0 fill sideways 1 1057 3946146648
+stroke 22 1 circle none 4 1060 1287736269
+stroke 22 2 rectangle both 4 1060 1287736269
+stroke 22 3 rectangle eight 1 1060 2873089645
+stroke 22 4 line eight 4 1060 2873089645
+stroke 22 5 line none 2 1060 2873089645
+stroke 22 6 eraser none 3 1060 2014172490
+stroke 22 7 eraser four 5 1060 3102414347
+stroke 22 8 rectangle eight 2 1060 1712526286
+stroke 22 9 rectangle four 4 1060 4279730070
+stroke 22 10 line eight 3 1067 2828584602
+stroke 22 11 fill sideways 0 1067 2828584602
+stroke 22 12 eraser eight 2 1067 1032505460
+stroke 22 13 eraser eight 4 1067 1866530579
+stroke 23 0 circle sideways 0 582 3858198659
+stroke 23 1 eraser four 0 582 3858198659
+stroke 23 2 pen sideways 0 582 3858198659
+stroke 23 3 eraser none 4 582 3858198659
+stroke 23 4 eraser four 3 582 3858198659
+stroke 23 5 eraser sideways 0 582 3858198659
+stroke 23 6 eraser four 5 582 3858198659
+stroke 23 7 circle none 2 582 3858198659
+stroke 23 8 line both 5 582 3858198659
+stroke 23 9 fill both 1 589 2568799454
+stroke 23 10 line sideways 3 599 1026236875
+stroke 23 11 line none 3 599 1026236875
+stroke 23 12 eraser eight 1 599 1236915635
+stroke 23 13 circle eight 2 599 2157015987
+stroke 24 0 rectangle eight 5 1032 3618379672
+stroke 24 1 circle both 3 1039 1728539014
+stroke 24 2 eraser four 4 1039 833577754
+stroke 24 3 line eight 4 1049 2851798195
+stroke 24 4 fill sideways 0 1049 2851798195
+stroke 24 5 fill none 2 1049 614878690
+stroke 24 6 pen four 1 1049 614878690
+stroke 24 7 pen none 5 1049 1160960962
+stroke 24 8 circle both 3 1049 1898001230
+stroke 24 9 rectangle eight 3 1049 3948908542
+stroke 24 10 eraser four 3 1049 2488880040
+stroke 24 11 circle both 0 1049 2488880040
+stroke 24 12 line none 0 1049 2488880040
+stroke 24 13 pen eight 1 1059 2585661767
+stroke 25 0 pen none 5 271 834214229
+stroke 25 1 pen eight 1 278 1602597413
+stroke 25 2 circle both 4 278 1893887969
+stroke 25 3 circle four 2 278 2542536743
+stroke 25 4 eraser both 1 278 2542536743
+stroke 25 5 circle sideways 0 278 2542536743
+stroke 25 6 fill both 2 288 598700870
+stroke 25 7 pen four 0 288 598700870
+stroke 25 8 eraser eight 2 288 598700870
+stroke 25 9 pen sideways 3 291 2229952548
+stroke 25 10 pen none 0 291 2229952548
+stroke 25 11 circle both 3 291 3177509644
+stroke 25 12 pen eight 2 299 3584507832
+stroke 25 13 line sideways 0 299 3584507832
+stroke 26 0 eraser sideways 1 609 1932630853
+stroke 26 1 line four 0 609 1932630853
+stroke 26 2 rectangle both 5 609 3082337198
+stroke 26 3 eraser sideways 1 609 3651866997
+stroke 26 4 eraser four 3 609 778301476
+stroke 26 5 eraser none 0 609 778301476
+stroke 26 6 circle none 2 609 3789390128
+stroke 26 7 pen four 1 609 769952661
+stroke 26 8 pen both 1 612 2003877286
+stroke 26 9 eraser eight 4 612 1773321825
+stroke 26 10 line four 5 612 3287516559
+stroke 26 11 eraser eight 2 612 2181433949
+stroke 26 12 pen both 2 612 1683788907
+stroke 26 13 line four 0 612 1683788907
+stroke 27 0 eraser eight 0 262 3160714142
+stroke 27 1 circle both 5 271 1975058127
+stroke 27 2 line both 2 279 442881794
+stroke 27 3 eraser both 0 279 442881794
+stroke 27 4 pen four 0 279 442881794
+stroke 27 5 pen both 5 271 1598982603
+stroke 27 6 pen none 0 271 1598982603
+stroke 27 7 rectangle sideways 5 274 4114045131
+stroke 27 8 pen four 1 274 844053425
+stroke 27 9 rectangle four 4 282 828258526
+stroke 27 10 line eight 1 282 4136515606
+stroke 27 11 pen four 4 282 3865557292
+stroke 27 12 line both 4 282 2304386982
+stroke 27 13 rectangle sideways 2 282 3961008180
+stroke 28 0 line none 1 289 2058174592
+stroke 28 1 circle four 4 289 3553689064
+stroke 28 2 eraser eight 2 289 3098718432
+stroke 28 3 eraser four 2 289 3819139145
+stroke 28 4 fill sideways 0 289 3819139145
+stroke 28 5 line four 4 292 1192737788
+stroke 28 6 rectangle eight 5 292 463287071
+stroke 28 7 pen eight 0 292 463287071
+stroke 28 8 rectangle four 0 292 463287071
+stroke 28 9 line none 4 292 2602022307
+stroke 28 10 circle eight 4 292 2267789743
+stroke 28 11 circle four 1 299 2839500181
+stroke 28 12 line none 4 299 3689885677
+stroke 28 13 eraser eight 1 299 571086713
+stroke 29 0 rectangle sideways 2 271 25283058
+stroke 29 1 fill sideways 3 278 2987364284
+stroke 29 2 line four 3 278 2821364496
+stroke 29 3 fill eight 3 281 3127316904
+stroke 29 4 eraser none 4 281 3298397028
+stroke 29 5 line none 2 281 2793638769
+stroke 29 6 circle both 2 291 1032038832
+stroke 29 7 fill sideways 1 291 1032038832
+stroke 29 8 line both 0 291 1032038832
+stroke 29 9 rectangle four 5 291 371034549
+stroke 29 10 fill none 0 291 371034549
+stroke 29 11 pen sideways 0 291 371034549
+stroke 29 12 pen four 3 291 2931710733
+stroke 29 13 rectangle both 5 291 2931710733
+stroke 30 0 line both 0 169 1024401578
+stroke 30 1 pen eight 0 169 1024401578
+stroke 30 2 rectangle eight 3 169 3734684659
+stroke 30 3 fill four 5 169 2824609020
+stroke 30 4 rectangle four 0 169 2824609020
+stroke 30 5 line sideways 3 169 2824609020
+stroke 30 6 circle none 0 169 2824609020
+stroke 30 7 pen four 1 169 599552459
+stroke 30 8 line four 2 177 2768338914
+stroke 30 9 fill sideways 5 177 535407932
+stroke 30 10 eraser four 1 177 1916613410
+stroke 30 11 line both 2 177 3934272308
+stroke 30 12 pen sideways 2 177 2876226590
+stroke 30 13 circle none 1 177 2876226590
+stroke 31 0 pen eight 0 262 3160714142
+stroke 31 1 fill both 1 269 4265252445
+stroke 31 2 pen sideways 0 269 4265252445
+stroke 31 3 circle eight 4 276 736136813
+stroke 31 4 eraser sideways 2 276 262264399
+stroke 31 5 rectangle eight 0 276 262264399
+stroke 31 6 circle four 2 276 2436673192
+stroke 31 7 rectangle eight 3 276 2436673192
+stroke 31 8 line none 0 276 2436673192
+stroke 31 9 line sideways 1 286 3282297450
+stroke 31 10 pen sideways 4 286 1957727416
+stroke 31 11 fill both 1 286 2371929052
+stroke 31 12 fill none 5 286 2371929052
+stroke 31 13 fill four 1 286 3065602096
+stroke 32 0 fill sideways 2 81 2012178759
+stroke 32 1 fill eight 0 81 2012178759
+stroke 32 2 circle sideways 4 81 3557555539
+stroke 32 3 line sideways 0 81 3557555539
+stroke 32 4 eraser both 2 81 993699914
+stroke 32 5 eraser four 1 81 2078108662
+stroke 32 6 line none 3 89 1733045005
+stroke 32 7 pen sideways 5 89 3763768571
+stroke 32 8 fill eight 4 89 1525353905
+stroke 32 9 eraser both 4 89 2227031731
+stroke 32 10 line four 0 89 2227031731
+stroke 32 11 pen both 1 89 3736963193
+stroke 32 12 fill four 2 96 1577204657
+stroke 32 13 fill none 0 96 1577204657
+stroke 33 0 eraser both 1 582 3858198659
+stroke 33 1 circle four 0 582 3858198659
+stroke 33 2 pen eight 2 591 1424509228
+stroke 33 3 rectangle none 4 598 342499741
+stroke 33 4 pen eight 1 608 3576220127
+stroke 33 5 circle eight 2 608 2889061366
+stroke 33 6 line eight 3 608 3207873367
+stroke 33 7 fill sideways 0 608 3207873367
+stroke 33 8 line sideways 3 608 4044850220
+stroke 33 9 rectangle sideways 5 608 420867323
+stroke 33 10 circle four 1 608 2871848603
+stroke 33 11 fill none 4 616 1546866136
+stroke 33 12 circle both 4 616 3869876140
+stroke 33 13 eraser both 2 616 4092663860
+stroke 34 0 pen both 2 159 1682801719
+stroke 34 1 fill eight 1 162 643337891
+stroke 34 2 rectangle sideways 1 172 1128003947
+stroke 34 3 line both 4 180 306783282
+stroke 34 4 rectangle none 1 180 1743502846
+stroke 34 5 eraser four 3 172 1811372055
+stroke 34 6 eraser sideways 5 172 4052032802
+stroke 34 7 pen sideways 5 172 554502780
+stroke 34 8 pen both 2 180 1357462074
+stroke 34 9 pen sideways 5 180 2237034110
+stroke 34 10 fill none 5 180 2237034110
+stroke 34 11 line four 3 180 676055083
+stroke 34 12 fill four 2 180 676055083
+stroke 34 13 rectangle sideways 4 187 3253051932
+stroke 35 0 eraser none 4 609 2838090979
+stroke 35 1 pen both 2 609 3585237198
+stroke 35 2 pen sideways 4 612 69048172
+stroke 35 3 fill four 1 612 4003421316
+stroke 35 4 rectangle both 2 619 2732376334
+stroke 35 5 eraser none 0 619 2732376334
+stroke 35 6 fill none 1 619 2624175889
+stroke 35 7 circle four 0 619 2624175889
+stroke 35 8 fill four 2 619 2655954530
+stroke 35 9 circle both 1 619 136423042
+stroke 35 10 line four 5 619 4004460789
+stroke 35 11 pen sideways 3 619 244133531
+stroke 35 12 circle eight 2 619 1203621890
+stroke 35 13 eraser both 5 619 1529278969
+stroke 36 0 eraser four 4 167 1729897727
+stroke 36 1 eraser none 2 167 3458658659
+stroke 36 2 line both 4 167 2134297719
+stroke 36 3 circle eight 3 167 110633559
+stroke 36 4 eraser sideways 1 167 110633559
+stroke 36 5 eraser both 1 167 29659983
+stroke 36 6 circle none 5 167 3939031326
+stroke 36 7 circle both 3 174 1164439009
+stroke 36 8 line sideways 0 174 1164439009
+stroke 36 9 line four 1 174 879007055
+stroke 36 10 eraser both 3 174 3754259514
+stroke 36 11 pen none 0 174 3754259514
+stroke 36 12 circle both 4 174 593358555
+stroke 36 13 fill both 3 174 814940544
+stroke 37 0 fill four 4 1037 1332386815
+stroke 37 1 line eight 5 1037 1332386815
+stroke 37 2 rectangle sideways 3 1037 1332386815
+stroke 37 3 pen sideways 1 1037 1332386815
+stroke 37 4 fill both 4 1039 3343749396
+stroke 37 5 circle none 0 1039 3343749396
+stroke 37 6 line eight 4 1039 3343749396
+stroke 37 7 fill none 3 1037 1332386815
+stroke 37 8 line eight 3 1047 1161456689
+stroke 37 9 eraser sideways 3 1047 1365118577
+stroke 37 10 pen both 1 1054 2369037701
+stroke 37 11 eraser four 1 1054 780781757
+stroke 37 12 line four 4 1054 886544037
+stroke 37 13 line four 4 1054 3406682401
+stroke 38 0 pen both 2 81 1254427684
+stroke 38 1 pen eight 4 88 103286641
+stroke 38 2 circle none 5 88 103286641
+stroke 38 3 rectangle both 3 85 1004444037
+stroke 38 4 line eight 0 85 1004444037
+stroke 38 5 line eight 2 85 2394946877
+stroke 38 6 eraser four 2 85 2698805675
+stroke 38 7 fill sideways 4 93 774471198
+stroke 38 8 circle eight 1 103 2477696260
+stroke 38 9 circle none 0 103 2477696260
+stroke 38 10 rectangle none 5 103 4172154747
+stroke 38 11 fill sideways 2 103 4172154747
+stroke 38 12 line none 5 93 772269398
+stroke 38 13 circle both 1 96 2564610697
+stroke 39 0 pen both 2 166 2127955016
+stroke 39 1 pen none 2 166 1710288864
+stroke 39 2 circle sideways 1 166 2341996712
+stroke 39 3 fill none 4 166 1135449035
+stroke 39 4 fill none 3 162 3532234539
+stroke 39 5 fill four 4 166 1135449035
+stroke 39 6 line sideways 3 174 2248860794
+stroke 39 7 pen four 3 174 803898486
+stroke 39 8 pen none 2 177 2261791270
+stroke 39 9 line none 3 177 2317782020
+stroke 39 10 eraser none 4 177 1065922737
+stroke 39 11 pen eight 3 177 2710037070
+stroke 39 12 fill both 3 177 2679103918
+stroke 39 13 eraser sideways 3 177 2949327551
+stroke 40 0 rectangle both 4 1050 3387860228
+stroke 40 1 fill none 1 1050 3387860228
+stroke 40 2 circle sideways 3 1057 840844904
+stroke 40 3 eraser four 0 1057 840844904
+stroke 40 4 fill sideways 4 1057 840844904
+stroke 40 5 circle eight 3 1057 52519280
+stroke 40 6 eraser eight 5 1057 2289707079
+stroke 40 7 fill both 0 1057 2289707079
+stroke 40 8 line none 2 1057 18529774
+stroke 40 9 rectangle four 0 1057 18529774
+stroke 40 10 rectangle four 5 1057 730607156
+stroke 40 11 pen four 3 1057 4182528858
+stroke 40 12 rectangle both 3 1057 2509151214
+stroke 40 13 pen both 5 1057 1421791852
+stroke 41 0 rectangle eight 1 616 3163944924
+stroke 41 1 circle eight 0 616 3163944924
+stroke 41 2 fill eight 1 606 338586159
+stroke 41 3 circle both 2 616 2831360130
+stroke 41 4 eraser eight 2 616 1899836731
+stroke 41 5 rectangle none 4 608 4175316422
+stroke 41 6 line none 4 608 4227388307
+stroke 41 7 line none 3 608 255592662
+stroke 41 8 circle none 3 616 1631170413
+stroke 41 9 line both 4 616 1631170413
+stroke 41 10 circle both 2 616 982199044
+stroke 41 11 pen eight 3 616 3096451094
+stroke 41 12 eraser four 0 616 3096451094
+stroke 41 13 circle sideways 1 616 1816845074
+stroke 42 0 rectangle four 5 286 354796938
+stroke 42 1 line none 0 286 354796938
+stroke 42 2 eraser four 0 286 354796938
+stroke 42 3 rectangle four 4 296 3964048654
+stroke 42 4 eraser both 5 296 106511614
+stroke 42 5 eraser eight 5 296 1481368610
+stroke 42 6 rectangle sideways 5 296 2083766368
+stroke 42 7 eraser none 0 296 2083766368
+stroke 42 8 line none 4 296 594166068
+stroke 42 9 fill none 5 296 594166068
+stroke 42 10 pen sideways 1 296 333625822
+stroke 42 11 line sideways 1 296 2871893993
+stroke 42 12 eraser both 5 296 1308728321
+stroke 42 13 rectangle eight 3 296 3642924446
+stroke 43 0 fill none 2 78 1154865049
+stroke 43 1 rectangle eight 4 78 3920661618
+stroke 43 2 rectangle four 5 86 3747513021
+stroke 43 3 line none 3 86 595478380
+stroke 43 4 fill both 4 79 740330493
+stroke 43 5 circle eight 2 79 3693324032
+stroke 43 6 rectangle none 3 79 64657209
+stroke 43 7 rectangle eight 4 71 1612407522
+stroke 43 8 line sideways 4 81 3410500301
+stroke 43 9 eraser eight 3 81 379466377
+stroke 43 10 fill sideways 1 81 379466377
+stroke 43 11 line eight 4 81 3500449742
+stroke 43 12 line four 4 81 1302515736
+stroke 43 13 eraser both 0 81 1302515736
+stroke 44 0 eraser both 1 177 2920933378
+stroke 44 1 rectangle four 3 177 2920933378
+stroke 44 2 pen both 4 177 3162611122
+stroke 44 3 line none 2 177 2013994696
+stroke 44 4 pen both 2 167 3283749966
+stroke 44 5 eraser four 3 167 4135661747
+stroke 44 6 line both 3 170 2968490324
+stroke 44 7 eraser both 5 170 1343672717
+stroke 44 8 fill both 2 170 1271272997
+stroke 44 9 rectangle four 5 180 374301611
+stroke 44 10 pen both 5 187 3169415166
+stroke 44 11 circle four 2 187 931489919
+stroke 44 12 rectangle none 5 187 1284341163
+stroke 44 13 rectangle none 1 187 1284341163
+stroke 45 0 fill both 2 88 1648417028
+stroke 45 1 pen sideways 4 88 4167493303
+stroke 45 2 pen both 0 88 4167493303
+stroke 45 3 eraser sideways 5 88 221348712
+stroke 45 4 rectangle both 5 95 1313580810
+stroke 45 5 eraser sideways 5 95 4248450726
+stroke 45 6 line sideways 4 95 3685325933
+stroke 45 7 circle both 4 95 1124560749
+stroke 45 8 circle eight 1 103 2001621446
+stroke 45 9 rectangle four 5 103 2001621446
+stroke 45 10 circle eight 2 78 3717820381
+stroke 45 11 rectangle four 4 81 1328146219
+stroke 45 12 line four 5 81 3090706685
+stroke 45 13 pen sideways 0 81 3090706685
+stroke 46 0 rectangle sideways 1 169 1936369848
+stroke 46 1 line sideways 5 172 136663631
+stroke 46 2 rectangle none 0 172 136663631
+stroke 46 3 eraser eight 5 159 146383036
+stroke 46 4 line four 5 159 146383036
+stroke 46 5 line four 1 169 4247350625
+stroke 46 6 line sideways 3 169 3881447243
+stroke 46 7 eraser both 1 169 3881447243
+stroke 46 8 fill sideways 5 177 93595566
+stroke 46 9 line eight 5 177 2672169132
+stroke 46 10 eraser sideways 1 177 1463493522
+stroke 46 11 eraser sideways 4 177 4074967019
+stroke 46 12 eraser eight 3 177 322899084
+stroke 46 13 eraser eight 4 167 1354236219
+stroke 47 0 fill both 0 69 2222496063
+stroke 47 1 eraser four 0 69 2222496063
+stroke 47 2 pen none 3 78 1259613039
+stroke 47 3 fill both 0 78 1259613039
+stroke 47 4 eraser both 2 78 4273168265
+stroke 47 5 eraser both 4 78 4259699440
+stroke 47 6 circle four 5 81 431791593
+stroke 47 7 rectangle eight 3 71 2870433975
+stroke 47 8 line both 0 71 2870433975
+stroke 47 9 pen none 0 71 2870433975
+stroke 47 10 rectangle eight 3 81 1045245357
+stroke 47 11 pen none 5 91 810865642
+stroke 47 12 rectangle none 1 91 292773857
+stroke 47 13 eraser both 1 91 1493785085
+stroke 48 0 fill eight 5 159 2717019538
+stroke 48 1 rectangle four 0 159 2717019538
+stroke 48 2 fill four 5 159 2717019538
+stroke 48 3 pen eight 1 166 381687400
+stroke 48 4 pen eight 3 169 3892113354
+stroke 48 5 circle none 4 169 3633657210
+stroke 48 6 line four 0 169 3633657210
+stroke 48 7 eraser none 4 169 1075960008
+stroke 48 8 rectangle none 0 169 1075960008
+stroke 48 9 line four 2 169 1075960008
+stroke 48 10 circle sideways 1 179 705999003
+stroke 48 11 line sideways 2 179 902883487
+stroke 48 12 circle both 4 179 902883487
+stroke 48 13 eraser eight 1 179 2252270524
+stroke 49 0 fill both 1 78 392572313
+stroke 49 1 line eight 5 86 1362467964
+stroke 49 2 fill sideways 4 93 2833913668
+stroke 49 3 rectangle eight 4 83 2184484522
+stroke 49 4 fill none 2 83 2184484522
+stroke 49 5 pen none 1 86 3313638
+stroke 49 6 fill four 4 89 3322592272
+stroke 49 7 eraser four 3 89 3971958776
+stroke 49 8 fill sideways 3 89 2913760828
+stroke 49 9 circle four 0 89 2913760828
+stroke 49 10 fill sideways 1 96 125568812
+stroke 49 11 eraser four 4 93 3978176479
+stroke 49 12 line both 4 96 1908890386
+stroke 49 13 eraser four 1 96 1908890386
+stroke 50 0 eraser four 1 78 3108173271
+stroke 50 1 pen four 0 78 3108173271
+stroke 50 2 rectangle four 1 78 269750627
+stroke 50 3 pen sideways 3 85 2429079809
+stroke 50 4 pen both 0 85 2429079809
+stroke 50 5 pen sideways 1 93 2762262053
+stroke 50 6 pen sideways 0 93 2762262053
+stroke 50 7 line four 4 93 2627193951
+stroke 50 8 line both 0 93 2627193951
+stroke 50 9 fill sideways 5 93 2627193951
+stroke 50 10 line eight 2 93 2627193951
+stroke 50 11 eraser sideways 1 93 1436036393
+stroke 50 12 fill four 3 93 986821009
+stroke 50 13 circle eight 4 93 937109498
+stroke 51 0 line four 1 264 4062608386
+stroke 51 1 rectangle sideways 4 264 3384077855
+stroke 51 2 fill none 1 271 2394970847
+stroke 51 3 fill eight 2 271 1883788804
+stroke 51 4 eraser eight 1 271 3185772030
+stroke 51 5 line none 1 271 3185772030
+stroke 51 6 circle four 0 271 3185772030
+stroke 51 7 pen eight 2 281 4283684040
+stroke 51 8 eraser both 0 281 4283684040
+stroke 51 9 eraser both 0 281 4283684040
+stroke 51 10 circle sideways 5 281 2103937324
+stroke 51 11 rectangle both 0 281 2103937324
+stroke 51 12 circle sideways 5 281 3738256004
+stroke 51 13 eraser both 2 281 1162255215
+stroke 52 0 line sideways 1 177 1523688829
+stroke 52 1 pen sideways 5 177 1081309155
+stroke 52 2 line both 5 177 969067711
+stroke 52 3 eraser both 5 177 1479795259
+stroke 52 4 rectangle none 2 180 589359633
+stroke 52 5 rectangle both 1 180 589359633
+stroke 52 6 circle none 4 180 589359633
+stroke 52 7 pen both 1 180 3971973700
+stroke 52 8 line both 5 180 2277257201
+stroke 52 9 line eight 3 180 52047803
+stroke 52 10 fill both 1 177 2944006036
+stroke 52 11 circle both 2 177 3624090291
+stroke 52 12 pen eight 5 167 3720840099
+stroke 52 13 pen both 3 164 1875781751
+stroke 53 0 circle four 5 606 2212531747
+stroke 53 1 pen sideways 2 606 3757035181
+stroke 53 2 eraser four 0 606 3757035181
+stroke 53 3 rectangle four 4 606 3757035181
+stroke 53 4 rectangle none 3 609 3549335347
+stroke 53 5 eraser none 1 609 3549335347
+stroke 53 6 eraser eight 4 609 3431246316
+stroke 53 7 pen none 2 609 4101551513
+stroke 53 8 fill eight 3 609 2441475495
+stroke 53 9 pen four 2 609 1350157665
+stroke 53 10 pen eight 5 619 2825518039
+stroke 53 11 line eight 1 619 2131736607
+stroke 53 12 circle none 1 619 4205230869
+stroke 53 13 eraser sideways 5 619 2558287801
+stroke 54 0 rectangle both 3 78 2568430465
+stroke 54 1 pen four 0 78 2568430465
+stroke 54 2 rectangle eight 3 85 291349545
+stroke 54 3 fill eight 1 86 2682928580
+stroke 54 4 line sideways 2 86 2682928580
+stroke 54 5 fill sideways 5 86 3313660836
+stroke 54 6 rectangle both 3 86 1489231288
+stroke 54 7 eraser none 0 86 1489231288
+stroke 54 8 eraser both 5 86 10207384
+stroke 54 9 circle both 3 83 1680459674
+stroke 54 10 pen sideways 5 83 3856048030
+stroke 54 11 fill eight 5 83 2219935526
+stroke 54 12 pen four 0 83 2219935526
+stroke 54 13 pen sideways 4 93 965663445
+stroke 55 0 line four 5 1030 3809147276
+stroke 55 1 pen four 0 1030 3809147276
+stroke 55 2 line four 5 1036 795229388
+stroke 55 3 rectangle none 1 1039 3904508158
+stroke 55 4 rectangle sideways 0 1039 3904508158
+stroke 55 5 pen both 5 1049 2066218322
+stroke 55 6 circle both 4 1059 1971986543
+stroke 55 7 rectangle four 2 1059 398729073
+stroke 55 8 line none 1 1067 1052404910
+stroke 55 9 line sideways 1 1067 1062722664
+stroke 55 10 circle four 4 1067 3042245408
+stroke 55 11 line none 4 1067 3042245408
+stroke 55 12 eraser eight 2 1067 3535955220
+stroke 55 13 eraser four 1 1067 3535955220
+stroke 56 0 fill both 4 152 3488110946
+stroke 56 1 line sideways 5 152 3488110946
+stroke 56 2 pen none 5 162 4293730904
+stroke 56 3 circle eight 4 162 3050109107
+stroke 56 4 circle both 5 162 3914961773
+stroke 56 5 circle sideways 2 170 1099406552
+stroke 56 6 rectangle eight 5 180 3724797338
+stroke 56 7 circle both 3 187 2986559623
+stroke 56 8 rectangle eight 1 187 128838613
+stroke 56 9 line four 0 187 128838613
+stroke 56 10 rectangle four 5 187 2493636171
+stroke 56 11 fill both 0 187 2493636171
+stroke 56 12 eraser four 2 187 1816815236
+stroke 56 13 fill both 4 187 1816815236
+stroke 57 0 eraser both 1 150 2091859570
+stroke 57 1 circle four 3 156 2481649730
+stroke 57 2 circle none 5 159 3170555430
+stroke 57 3 line none 3 169 119515793
+stroke 57 4 pen four 3 169 119515793
+stroke 57 5 line four 4 169 1152820909
+stroke 57 6 circle both 3 179 2245395499
+stroke 57 7 line none 4 179 2245395499
+stroke 57 8 rectangle none 5 179 1475183838
+stroke 57 9 line both 1 179 3135395772
+stroke 57 10 line sideways 2 179 1666989692
+stroke 57 11 rectangle both 5 179 3612318816
+stroke 57 12 line sideways 3 179 1841180058
+stroke 57 13 fill four 5 169 2713717900
+stroke 58 0 rectangle four 5 1039 3610637361
+stroke 58 1 rectangle sideways 1 1039 596850460
+stroke 58 2 eraser none 3 1039 1891438912
+stroke 58 3 circle four 5 1049 1158062567
+stroke 58 4 circle none 3 1056 290046457
+stroke 58 5 fill none 2 1056 2862202757
+stroke 58 6 rectangle none 0 1056 2862202757
+stroke 58 7 fill sideways 3 1059 895121472
+stroke 58 8 pen sideways 1 1059 296872362
+stroke 58 9 fill four 4 1059 634521945
+stroke 58 10 rectangle none 3 1059 471416144
+stroke 58 11 pen none 4 1059 1522708411
+stroke 58 12 fill eight 1 1059 474206174
+stroke 58 13 pen none 2 1059 3812187389
+stroke 59 0 rectangle four 5 1039 885968884
+stroke 59 1 line four 1 1042 780055658
+stroke 59 2 line sideways 0 1042 780055658
+stroke 59 3 circle eight 0 1042 780055658
+stroke 59 4 eraser none 4 1042 780055658
+stroke 59 5 eraser eight 0 1042 780055658
+stroke 59 6 fill eight 2 1052 3797037363
+stroke 59 7 rectangle four 0 1052 3797037363
+stroke 59 8 circle sideways 2 1052 243365931
+stroke 59 9 eraser sideways 2 1052 2128314865
+stroke 59 10 rectangle none 5 1052 2128314865
+stroke 59 11 pen sideways 2 1052 2128314865
+stroke 59 12 line none 5 1052 2128314865
+stroke 59 13 fill both 4 1042 2612375264
+few pen 177 1882234034 184 509274805 184 2280870202 184 1714610926 184 2289278063
+few eraser 177 1882234034 177 3550968751 177 773689423 177 2138707322 177 892354513
+few fill 177 1882234034 184 4006288106 176 109790269 184 3293227093 184 3293227093
+few line 177 1882234034 184 509274805 184 2280870202 184 1714610926 184 2289278063
+few rectangle 177 1882234034 184 509274805 184 2280870202 184 3921208900 184 2289278063
+few circle 177 1882234034 184 509274805 184 2280870202 184 336429340 184 2289278063
+small 0 0 []  | 0 []  | 0 []  | 0 []  | 0 []  | 0 [] 
+small 1 1 ["@wet"] a | 1 [] . | 1 ["@wet"] a | 1 ["@wet"] a | 1 ["@wet"] a | 1 ["@wet"] a
+small 2 2 ["@wet"] aaaa | 2 [] .... | 2 ["@wet"] aaaa | 2 ["@wet"] aaaa | 2 ["@wet"] aaaa | 2 ["@wet"] aaaa

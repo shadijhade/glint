@@ -1,0 +1,2801 @@
+alike unnamed unnamed	1.000000000000
+alike unnamed bay	0.552917685565
+alike unnamed ember	0.623210399562
+alike unnamed den	0.564765559769
+alike unnamed ship	0.701980185565
+alike unnamed raft	0.668210399562
+alike unnamed port	0.426621411022
+alike unnamed dock	0.509153226465
+alike unnamed gray	0.788997813665
+alike unnamed terminal	0.320986582171
+alike unnamed shelf	0.261097136333
+alike unnamed odd	0.645242350851
+alike unnamed poster	0.296286413301
+alike unnamed olive	0.668466934102
+alike unnamed moss	0.780795967051
+alike unnamed plain	1.000000000000
+alike unnamed harbor	0.449462366209
+alike unnamed night	0.835260607273
+alike unnamed open	0.393212366209
+alike unnamed every	0.609728375361
+alike unnamed dunes	0.912812500000
+alike unnamed levels	0.523200687094
+alike unnamed mixed	0.695442880090
+alike unnamed morning	0.365930265027
+alike unnamed noon	0.280500408867
+alike unnamed evening	0.329590195485
+alike unnamed late	0.386907861247
+alike unnamed arms	0.350504666437
+alike unnamed house	0.366352505851
+alike unnamed any1	0.177170309175
+alike unnamed any2	0.546704732128
+alike unnamed any3	0.572781250000
+alike unnamed any4	0.503191489362
+alike bay bay	1.000000000000
+alike bay ember	0.464986800015
+alike bay den	0.325656766696
+alike bay ship	0.811562500000
+alike bay raft	0.464986800015
+alike bay port	0.371547287496
+alike bay dock	0.436367982245
+alike bay gray	0.568641506197
+alike bay terminal	0.204368117009
+alike bay shelf	0.165041450754
+alike bay odd	0.389576375373
+alike bay poster	0.218114310760
+alike bay olive	0.429318990738
+alike bay moss	0.399838228861
+alike bay plain	0.552917685565
+alike bay harbor	0.474257269668
+alike bay night	0.517535409095
+alike bay open	0.451757269668
+alike bay every	0.542577231188
+alike bay dunes	0.550105185565
+alike bay levels	0.382310187201
+alike bay mixed	0.338481692421
+alike bay morning	0.307090266664
+alike bay noon	0.366932994339
+alike bay evening	0.278348791551
+alike bay late	0.420470410187
+alike bay arms	0.358455388844
+alike bay house	0.402595585838
+alike bay any1	0.057417378175
+alike bay any2	0.369947899520
+alike bay any3	0.381102904146
+alike bay any4	0.351673956346
+alike ember ember	1.000000000000
+alike ember den	0.239173925629
+alike ember ship	0.445299300015
+alike ember raft	0.876250000000
+alike ember port	0.420585252180
+alike ember dock	0.094397837945
+alike ember gray	0.167522837945
+alike ember terminal	0.340226584839
+alike ember shelf	0.322730493436
+alike ember odd	0.440397899562
+alike ember poster	0.101771094538
+alike ember olive	0.509603161737
+alike ember moss	0.453353161737
+alike ember plain	0.623210399562
+alike ember harbor	0.409245119437
+alike ember night	0.614006240401
+alike ember open	0.352995119437
+alike ember every	0.391357289165
+alike ember dunes	0.620397899562
+alike ember levels	0.057841970880
+alike ember mixed	0.356932024409
+alike ember morning	0.026282239755
+alike ember noon	0.000000000000
+alike ember evening	0.359722062040
+alike ember late	0.375141532120
+alike ember arms	0.386037820642
+alike ember house	0.402768708167
+alike ember any1	0.016881632935
+alike ember any2	0.381879566491
+alike ember any3	0.440397899562
+alike ember any4	0.016881632935
+alike den den	1.000000000000
+alike den ship	0.474719266696
+alike den raft	0.284173925629
+alike den port	0.256429686096
+alike den dock	0.380705304209
+alike den gray	0.603054031296
+alike den terminal	0.149645559987
+alike den shelf	0.195616964891
+alike den odd	0.298025666504
+alike den poster	0.181412588884
+alike den olive	0.358310242750
+alike den moss	0.486015559769
+alike den plain	0.564765559769
+alike den harbor	0.380390653336
+alike den night	0.494299534280
+alike den open	0.380390653336
+alike den every	0.379681359026
+alike den dunes	0.477578059769
+alike den levels	0.306302989821
+alike den mixed	0.406418440018
+alike den morning	0.221393227602
+alike den noon	0.199755628126
+alike den evening	0.117883186315
+alike den late	0.144011968695
+alike den arms	0.332948185541
+alike den house	0.262361190893
+alike den any1	0.072507107623
+alike den any2	0.240325533039
+alike den any3	0.174183392376
+alike den any4	0.180457049131
+alike ship ship	1.000000000000
+alike ship raft	0.529674300015
+alike ship port	0.371547287496
+alike ship dock	0.467305482245
+alike ship gray	0.717704006197
+alike ship terminal	0.266243117009
+alike ship shelf	0.165041450754
+alike ship odd	0.434576375373
+alike ship poster	0.218114310760
+alike ship olive	0.494006490738
+alike ship moss	0.548900728861
+alike ship plain	0.701980185565
+alike ship harbor	0.538944769668
+alike ship night	0.666597909095
+alike ship open	0.482694769668
+alike ship every	0.522889731188
+alike ship dunes	0.614792685565
+alike ship levels	0.382310187201
+alike ship mixed	0.487544192421
+alike ship morning	0.307090266664
+alike ship noon	0.366932994339
+alike ship evening	0.278348791551
+alike ship late	0.420470410187
+alike ship arms	0.358455388844
+alike ship house	0.402595585838
+alike ship any1	0.057417378175
+alike ship any2	0.369947899520
+alike ship any3	0.381102904146
+alike ship any4	0.351673956346
+alike raft raft	1.000000000000
+alike raft port	0.420585252180
+alike raft dock	0.198460337945
+alike raft gray	0.212522837945
+alike raft terminal	0.224914084839
+alike raft shelf	0.322730493436
+alike raft odd	0.485397899562
+alike raft poster	0.101771094538
+alike raft olive	0.554603161737
+alike raft moss	0.498353161737
+alike raft plain	0.668210399562
+alike raft harbor	0.473932619437
+alike raft night	0.659006240401
+alike raft open	0.417682619437
+alike raft every	0.360419789165
+alike raft dunes	0.665397899562
+alike raft levels	0.057841970880
+alike raft mixed	0.401932024409
+alike raft morning	0.026282239755
+alike raft noon	0.000000000000
+alike raft evening	0.359722062040
+alike raft late	0.375141532120
+alike raft arms	0.386037820642
+alike raft house	0.394893708167
+alike raft any1	0.016881632935
+alike raft any2	0.381879566491
+alike raft any3	0.440397899562
+alike raft any4	0.016881632935
+alike port port	1.000000000000
+alike port dock	0.405389792835
+alike port gray	0.463375524516
+alike port terminal	0.205697233370
+alike port shelf	0.255269879522
+alike port odd	0.394372917248
+alike port poster	0.254063391555
+alike port olive	0.374173941752
+alike port moss	0.396001556026
+alike port plain	0.426621411022
+alike port harbor	0.350386419940
+alike port night	0.483982575221
+alike port open	0.350386419940
+alike port every	0.373637063706
+alike port dunes	0.395683911022
+alike port levels	0.406766404403
+alike port mixed	0.219271520330
+alike port morning	0.416977812619
+alike port noon	0.256623515412
+alike port evening	0.334348615985
+alike port late	0.384149585740
+alike port arms	0.401717210258
+alike port house	0.406768485410
+alike port any1	0.103061892285
+alike port any2	0.383766028107
+alike port any3	0.373538651746
+alike port any4	0.386690382377
+alike dock dock	1.000000000000
+alike dock gray	0.510910133329
+alike dock terminal	0.008069466629
+alike dock shelf	0.139963176546
+alike dock odd	0.400456344684
+alike dock poster	0.237907681319
+alike dock olive	0.101554155216
+alike dock moss	0.399465726465
+alike dock plain	0.509153226465
+alike dock harbor	0.386157352724
+alike dock night	0.150647837945
+alike dock open	0.425532352724
+alike dock every	0.380024712135
+alike dock dunes	0.506340726465
+alike dock levels	0.383009224498
+alike dock mixed	0.313025708430
+alike dock morning	0.307501149816
+alike dock noon	0.281263099184
+alike dock evening	0.038753097588
+alike dock late	0.038022307693
+alike dock arms	0.461664395185
+alike dock house	0.393340992396
+alike dock any1	0.075778367288
+alike dock any2	0.372501134375
+alike dock any3	0.040960337945
+alike dock any4	0.352657215827
+alike gray gray	1.000000000000
+alike gray terminal	0.053069466629
+alike gray shelf	0.197099973931
+alike gray odd	0.521728646862
+alike gray poster	0.221488137027
+alike gray olive	0.271585337945
+alike gray moss	0.653997813665
+alike gray plain	0.788997813665
+alike gray harbor	0.534269198494
+alike gray night	0.434710337945
+alike gray open	0.478019198494
+alike gray every	0.611854956247
+alike gray dunes	0.701810313665
+alike gray levels	0.387050594426
+alike gray mixed	0.589861661398
+alike gray morning	0.386177194911
+alike gray noon	0.359557368052
+alike gray evening	0.038753097588
+alike gray late	0.038022307693
+alike gray arms	0.444424161942
+alike gray house	0.439321621119
+alike gray any1	0.067348132952
+alike gray any2	0.401216671186
+alike gray any3	0.040960337945
+alike gray any4	0.348439303027
+alike terminal terminal	1.000000000000
+alike terminal shelf	0.138226029933
+alike terminal odd	0.219736582171
+alike terminal poster	0.025374091148
+alike terminal olive	0.221166078793
+alike terminal moss	0.226791078793
+alike terminal plain	0.320986582171
+alike terminal harbor	0.181726468881
+alike terminal night	0.379991712630
+alike terminal open	0.181726468881
+alike terminal every	0.215280236115
+alike terminal dunes	0.233799082171
+alike terminal levels	0.029163216629
+alike terminal mixed	0.193650798084
+alike terminal morning	0.000000000000
+alike terminal noon	0.000000000000
+alike terminal evening	0.072462997084
+alike terminal late	0.202577703534
+alike terminal arms	0.306562032687
+alike terminal house	0.253902965100
+alike terminal any1	0.000000000000
+alike terminal any2	0.225239714868
+alike terminal any3	0.219736582171
+alike terminal any4	0.000000000000
+alike shelf shelf	1.000000000000
+alike shelf odd	0.186595627897
+alike shelf poster	0.120933052372
+alike shelf olive	0.293146854403
+alike shelf moss	0.209649836774
+alike shelf plain	0.261097136333
+alike shelf harbor	0.187125186942
+alike shelf night	0.403501682346
+alike shelf open	0.187125186942
+alike shelf every	0.158967403481
+alike shelf dunes	0.190784636333
+alike shelf levels	0.134951702920
+alike shelf mixed	0.151154631229
+alike shelf morning	0.179053255603
+alike shelf noon	0.066673609228
+alike shelf evening	0.259203715213
+alike shelf late	0.223572301408
+alike shelf arms	0.232281699994
+alike shelf house	0.213460959351
+alike shelf any1	0.093914416581
+alike shelf any2	0.194584922294
+alike shelf any3	0.255416453521
+alike shelf any4	0.079344308507
+alike odd odd	1.000000000000
+alike odd poster	0.302527084293
+alike odd olive	0.429404434102
+alike odd moss	0.482288317902
+alike odd plain	0.645242350851
+alike odd harbor	0.380266923767
+alike odd night	0.511823107273
+alike odd open	0.352141923767
+alike odd every	0.454481513565
+alike odd dunes	0.642429850851
+alike odd levels	0.454381383478
+alike odd mixed	0.341807112974
+alike odd morning	0.339585327465
+alike odd noon	0.259833092823
+alike odd evening	0.329590195485
+alike odd late	0.386907861247
+alike odd arms	0.350857078882
+alike odd house	0.366038466589
+alike odd any1	0.117676689173
+alike odd any2	0.427915832979
+alike odd any3	0.550000000000
+alike odd any4	0.440551191064
+alike poster poster	1.000000000000
+alike poster olive	0.055230599897
+alike poster moss	0.296286413301
+alike poster plain	0.296286413301
+alike poster harbor	0.212638120856
+alike poster night	0.059978839187
+alike poster open	0.212638120856
+alike poster every	0.210334691675
+alike poster dunes	0.296286413301
+alike poster levels	0.290282520881
+alike poster mixed	0.199204276231
+alike poster morning	0.182324977921
+alike poster noon	0.104898949676
+alike poster evening	0.075602492638
+alike poster late	0.056368142194
+alike poster arms	0.236292518766
+alike poster house	0.196842490922
+alike poster any1	0.116735580761
+alike poster any2	0.293561899284
+alike poster any3	0.114317073789
+alike poster any4	0.249477902662
+alike olive olive	1.000000000000
+alike olive moss	0.839687500000
+alike olive plain	0.668466934102
+alike olive harbor	0.341224587819
+alike olive night	0.671443354729
+alike olive open	0.307474587819
+alike olive every	0.431778276710
+alike olive dunes	0.665654434102
+alike olive levels	0.040960337945
+alike olive mixed	0.457122913312
+alike olive morning	0.026282239755
+alike olive noon	0.104062500000
+alike olive evening	0.297243418198
+alike olive late	0.306258346903
+alike olive arms	0.369693239902
+alike olive house	0.358133576462
+alike olive any1	0.000000000000
+alike olive any2	0.339675081012
+alike olive any3	0.381591934102
+alike olive any4	0.000000000000
+alike moss moss	1.000000000000
+alike moss plain	0.780795967051
+alike moss harbor	0.375746910830
+alike moss night	0.699568354729
+alike moss open	0.341996910830
+alike moss every	0.517637197057
+alike moss dunes	0.693608467051
+alike moss levels	0.523200687094
+alike moss mixed	0.561177946216
+alike moss morning	0.349899015027
+alike moss noon	0.260812908867
+alike moss evening	0.297243418198
+alike moss late	0.306258346903
+alike moss arms	0.368730772855
+alike moss house	0.373937502613
+alike moss any1	0.177170309175
+alike moss any2	0.554370274606
+alike moss any3	0.381591934102
+alike moss any4	0.503191489362
+alike plain plain	1.000000000000
+alike plain harbor	0.449462366209
+alike plain night	0.835260607273
+alike plain open	0.393212366209
+alike plain every	0.609728375361
+alike plain dunes	0.912812500000
+alike plain levels	0.523200687094
+alike plain mixed	0.695442880090
+alike plain morning	0.365930265027
+alike plain noon	0.280500408867
+alike plain evening	0.329590195485
+alike plain late	0.386907861247
+alike plain arms	0.350504666437
+alike plain house	0.366352505851
+alike plain any1	0.177170309175
+alike plain any2	0.546704732128
+alike plain any3	0.572781250000
+alike plain any4	0.503191489362
+alike harbor harbor	1.000000000000
+alike harbor night	0.416650612822
+alike harbor open	0.943750000000
+alike harbor every	0.420940480634
+alike harbor dunes	0.446649866209
+alike harbor levels	0.361365852313
+alike harbor mixed	0.270858415995
+alike harbor morning	0.300373155497
+alike harbor noon	0.329285512426
+alike harbor evening	0.240607711591
+alike harbor late	0.382973878129
+alike harbor arms	0.322996544884
+alike harbor house	0.362759114327
+alike harbor any1	0.066867813137
+alike harbor any2	0.334046269952
+alike harbor any3	0.336780498577
+alike harbor any4	0.329710723203
+alike night night	1.000000000000
+alike night open	0.360400612822
+alike night every	0.583176464634
+alike night dunes	0.748073107273
+alike night levels	0.047991587945
+alike night mixed	0.600208360347
+alike night morning	0.042313489755
+alike night noon	0.019687500000
+alike night evening	0.290377131324
+alike night late	0.366718168042
+alike night arms	0.442106404745
+alike night house	0.457814777009
+alike night any1	0.000000000000
+alike night any2	0.481916446768
+alike night any3	0.408041857273
+alike night any4	0.000000000000
+alike open open	1.000000000000
+alike open every	0.420940480634
+alike open dunes	0.390399866209
+alike open levels	0.361365852313
+alike open mixed	0.214608415995
+alike open morning	0.324841905497
+alike open noon	0.357410512426
+alike open evening	0.254670211591
+alike open late	0.390005128129
+alike open arms	0.322996544884
+alike open house	0.362759114327
+alike open any1	0.066867813137
+alike open any2	0.334046269952
+alike open any3	0.336780498577
+alike open any4	0.329710723203
+alike every every	1.000000000000
+alike every dunes	0.522540875361
+alike every levels	0.368888398398
+alike every mixed	0.392139381342
+alike every morning	0.287352640893
+alike every noon	0.323051336552
+alike every evening	0.260312621792
+alike every late	0.418169062845
+alike every arms	0.341062985109
+alike every house	0.382956779606
+alike every any1	0.047724086156
+alike every any2	0.364124632623
+alike every any3	0.407835633319
+alike every any4	0.343790751733
+alike dunes dunes	1.000000000000
+alike dunes levels	0.516169437094
+alike dunes mixed	0.608255380090
+alike dunes morning	0.368742765027
+alike dunes noon	0.283312908867
+alike dunes evening	0.329590195485
+alike dunes late	0.386907861247
+alike dunes arms	0.350504666437
+alike dunes house	0.366352505851
+alike dunes any1	0.177170309175
+alike dunes any2	0.459517232128
+alike dunes any3	0.550000000000
+alike dunes any4	0.503191489362
+alike levels levels	1.000000000000
+alike levels mixed	0.331543939708
+alike levels morning	0.370192687654
+alike levels noon	0.282981683708
+alike levels evening	0.043527530078
+alike levels late	0.038022307693
+alike levels arms	0.362001137206
+alike levels house	0.393367805233
+alike levels any1	0.179758242258
+alike levels any2	0.496336936087
+alike levels any3	0.090082527786
+alike levels any4	0.469360926455
+alike mixed mixed	1.000000000000
+alike mixed morning	0.227970642704
+alike mixed noon	0.146761797338
+alike mixed evening	0.098629681877
+alike mixed late	0.136241966580
+alike mixed arms	0.163878892829
+alike mixed house	0.162881323974
+alike mixed any1	0.120675750294
+alike mixed any2	0.328089425935
+alike mixed any3	0.191559031061
+alike mixed any4	0.275299468481
+alike morning morning	1.000000000000
+alike morning noon	0.650302099868
+alike morning evening	0.305975258506
+alike morning late	0.287304355891
+alike morning arms	0.298817516117
+alike morning house	0.309407947863
+alike morning any1	0.107288748221
+alike morning any2	0.338222572289
+alike morning any3	0.026282239755
+alike morning any4	0.320493667897
+alike noon noon	1.000000000000
+alike noon evening	0.251238292263
+alike noon late	0.287055162802
+alike noon arms	0.276988711715
+alike noon house	0.370738951269
+alike noon any1	0.061687015345
+alike noon any2	0.250809148485
+alike noon any3	0.000000000000
+alike noon any4	0.260812908867
+alike evening evening	1.000000000000
+alike evening late	0.519313308210
+alike evening arms	0.245829900531
+alike evening house	0.273740982338
+alike evening any1	0.004774432490
+alike evening any2	0.289144912113
+alike evening any3	0.329590195485
+alike evening any4	0.004774432490
+alike late late	1.000000000000
+alike late arms	0.314186658355
+alike late house	0.387244188572
+alike late any1	0.000000000000
+alike late any2	0.359728594790
+alike late any3	0.386907861247
+alike late any4	0.000000000000
+alike arms arms	1.000000000000
+alike arms house	0.824575922094
+alike arms any1	0.056115504952
+alike arms any2	0.336683567291
+alike arms any3	0.333241027065
+alike arms any4	0.327750464329
+alike house house	1.000000000000
+alike house any1	0.056401760506
+alike house any2	0.356787495509
+alike house any3	0.342963582938
+alike house any4	0.349452415180
+alike any1 any1	1.000000000000
+alike any1 any2	0.170852099650
+alike any1 any3	0.049122189841
+alike any1 any4	0.178446761174
+alike any2 any2	1.000000000000
+alike any2 any3	0.397468996055
+alike any2 any4	0.474194457562
+alike any3 any3	1.000000000000
+alike any3 any4	0.049122189841
+alike any4 any4	1.000000000000
+mix whole bay ember 50 colors+background+shapes+files+bars+text+stickers	{"glint":"theme","version":1,"name":"Bay","style":{"scene":"own","corners":"square","icons":"line","bar":"bottom","dark":{"window":"#171625","sheet":"#201d30","text":"#f3eaf3","accent":"#dd88d9 to #9dd181 at 90","pink":"#fa78ab","quiet":"#a6a4b6"},"drawings":{"scene":"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 20'><path fill='#3a1a22' d='M0 9h40v9z'/></svg>"},"light":{"window":"#e7e0ed to #f2e6dc at 120","sheet":"#fef7f8","text":"#292337","accent":"#9e48a1 to #b05a95 at 90","pink":"#db2871"}},"mode":"dark","headFont":"Georgia"}
+mix whole bay den 30 background+text	{"glint":"theme","version":1,"name":"Bay","style":{"corners":"round","icons":"glass","emblem":"own:boat","stickers":[{"draw":"own:boat","at":"bottom-end","x":20,"y":6,"size":60}],"pattern":"waves","light":{"window":"#9eb0a9 to #b4ab9e at 120","sheet":"#f7faf2","text":"#202034","accent":"#00718f","red":"#cc2f28"},"dark":{"window":"#181728","sheet":"#1d1f34","text":"#e3f2ed","accent":"#6dcadd","quiet":"#95b0b2","red":"#ef6e69"},"drawings":{"boat":"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 20'><path fill='#1f6fa8' d='M0 9h40v9z'/></svg>"}}}
+mix whole port dock 0 background+stickers	{"glint":"theme","version":1,"name":"Port","author":"Ada","about":"Ships in the evening","tags":["sea","evening"],"font":"Candara","headFont":"Impact","codeFont":"Consolas","textWeight":"semibold","stripes":true,"style":{"stickers":[{"draw":"own:boat","size":12},{"draw":"own:gull"}],"headCover":"scene","headWeight":"thin","headAlign":"center","head":"large","emblem":"own:boat-3","folderSign":"own:folder-music","barHides":["new","disk"],"tabs":"folder","backdropFx":"aurora","emitters":[{"draw":"own:gull","on":"head"}],"moods":{"music":{"headDrawing":"own:head-music"}},"scene":"own","light":{"window":"#f3e9dc","sheet":"#fffaf2","title":"#7a3b2e","text":"#2b1d12","accent":"#a8431f","folder":"#d99a3a","line":"#e0cdb4","weather":"leaves"},"dark":{"window":"#0c1420 to #1a1030 at 200","sheet":"#141c2a","head":"#24405a","toolbar":"#5a2440","text":"#e8edf5","accent":"#ffb454"},"drawings":{"head":"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 20'><path fill='#22405c' d='M0 9h40v9z'/></svg>","head-dark":"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 20'><path fill='#101d2c' d='M0 9h40v9z'/></svg>","folder-music":"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 20'><path fill='#b48f3c' d='M0 9h40v9z'/></svg>","boat":"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 20'><path fill='#665544' d='M0 9h40v9z'/></svg>","gull":"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 20'><path fill='#101010' d='M0 9h40v9z'/></svg>","scene-light":"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 20'><mask id='fade'><path fill='#ffffff' d='M0 0h40v20z'/></mask><g mask='url(#fade)'><path fill='#b9d9e6' d='M0 9h40v9z'/><path fill='#fff' d='M3 3h4v4z'/><path fill='#7a5' d='M1 1h1'/><path fill='@accent' d='M9 9h3v3z'/></g></svg>","boat-3":"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 20'><path fill='#b8562b' d='M0 9h40v9z'/></svg>","scene-dark":"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 20'><mask id='fade'><path fill='#ffffff' d='M0 0h40v20z'/></mask><g mask='url(#fade)'><path fill='#0a2630' d='M0 9h40v9z'/><path fill='#3a3a53' d='M3 3h4v4z'/><path fill='#030a00' d='M1 1h1'/><path fill='@accent' d='M9 9h3v3z'/></g></svg>"}}}
+mix whole dock port 70 bars+files	{"glint":"theme","version":1,"name":"Dock","headFont":"Arial Black","stripes":true,"style":{"emblem":"own:boat","folderSign":"own:folder-music","barHides":["new","disk"],"stickers":[{"draw":"own:boat-3","size":12},{"draw":"own:gull"}],"headWeight":"thin","sheet":"open","lines":"none","depth":"none","scene":"own","headCover":"scene","headAlign":"center","head":"large","tabs":"folder","light":{"window":"#f0ebdc","sheet":"#fffcf3","accent":"#955800 to #925900 at 45","weather":"leaves","title":"#a06e5a","text":"#000000","folder":"#e1a236","line":"#ded1be","patternColor":"#96745d"},"dark":{"window":"#051e22 to #0b1d37 at 200","accent":"#ecc23f","sheet":"#0e272e","head":"#16414f","toolbar":"#58272c","text":"#ebeef5","glow":"#e8d357 to #9dc641"},"drawings":{"boat":"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 20'><path fill='#b8562b' d='M0 9h40v9z'/></svg>","gull":"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 20'><path fill='#101010' d='M0 9h40v9z'/></svg>","scene-light":"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 20'><mask id='fade'><path fill='#ffffff' d='M0 0h40v20z'/></mask><g mask='url(#fade)'><path fill='#b9d9e6' d='M0 9h40v9z'/><path fill='#fff' d='M3 3h4v4z'/><path fill='#7a5' d='M1 1h1'/><path fill='@accent' d='M9 9h3v3z'/></g></svg>","head":"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 20'><path fill='#22405c' d='M0 9h40v9z'/></svg>","head-dark":"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 20'><path fill='#101d2c' d='M0 9h40v9z'/></svg>","folder-music":"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 20'><path fill='#b48f3c' d='M0 9h40v9z'/></svg>","boat-3":"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 20'><path fill='#665544' d='M0 9h40v9z'/></svg>","scene-dark":"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 20'><mask id='fade'><path fill='#ffffff' d='M0 0h40v20z'/></mask><g mask='url(#fade)'><path fill='#0a2630' d='M0 9h40v9z'/><path fill='#294051' d='M3 3h4v4z'/><path fill='#030a00' d='M1 1h1'/><path fill='@accent' d='M9 9h3v3z'/></g></svg>"}}}
+mix whole ship raft 0 bars+stickers+files	{"glint":"theme","version":1,"name":"Ship","font":"Corbel","style":{"corners":"round","emblem":"own:boat","rows":"ruled","light":{"window":"#d7e8ef to #f6efe2 at 120","sheet":"#fbfdff","text":"#17293b","accent":"#1f6fa8"},"dark":{"window":"#0d1c2b","sheet":"#12263a","text":"#e6f0f7","accent":"#7cc4ee","quiet":"#9fb4c4"},"drawings":{"boat":"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 20'><path fill='#ff5c7a' d='M0 9h40v9z'/></svg>"}}}
+mix whole raft poster 100 text	{"glint":"theme","version":1,"name":"Raft","mode":"light","headFont":"Impact","style":{"scene":"own","corners":"square","rows":"ruled","emblem":"own:boat","light":{"window":"#ffe600","sheet":"#fffbe0","text":"#000000","accent":"#ff2e63","head":"#111111","title":"#ff2e63"},"drawings":{"boat":"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 20'><path fill='#ff5c7a' d='M0 9h40v9z'/></svg>","scene":"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 20'><path fill='#3a1a22' d='M0 9h40v9z'/></svg>","scene-light":"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 20'><path fill='#e1b6be' d='M0 9h40v9z'/></svg>"},"headWeight":"thin"},"font":"Bahnschrift"}
+mix whole morning late 50 background+shapes	{"glint":"theme","version":1,"name":"Spring morning","mode":"dark","style":{"sheet":"open","seeThrough":100,"scene":"rooftops","sceneStrength":90,"weather":"rain","weatherStrength":55,"glowFrom":"own","glowShape":"lamp","glowStrength":50,"corners":"round","lines":"none","motion":"slow","head":"huge","headWeight":"thin","headChips":false,"headBand":false,"address":"pill","dark":{"window":"#20091f to #2c122d","sheet":"#250d26","panel":"#341832","text":"#eeeefc","quiet":"#b49aae","accent":"#e68ba7","folder":"#f6b26a","red":"#eb8f86","orange":"#efa06e","yellow":"#e7c05f","green":"#87cf92","teal":"#68d0c7","blue":"#8ab3f1","purple":"#b99de7","pink":"#e591b6","glow":"#d38689 to #c7a873 at 135"},"light":{"window":"#d2def9 to #fff0ef","sheet":"#eaeaf6","panel":"#fafafe","text":"#361338","quiet":"#6b5567","accent":"#943967","folder":"#e39c4f","red":"#cb504c","orange":"#b36a37","yellow":"#997823","green":"#458c53","teal":"#1d8b85","blue":"#437bd1","purple":"#8e64cd","pink":"#b75b88","glow":"#f6bec4 to #e2c79a at 135"}}}
+join whole ship raft bars	{"glint":"theme","version":1,"name":"Ship","font":"Corbel","style":{"corners":"round","emblem":"own:boat","folderSign":"own:boat-2","light":{"window":"#d7e8ef to #f6efe2 at 120","sheet":"#fbfdff","text":"#17293b","accent":"#1f6fa8"},"dark":{"window":"#0d1c2b","sheet":"#12263a","text":"#e6f0f7","accent":"#7cc4ee","quiet":"#9fb4c4"},"drawings":{"boat":"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 20'><path fill='#ff5c7a' d='M0 9h40v9z'/></svg>","boat-2":"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 20'><path fill='#1f6fa8' d='M0 9h40v9z'/></svg>"}}}
+join whole port dock stickers+files	{"glint":"theme","version":1,"name":"Port","author":"Ada","about":"Ships in the evening","tags":["sea","evening"],"font":"Candara","headFont":"Impact","codeFont":"Consolas","textWeight":"semibold","stripes":false,"backdrop":"solid","style":{"stickers":[{"draw":"own:boat","size":12},{"draw":"own:gull"}],"headCover":"scene","headWeight":"thin","headAlign":"center","head":"large","glowFrom":"own","emblem":"own:boat-3","folderSign":"own:boat","pattern":"own","patternStrength":80,"barHides":["new","disk"],"tabs":"folder","backdropFx":"aurora","emitters":[{"draw":"own:gull","on":"head"}],"moods":{"music":{"headDrawing":"own:head-music"}},"rows":"ruled","light":{"window":"#f3e9dc","sheet":"#fffaf2","title":"#7a3b2e","text":"#2b1d12","accent":"#a8431f","folder":"#d99a3a","patternColor":"#c9a27a","line":"#e0cdb4"},"dark":{"glow":"#ffcc66 to #99bb33","scene":"own","window":"#0c1420 to #1a1030 at 200","sheet":"#141c2a","head":"#24405a","toolbar":"#5a2440","text":"#e8edf5","accent":"#ffb454","weather":"stars"},"drawings":{"head":"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 20'><path fill='#22405c' d='M0 9h40v9z'/></svg>","head-dark":"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 20'><path fill='#101d2c' d='M0 9h40v9z'/></svg>","scene":"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 20'><mask id='fade'><path fill='#ffffff' d='M0 0h40v20z'/></mask><g mask='url(#fade)'><path fill='#b9d9e6' d='M0 9h40v9z'/><path fill='#fff' d='M3 3h4v4z'/><path fill='#7a5' d='M1 1h1'/><path fill='@accent' d='M9 9h3v3z'/></g></svg>","pattern-dark":"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 20'><path fill='#334455' d='M0 9h40v9z'/></svg>","boat":"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 20'><path fill='#665544' d='M0 9h40v9z'/></svg>","gull":"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 20'><path fill='#101010' d='M0 9h40v9z'/></svg>","boat-3":"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 20'><path fill='#b8562b' d='M0 9h40v9z'/></svg>"}}}
+mix unnamed unnamed 50 colors+shapes+bars+text	50:140502337
+mix unnamed bay 100 background+files+text+stickers	496:1942440886
+join unnamed bay background+files+bars+text	241:2125306414
+mix unnamed ember 1 colors+background+shapes+files+bars	592:682555843
+mix unnamed den 25 shapes+bars+stickers	264:1449058872
+join unnamed den shapes+bars+text+stickers	67:2397116442
+mix unnamed ship 49.9 colors+files	400:1871269768
+mix unnamed raft 63 background+shapes+files+bars+text	591:3599817510
+join unnamed raft background+shapes+files+text	245:3267979880
+mix unnamed port 75 colors+background+bars+text+stickers	2006:1876863039
+mix unnamed dock 99 files+text	491:931236809
+join unnamed dock files+text+stickers	431:2350020235
+mix unnamed gray 12.5 colors+shapes+files+bars+stickers	229:503526065
+mix unnamed terminal 88 background+bars	617:411746629
+join unnamed terminal background+text	134:57873448
+mix unnamed shelf 0 colors+background+shapes+stickers	181:1841602950
+mix unnamed odd 50 shapes+files+bars+text+stickers	233:3880316858
+join unnamed odd shapes+files+bars+stickers	103:748697952
+mix unnamed poster 100 colors+bars+text	411:3604051673
+mix unnamed olive 1 background+shapes+text+stickers	361:3426459201
+join unnamed olive background+shapes+bars	188:224930770
+mix unnamed moss 25 colors+background+files+bars	234:1373199367
+mix unnamed plain 49.9 bars+stickers	50:140502337
+join unnamed plain bars+stickers	50:140502337
+mix unnamed harbor 63 colors+shapes	400:2438379398
+mix unnamed night 75 background+files+bars+text	228:3800428586
+join unnamed night background+files	50:140502337
+mix unnamed open 99 colors+background+shapes+files+text+stickers	703:3028490611
+mix unnamed every 12.5 shapes+text	1198:3814009953
+join unnamed every shapes+stickers	50:140502337
+mix unnamed dunes 88 colors+files+bars+stickers	50:140502337
+mix unnamed levels 0 background+shapes+files	499:3035688886
+join unnamed levels background+shapes+files+bars+text+stickers	555:3310344616
+mix unnamed mixed 50 colors+background+stickers	623:3818676418
+mix unnamed morning 100 files+bars+text+stickers	469:423190246
+join unnamed morning files+bars+text	135:1222937608
+mix unnamed noon 1 colors+shapes+files+text	790:161904362
+mix unnamed evening 25 background+text+stickers	875:986596534
+join unnamed evening background+bars+text+stickers	358:3285106963
+mix unnamed late 49.9 colors+background+shapes+bars	995:69608472
+mix unnamed arms 63 shapes+files+stickers	7405:2707435919
+join unnamed arms shapes+files+text	3010:1923104060
+mix unnamed house 75 colors	664:3323963366
+mix unnamed any1 99 background+shapes+bars+text	1039:3376270944
+join unnamed any1 background+shapes+text+stickers	634:491010677
+mix unnamed any2 12.5 colors+background+files+text+stickers	1129:841830551
+mix unnamed any3 88 text	107:3770568158
+join unnamed any3 text	74:4284396128
+mix unnamed any4 0 colors+shapes+bars+stickers	419:724590368
+mix bay unnamed 50 background+files	507:1227568978
+join bay unnamed background+files+bars+stickers	287:2477998181
+mix bay bay 100 colors+background+shapes+files+bars+text	537:837907876
+mix bay ember 1 shapes+bars+text+stickers	406:1752043577
+join bay ember shapes+bars	533:2268761079
+mix bay den 25 colors+files+text	537:3237151311
+mix bay ship 49.9 background+shapes+files+bars+stickers	457:1758912132
+join bay ship background+shapes+files+stickers	457:1758912132
+mix bay raft 63 colors+background+bars	816:2293131630
+mix bay port 75 files+stickers	1439:3123844
+join bay port files	689:3001056758
+mix bay dock 99 colors+shapes+files+bars+text+stickers	905:816997782
+mix bay gray 12.5 background+bars+text	502:4143241036
+join bay gray background+stickers	449:1002173581
+mix bay terminal 88 colors+background+shapes+text+stickers	901:1037591067
+mix bay shelf 0 shapes+files+bars	662:1342882366
+join bay shelf shapes+files+bars+text+stickers	446:446880484
+mix bay odd 50 colors+bars+stickers	387:705534994
+mix bay poster 100 background+shapes	543:600007736
+join bay poster background+shapes+bars+text	804:2975410340
+mix bay olive 1 colors+background+files+bars+text	603:1332240935
+mix bay moss 25 bars+text+stickers	346:683254078
+join bay moss bars+text+stickers	301:2313472266
+mix bay plain 49.9 colors+shapes+text	503:2122114189
+mix bay harbor 63 background+files+bars+stickers	637:2060764377
+join bay harbor background+files+text	582:2180441789
+mix bay night 75 colors+background+shapes+files	503:49077498
+mix bay open 99 shapes+stickers	819:1025197883
+join bay open shapes+text+stickers	564:2362549617
+mix bay every 12.5 colors+files+bars+text+stickers	1283:3191463063
+mix bay dunes 88 background+shapes+files+text	508:1760163
+join bay dunes background+shapes+files+bars	504:147638357
+mix bay levels 0 colors+background+text+stickers	764:1082675608
+mix bay mixed 50 files+bars	929:2544193172
+join bay mixed files+bars+stickers	301:223163564
+mix bay morning 100 colors+shapes+files+stickers	627:4288853274
+mix bay noon 1 background	1150:1432632803
+join bay noon background+bars	787:576783807
+mix bay evening 25 colors+background+shapes+bars+text	1255:1186853446
+mix bay late 49.9 shapes+files+text+stickers	953:6431337
+join bay late shapes+files+stickers	493:641593641
+mix bay arms 63 colors+text	969:524770049
+mix bay house 75 background+shapes+bars+stickers	4385:2282492071
+join bay house background+shapes	641:72884227
+mix bay any1 99 colors+background+files	1125:2519771146
+mix bay any2 12.5 stickers	1022:286925009
+join bay any2 stickers	735:2989007240
+mix bay any3 88 colors+shapes+bars+text+stickers	692:3087430818
+mix bay any4 0 background+files+text	823:2102977334
+join bay any4 background+files+bars+text+stickers	855:1948601451
+mix ember unnamed 50 colors+background+shapes+files+bars+stickers	308:2006446682
+mix ember bay 100 shapes+bars	703:2341939038
+join ember bay shapes+bars+text	507:3435261379
+mix ember ember 1 colors+files+stickers	512:1612687166
+mix ember den 25 background+shapes+files+bars+text+stickers	369:1925321479
+join ember den background+shapes+files+text+stickers	235:228099109
+mix ember ship 49.9 colors+background+bars+text	533:2345139854
+mix ember raft 63 files+text+stickers	512:707313943
+join ember raft files+text	395:2980614235
+mix ember port 75 colors+shapes+files+bars	1388:1493575280
+mix ember dock 99 background+bars+stickers	1194:4190865956
+join ember dock background+text+stickers	908:2056418046
+mix ember gray 12.5 colors+background+shapes	352:3309504537
+mix ember terminal 88 shapes+files+bars+text	828:16064530
+join ember terminal shapes+files+bars	426:2601851242
+mix ember shelf 0 colors+bars+text+stickers	470:3242597170
+mix ember odd 50 background+shapes+text	511:3467375520
+join ember odd background+shapes+bars+stickers	414:2475271343
+mix ember poster 100 colors+background+files+bars+stickers	517:2902522378
+mix ember olive 1 bars	565:771986000
+join ember olive bars	380:2954464716
+mix ember moss 25 colors+shapes+stickers	581:81089556
+mix ember plain 49.9 background+files+bars+text+stickers	320:1142774514
+join ember plain background+files+stickers	239:207774824
+mix ember harbor 63 colors+background+shapes+files+text	592:2680565228
+mix ember night 75 shapes+text+stickers	472:4173711248
+join ember night shapes	376:1051132275
+mix ember open 99 colors+files+bars	807:2599050921
+mix ember every 12.5 background+shapes+files+stickers	1396:2895883794
+join ember every background+shapes+files+bars+text	444:2123644955
+mix ember dunes 88 colors+background	392:3636067286
+mix ember levels 0 files+bars+text	433:3653057089
+join ember levels files+bars+text+stickers	433:3653057089
+mix ember mixed 50 colors+shapes+files+text+stickers	974:2278861011
+mix ember morning 100 background+text	588:2037096463
+join ember morning background+bars+text	493:1563601651
+mix ember noon 1 colors+background+shapes+bars+stickers	1150:1584908053
+mix ember evening 25 shapes+files	993:1164582114
+join ember evening shapes+files+text+stickers	432:2373949105
+mix ember late 49.9 colors+stickers	962:3056763686
+mix ember arms 63 background+shapes+bars+text+stickers	7884:1044126741
+join ember arms background+shapes+text	387:3393749174
+mix ember house 75 colors+background+files+text	1746:2338717123
+mix ember any1 99 text+stickers	1266:173762790
+join ember any1 text+stickers	716:4229563257
+mix ember any2 12.5 colors+shapes+bars	1379:2465371302
+mix ember any3 88 background+files+stickers	580:1635157459
+join ember any3 background+files+bars	628:3868330597
+mix ember any4 0 colors+background+shapes+files+bars+text+stickers	866:2120654163
+mix den unnamed 50 shapes+bars+text	267:3298604289
+join den unnamed shapes+bars+stickers	184:844645636
+mix den bay 100 colors+files+text+stickers	521:2335800921
+mix den ember 1 background+shapes+files+bars	522:1922705615
+join den ember background+shapes+files	341:578259843
+mix den den 25 colors+background+bars+stickers	300:1657701328
+mix den ship 49.9 files	486:4063492575
+join den ship files+stickers	352:906013694
+mix den raft 63 colors+shapes+files+bars+text	516:2932635798
+mix den port 75 background+bars+text+stickers	2059:11829057
+join den port background	784:2910282224
+mix den dock 99 colors+background+shapes+text	741:116473549
+mix den gray 12.5 shapes+files+bars+stickers	297:1248580909
+join den gray shapes+files+bars+text	199:3301715905
+mix den terminal 88 colors+bars	589:3115577476
+mix den shelf 0 background+shapes+stickers	298:919326879
+join den shelf background+shapes+bars+text+stickers	409:3252248574
+mix den odd 50 colors+background+files+bars+text+stickers	464:2175594864
+mix den poster 100 bars+text	450:324074233
+join den poster bars+text	431:2832693108
+mix den olive 1 colors+shapes+text+stickers	359:1359623470
+mix den moss 25 background+files+bars	385:2580200225
+join den moss background+files+text+stickers	285:841846961
+mix den plain 49.9 colors+background+shapes+files+stickers	264:760570796
+mix den harbor 63 shapes	453:3387558545
+join den harbor shapes+text	245:251350873
+mix den night 75 colors+files+bars+text	299:3650172949
+mix den open 99 background+shapes+files+text+stickers	722:721450392
+join den open background+shapes+files+bars+stickers	436:4131730567
+mix den every 12.5 colors+background+text	1302:2166036542
+mix den dunes 88 files+bars+stickers	285:1802305542
+join den dunes files+bars	202:363454231
+mix den levels 0 colors+shapes+files	311:2960429994
+mix den mixed 50 background+stickers	663:499553316
+join den mixed background+bars+stickers	184:597474201
+mix den morning 100 colors+background+shapes+bars+text+stickers	688:1333192827
+mix den noon 1 shapes+files+text	826:1904037603
+join den noon shapes+files	249:1057862216
+mix den evening 25 colors+text+stickers	779:59920258
+mix den late 49.9 background+shapes+bars	1013:2051309190
+join den late background+shapes+stickers	420:4134781215
+mix den arms 63 colors+background+files+stickers	7424:3031453623
+mix den house 75 -	703:3003549482
+join den house -	202:363454231
+mix den any1 99 colors+shapes+bars+text	1043:2510479147
+mix den any2 12.5 background+files+text+stickers	1270:489097203
+join den any2 background+files+bars+text	997:570885613
+mix den any3 88 colors+background+shapes+files+bars	746:2227281927
+mix den any4 0 shapes+bars+stickers	554:3723525107
+join den any4 shapes+bars+text+stickers	590:1407851277
+mix ship unnamed 50 colors+files	434:3530931934
+mix ship bay 100 background+shapes+files+bars+text	464:715552096
+join ship bay background+shapes+files+text	464:715552096
+mix ship ember 1 colors+background+bars+text+stickers	774:1049850279
+mix ship den 25 files+text	450:1132386698
+join ship den files+text+stickers	418:3236062487
+mix ship ship 49.9 colors+shapes+files+bars+stickers	458:1251569360
+mix ship raft 63 background+bars	751:2952419863
+join ship raft background+text	591:795463514
+mix ship port 75 colors+background+shapes+stickers	1791:3996943035
+mix ship dock 99 shapes+files+bars+text+stickers	892:4015049675
+join ship dock shapes+files+bars+stickers	850:3880053800
+mix ship gray 12.5 colors+bars+text	437:1052393207
+mix ship terminal 88 background+shapes+text+stickers	910:1190834200
+join ship terminal background+shapes+bars	552:2952497013
+mix ship shelf 0 colors+background+files+bars	522:1895000488
+mix ship odd 50 bars+stickers	508:3574710806
+join ship odd bars+stickers	475:459255437
+mix ship poster 100 colors+shapes	440:756771162
+mix ship olive 1 background+files+bars+text	404:3765114561
+join ship olive background+files	521:1394500364
+mix ship moss 25 colors+background+shapes+files+text+stickers	546:3282879198
+mix ship plain 49.9 shapes+text	424:233252997
+join ship plain shapes+stickers	440:1722980292
+mix ship harbor 63 colors+files+bars+stickers	568:299063071
+mix ship night 75 background+shapes+files	430:3642995446
+join ship night background+shapes+files+bars+text+stickers	254:466678775
+mix ship open 99 colors+background+stickers	722:3892573232
+mix ship every 12.5 files+bars+text+stickers	1270:3962420226
+join ship every files+bars+text	303:3639654330
+mix ship dunes 88 colors+shapes+files+text	400:3626759091
+mix ship levels 0 background+text+stickers	773:463289693
+join ship levels background+bars+text+stickers	769:3908438042
+mix ship mixed 50 colors+background+shapes+bars	848:1229911476
+mix ship morning 100 shapes+files+stickers	614:2118265095
+join ship morning shapes+files+text	465:4010945851
+mix ship noon 1 colors	940:1508350255
+mix ship evening 25 background+shapes+bars+text	1190:3438871579
+join ship evening background+shapes+text+stickers	700:299380096
+mix ship late 49.9 colors+background+files+text+stickers	1041:1671250915
+mix ship arms 63 text	890:2236343645
+join ship arms text	469:4167120087
+mix ship house 75 colors+shapes+bars+stickers	4457:721151051
+mix ship any1 99 background+files	1052:1239220874
+join ship any1 background+files+bars+stickers	1075:318652747
+mix ship any2 12.5 colors+background+shapes+files+bars+text	1452:1811262484
+mix ship any3 88 shapes+bars+text+stickers	800:2366678909
+join ship any3 shapes+bars	722:640306807
+mix ship any4 0 colors+files+text	522:1979673682
+mix raft unnamed 50 background+shapes+files+bars+stickers	273:3433321635
+join raft unnamed background+shapes+files+stickers	333:160089900
+mix raft bay 100 colors+background+bars	469:2059200946
+mix raft ember 1 files+stickers	629:2869963614
+join raft ember files	495:2748619162
+mix raft den 25 colors+shapes+files+bars+text+stickers	457:1192442327
+mix raft ship 49.9 background+bars+text	498:2856601018
+join raft ship background+stickers	371:1640727160
+mix raft raft 63 colors+background+shapes+text+stickers	595:3261833926
+mix raft port 75 shapes+files+bars	1353:1634599437
+join raft port shapes+files+bars+text+stickers	1567:1437298101
+mix raft dock 99 colors+bars+stickers	1069:3940724871
+mix raft gray 12.5 background+shapes	448:1588310191
+join raft gray background+shapes+bars+text	196:3435437739
+mix raft terminal 88 colors+background+files+bars+text	707:3000089188
+mix raft shelf 0 bars+text+stickers	452:4051024982
+join raft shelf bars+text+stickers	452:4051024982
+mix raft odd 50 colors+shapes+text	742:3177889581
+mix raft poster 100 background+files+bars+stickers	516:3030860976
+join raft poster background+files+text	474:3831801274
+mix raft olive 1 colors+background+shapes+files	597:4032923875
+mix raft moss 25 shapes+stickers	664:1027263499
+join raft moss shapes+text+stickers	498:2579854977
+mix raft plain 49.9 colors+files+bars+text+stickers	426:4247030371
+mix raft harbor 63 background+shapes+files+text	675:1609577157
+join raft harbor background+shapes+files+bars	383:1848106263
+mix raft night 75 colors+background+text+stickers	446:1695103920
+mix raft open 99 files+bars	772:3093203483
+join raft open files+bars+stickers	479:1367399715
+mix raft every 12.5 colors+shapes+files+stickers	1586:2674466114
+mix raft dunes 88 background	488:2984516556
+join raft dunes background+bars	256:1521049128
+mix raft levels 0 colors+background+shapes+bars+text	645:784427319
+mix raft mixed 50 shapes+files+text+stickers	1091:892518658
+join raft mixed shapes+files+stickers	461:552101103
+mix raft morning 100 colors+text	815:4052952065
+mix raft noon 1 background+shapes+bars+stickers	1149:4064102344
+join raft noon background+shapes	621:1991995472
+mix raft evening 25 colors+background+files	1086:860723923
+mix raft late 49.9 stickers	1079:2550201841
+join raft late stickers	495:4060365735
+mix raft arms 63 colors+shapes+bars+text+stickers	8081:2590474887
+mix raft house 75 background+files+text	1863:364487966
+join raft house background+files+bars+text+stickers	4768:3052649544
+mix raft any1 99 colors+background+shapes+files+bars+stickers	1544:3564890478
+mix raft any2 12.5 shapes+bars	1361:3046088768
+join raft any2 shapes+bars+text	958:2751132199
+mix raft any3 88 colors+files+stickers	698:2648848485
+mix raft any4 0 background+shapes+files+bars+text+stickers	848:3190226668
+join raft any4 background+shapes+files+text+stickers	835:358919924
+mix port unnamed 50 colors+background+bars+text	1390:3332959027
+mix port bay 100 files+text+stickers	1686:2773752699
+join port bay files+text	2148:2866465999
+mix port ember 1 colors+shapes+files+bars	1974:1283760412
+mix port den 25 background+bars+stickers	903:860055240
+join port den background+text+stickers	1197:1952073067
+mix port ship 49.9 colors+background+shapes	1914:1425078355
+mix port raft 63 shapes+files+bars+text	1994:1894342262
+join port raft shapes+files+bars	2001:2267716948
+mix port port 75 colors+bars+text+stickers	2367:670871711
+mix port dock 99 background+shapes+text	2103:3446714887
+join port dock background+shapes+bars+stickers	1630:1898924150
+mix port gray 12.5 colors+background+files+bars+stickers	687:34464257
+mix port terminal 88 bars	2335:4008742756
+join port terminal bars	1998:1882503037
+mix port shelf 0 colors+shapes+stickers	1874:2757096579
+mix port odd 50 background+files+bars+text+stickers	766:2085128426
+join port odd background+files+stickers	1224:2445177728
+mix port poster 100 colors+background+shapes+files+text	1608:4253803885
+mix port olive 1 shapes+text+stickers	1852:3670162991
+join port olive shapes	2410:1232182039
+mix port moss 25 colors+files+bars	1857:3225415408
+mix port plain 49.9 background+shapes+files+stickers	1147:354360449
+join port plain background+shapes+files+bars+text	1169:1126265771
+mix port harbor 63 colors+background	2056:2323003557
+mix port night 75 files+bars+text	1761:2563911329
+join port night files+bars+text+stickers	1107:4214521711
+mix port open 99 colors+shapes+files+text+stickers	1958:715549850
+mix port every 12.5 background+text	2675:1287909084
+join port every background+bars+text	1571:3417313830
+mix port dunes 88 colors+background+shapes+bars+stickers	888:821604204
+mix port levels 0 shapes+files	2326:1774133795
+join port levels shapes+files+text+stickers	1756:2035111496
+mix port mixed 50 colors+stickers	2232:233649033
+mix port morning 100 background+shapes+bars+text+stickers	1059:4109690532
+join port morning background+shapes+text	1950:759385012
+mix port noon 1 colors+background+files+text	2211:3346739253
+mix port evening 25 text+stickers	2222:2254256281
+join port evening text+stickers	1784:3022799296
+mix port late 49.9 colors+shapes+bars	2586:2001677391
+mix port arms 63 background+files+stickers	8287:307574486
+join port arms background+files+bars	7388:2168523800
+mix port house 75 colors+background+shapes+files+bars+text+stickers	5574:1343059655
+mix port any1 99 shapes+bars+text	2680:867872701
+join port any1 shapes+bars+stickers	2015:3833381425
+mix port any2 12.5 colors+files+text+stickers	2288:800284010
+mix port any3 88 background+shapes+files+bars	1809:2516523933
+join port any3 background+shapes+files	1868:1754337968
+mix port any4 0 colors+background+bars+stickers	1287:494803913
+mix dock unnamed 50 files	1433:496945728
+join dock unnamed files+stickers	797:2023767243
+mix dock bay 100 colors+shapes+files+bars+text	1391:3509792223
+mix dock ember 1 background+bars+text+stickers	830:3138197924
+join dock ember background	931:936412904
+mix dock den 25 colors+background+shapes+text	853:2261393148
+mix dock ship 49.9 shapes+files+bars+stickers	857:3128229975
+join dock ship shapes+files+bars+text	1033:3115620013
+mix dock raft 63 colors+bars	1625:2623596679
+mix dock port 75 background+shapes+stickers	1839:1937066795
+join dock port background+shapes+bars+text+stickers	1938:99335052
+mix dock dock 99 colors+background+files+bars+text+stickers	1212:1506739583
+mix dock gray 12.5 bars+text	1024:3354980055
+join dock gray bars+text	953:2299002872
+mix dock terminal 88 colors+shapes+text+stickers	1661:1079426985
+mix dock shelf 0 background+files+bars	824:3919571525
+join dock shelf background+files+text+stickers	557:4025244898
+mix dock odd 50 colors+background+shapes+files+stickers	631:4190065370
+mix dock poster 100 shapes	1152:1872809191
+join dock poster shapes+text	1180:2678227822
+mix dock olive 1 colors+files+bars+text	1033:3242909416
+mix dock moss 25 background+shapes+files+text+stickers	587:1605227934
+join dock moss background+shapes+files+bars+stickers	358:3913121184
+mix dock plain 49.9 colors+background+text	830:2418080146
+mix dock harbor 63 files+bars+stickers	1231:3326525745
+join dock harbor files+bars	981:698447506
+mix dock night 75 colors+shapes+files	1402:1493653422
+mix dock open 99 background+stickers	1031:1122927768
+join dock open background+bars+stickers	635:1909109503
+mix dock every 12.5 colors+background+shapes+bars+text+stickers	1515:1020978620
+mix dock dunes 88 shapes+files+text	1363:2074844697
+join dock dunes shapes+files	1041:1887404671
+mix dock levels 0 colors+text+stickers	980:2458183327
+mix dock mixed 50 background+shapes+bars	1065:3920883124
+join dock mixed background+shapes+stickers	582:1493698052
+mix dock morning 100 colors+background+files+stickers	799:2404510502
+mix dock noon 1 -	1710:2586719553
+join dock noon -	1141:1961575957
+mix dock evening 25 colors+shapes+bars+text	1610:723674240
+mix dock late 49.9 background+files+text+stickers	1138:1225735673
+join dock late background+files+bars+text	833:3339659756
+mix dock arms 63 colors+background+shapes+files+bars	7179:1543657803
+mix dock house 75 shapes+bars+stickers	5172:2675396039
+join dock house shapes+bars+text+stickers	4354:1045423001
+mix dock any1 99 colors+files	1651:1112142231
+mix dock any2 12.5 background+shapes+files+bars+text	1754:80651780
+join dock any2 background+shapes+files+text	1254:3895322297
+mix dock any3 88 colors+background+bars+text+stickers	884:1764433092
+mix dock any4 0 files+text	1144:328101539
+join dock any4 files+text+stickers	969:3537792734
+mix gray unnamed 50 colors+shapes+files+bars+stickers	218:369813851
+mix gray bay 100 background+bars	414:2486811701
+join gray bay background+text	196:4113424331
+mix gray ember 1 colors+background+shapes+stickers	562:1038654296
+mix gray den 25 shapes+files+bars+text+stickers	283:1632117456
+join gray den shapes+files+bars+stickers	169:973938650
+mix gray ship 49.9 colors+bars+text	431:1461898204
+mix gray raft 63 background+shapes+text+stickers	462:134574501
+join gray raft background+shapes+bars	444:3200604205
+mix gray port 75 colors+background+files+bars	1568:3853148395
+mix gray dock 99 bars+stickers	749:3005421562
+join gray dock bars+stickers	631:1073286432
+mix gray gray 12.5 colors+shapes	248:3701534134
+mix gray terminal 88 background+files+bars+text	654:3789413895
+join gray terminal background+files	248:401266630
+mix gray shelf 0 colors+background+shapes+files+text+stickers	332:2251257128
+mix gray odd 50 shapes+text	297:1951815037
+join gray odd shapes+stickers	183:1042263324
+mix gray poster 100 colors+files+bars+stickers	438:1622887853
+mix gray olive 1 background+shapes+files	378:3438951392
+join gray olive background+shapes+files+bars+text+stickers	290:4173169396
+mix gray moss 25 colors+background+stickers	351:1424206918
+mix gray plain 49.9 files+bars+text+stickers	233:350361155
+join gray plain files+bars+text	151:361021861
+mix gray harbor 63 colors+shapes+files+text	440:588281883
+mix gray night 75 background+text+stickers	247:2010103976
+join gray night background+bars+text+stickers	151:361021861
+mix gray open 99 colors+background+shapes+bars	700:52236568
+mix gray every 12.5 shapes+files+stickers	1248:1411499578
+join gray every shapes+files+text	182:3364905964
+mix gray dunes 88 colors	233:3047332428
+mix gray levels 0 background+shapes+bars+text	614:1102227792
+join gray levels background+shapes+text+stickers	613:1107351112
+mix gray mixed 50 colors+background+files+text+stickers	661:931983204
+mix gray morning 100 text	402:3382607219
+join gray morning text	166:3372744844
+mix gray noon 1 colors+shapes+bars+stickers	873:2439342284
+mix gray evening 25 background+files	882:1496281510
+join gray evening background+files+bars+stickers	433:1835083182
+mix gray late 49.9 colors+background+shapes+files+bars+text	1035:2190965059
+mix gray arms 63 shapes+bars+text+stickers	7750:110877599
+join gray arms shapes+bars	3399:437414124
+mix gray house 75 colors+files+text	1608:291432985
+mix gray any1 99 background+shapes+files+bars+stickers	1506:2917210087
+join gray any1 background+shapes+files+stickers	918:444875460
+mix gray any2 12.5 colors+background+bars	1137:1578103477
+mix gray any3 88 files+stickers	365:2099075300
+join gray any3 files	228:4078822747
+mix gray any4 0 colors+shapes+files+bars+text+stickers	605:1446303222
+mix terminal unnamed 50 background+bars+text	624:1510068019
+join terminal unnamed background+stickers	412:1152544335
+mix terminal bay 100 colors+background+shapes+text+stickers	521:3949765502
+mix terminal ember 1 shapes+files+bars	726:2792312352
+join terminal ember shapes+files+bars+text+stickers	451:1906501607
+mix terminal den 25 colors+bars+stickers	723:3843874489
+mix terminal ship 49.9 background+shapes	645:2969686084
+join terminal ship background+shapes+bars+text	509:2308250883
+mix terminal raft 63 colors+background+files+bars+text	967:1500029110
+mix terminal port 75 bars+text+stickers	1939:3001293284
+join terminal port bars+text+stickers	1566:3753627675
+mix terminal dock 99 colors+shapes+text	748:1332845691
+mix terminal gray 12.5 background+files+bars+stickers	656:2501640142
+join terminal gray background+files+text	379:706144530
+mix terminal terminal 88 colors+background+shapes+files	723:414064774
+mix terminal shelf 0 shapes+stickers	448:2107870124
+join terminal shelf shapes+text+stickers	430:3958353229
+mix terminal odd 50 colors+files+bars+text+stickers	760:4042239444
+mix terminal poster 100 background+shapes+files+text	421:3899225194
+join terminal poster background+shapes+files+bars	690:291755474
+mix terminal olive 1 colors+background+text+stickers	759:1217198020
+mix terminal moss 25 files+bars	753:3989976093
+join terminal moss files+bars+stickers	464:3765030801
+mix terminal plain 49.9 colors+shapes+files+stickers	643:3154734752
+mix terminal harbor 63 background	871:1951455933
+join terminal harbor background+bars	568:3180159407
+mix terminal night 75 colors+background+shapes+bars+text	573:4250812538
+mix terminal open 99 shapes+files+text+stickers	905:3450249124
+join terminal open shapes+files+stickers	526:1209631988
+mix terminal every 12.5 colors+text	1367:1255116451
+mix terminal dunes 88 background+shapes+bars+stickers	612:3324817252
+join terminal dunes background+shapes	382:1616656942
+mix terminal levels 0 colors+background+files	744:1316502866
+mix terminal mixed 50 stickers	924:3710910362
+join terminal mixed stickers	479:1505154159
+mix terminal morning 100 colors+shapes+bars+text+stickers	624:222791064
+mix terminal noon 1 background+files+text	957:1637389068
+join terminal noon background+files+bars+text+stickers	673:2861394524
+mix terminal evening 25 colors+background+shapes+files+bars+stickers	1042:322326227
+mix terminal late 49.9 shapes+bars	970:1719788007
+join terminal late shapes+bars+text	567:3858321294
+mix terminal arms 63 colors+files+stickers	7511:2192904295
+mix terminal house 75 background+shapes+files+bars+text+stickers	5263:396755445
+join terminal house background+shapes+files+text+stickers	3745:3096322486
+mix terminal any1 99 colors+background+bars+text	1187:1326443044
+mix terminal any2 12.5 files+text+stickers	1341:3419663159
+join terminal any2 files+text	628:4086468638
+mix terminal any3 88 colors+shapes+files+bars	1020:3033346452
+mix terminal any4 0 background+bars+stickers	912:3402830885
+join terminal any4 background+text+stickers	784:2142032361
+mix shelf unnamed 50 colors+background+shapes	718:1611766671
+mix shelf bay 100 shapes+files+bars+text	523:3310057881
+join shelf bay shapes+files+bars	539:1236277757
+mix shelf ember 1 colors+bars+text+stickers	548:415370325
+mix shelf den 25 background+shapes+text	500:3047518249
+join shelf den background+shapes+bars+stickers	340:1873233434
+mix shelf ship 49.9 colors+background+files+bars+stickers	688:3038373746
+mix shelf raft 63 bars	870:2950887187
+join shelf raft bars	573:3347337148
+mix shelf port 75 colors+shapes+stickers	1496:3352684839
+mix shelf dock 99 background+files+bars+text+stickers	1270:4156121473
+join shelf dock background+files+stickers	1110:1210584638
+mix shelf gray 12.5 colors+background+shapes+files+text	523:2551784550
+mix shelf terminal 88 shapes+text+stickers	923:3660023634
+join shelf terminal shapes	569:1506949322
+mix shelf shelf 0 colors+files+bars	538:3711983523
+mix shelf odd 50 background+shapes+files+stickers	561:1889418163
+join shelf odd background+shapes+files+bars+text	468:360716311
+mix shelf poster 100 colors+background	404:4128969799
+mix shelf olive 1 files+bars+text	582:262075325
+join shelf olive files+bars+text+stickers	393:2895456647
+mix shelf moss 25 colors+shapes+files+text+stickers	666:781409355
+mix shelf plain 49.9 background+text	752:3603338290
+join shelf plain background+bars+text	338:1454401335
+mix shelf harbor 63 colors+background+shapes+bars+stickers	954:4252610419
+mix shelf night 75 shapes+files	484:2706251883
+join shelf night shapes+files+text+stickers	470:692471746
+mix shelf open 99 colors+stickers	756:2938710903
+mix shelf every 12.5 background+shapes+bars+text+stickers	1320:3277286104
+join shelf every background+shapes+text	634:901647218
+mix shelf dunes 88 colors+background+files+text	592:1858509789
+mix shelf levels 0 text+stickers	578:222500098
+join shelf levels text+stickers	578:222500098
+mix shelf mixed 50 colors+shapes+bars	557:1000233235
+mix shelf morning 100 background+files+stickers	684:2836417664
+join shelf morning background+files+bars	569:3281442352
+mix shelf noon 1 colors+background+shapes+files+bars+text+stickers	1077:2065985547
+mix shelf evening 25 shapes+bars+text	1041:2447473553
+join shelf evening shapes+bars+stickers	547:19218850
+mix shelf late 49.9 colors+files+text+stickers	992:3267343668
+mix shelf arms 63 background+shapes+files+bars	6887:518963366
+join shelf arms background+shapes+files	3399:4029086323
+mix shelf house 75 colors+background+bars+stickers	4415:2074618153
+mix shelf any1 99 files	1046:363643876
+join shelf any1 files+stickers	1026:1536208901
+mix shelf any2 12.5 colors+shapes+files+bars+text	1516:1262576626
+mix shelf any3 88 background+bars+text+stickers	810:283314030
+join shelf any3 background	555:2584418517
+mix shelf any4 0 colors+background+shapes+text	810:2595400113
+mix odd unnamed 50 shapes+files+bars+stickers	279:3120191389
+join odd unnamed shapes+files+bars+text	245:3998677770
+mix odd bay 100 colors+bars	543:224563202
+mix odd ember 1 background+shapes+stickers	666:1127296393
+join odd ember background+shapes+bars+text+stickers	311:392841311
+mix odd den 25 colors+background+files+bars+text+stickers	317:4030403441
+mix odd ship 49.9 bars+text	578:3963325974
+join odd ship bars+text	424:2115679896
+mix odd raft 63 colors+shapes+text+stickers	489:437185902
+mix odd port 75 background+files+bars	1615:3008627655
+join odd port background+files+text+stickers	1660:4236571777
+mix odd dock 99 colors+background+shapes+files+stickers	1093:675105187
+mix odd gray 12.5 shapes	414:3424724691
+join odd gray shapes+text	282:3028603783
+mix odd terminal 88 colors+files+bars+text	733:3983462603
+mix odd shelf 0 background+shapes+files+text+stickers	318:414220432
+join odd shelf background+shapes+files+bars+stickers	406:3206788995
+mix odd odd 50 colors+background+text	349:2258515096
+mix odd poster 100 files+bars+stickers	581:2546939225
+join odd poster files+bars	528:1412807449
+mix odd olive 1 colors+shapes+files	508:1008665528
+mix odd moss 25 background+stickers	421:262740706
+join odd moss background+bars+stickers	247:873882326
+mix odd plain 49.9 colors+background+shapes+bars+text+stickers	168:3253860075
+mix odd harbor 63 shapes+files+text	608:2173840935
+join odd harbor shapes+files	336:3416307891
+mix odd night 75 colors+text+stickers	415:308749353
+mix odd open 99 background+shapes+bars	747:3353147116
+join odd open background+shapes+stickers	363:1799737947
+mix odd every 12.5 colors+background+files+stickers	1369:2095347105
+mix odd dunes 88 -	333:3039350356
+join odd dunes -	313:642863714
+mix odd levels 0 colors+shapes+bars+text	408:1658659269
+mix odd mixed 50 background+files+text+stickers	716:894914771
+join odd mixed background+files+bars+text	132:3979842689
+mix odd morning 100 colors+background+shapes+files+bars	702:2705814820
+mix odd noon 1 shapes+bars+stickers	1022:2105968673
+join odd noon shapes+bars+text+stickers	396:2863954023
+mix odd evening 25 colors+files	898:3903863189
+mix odd late 49.9 background+shapes+files+bars+text	1035:3604106264
+join odd late background+shapes+files+text	427:537248034
+mix odd arms 63 colors+background+bars+text+stickers	7764:852779137
+mix odd house 75 files+text	1759:2907345026
+join odd house files+text+stickers	3584:3897346276
+mix odd any1 99 colors+shapes+files+bars+stickers	1505:2439410450
+mix odd any2 12.5 background+bars	1185:328577414
+join odd any2 background+text	477:3064282398
+mix odd any3 88 colors+background+shapes+stickers	458:447730239
+mix odd any4 0 shapes+files+bars+text+stickers	699:3860354095
+join odd any4 shapes+files+bars+stickers	677:3022726260
+mix poster unnamed 50 colors+bars+text	460:3079599173
+mix poster bay 100 background+shapes+text+stickers	756:3810527351
+join poster bay background+shapes+bars	471:897467405
+mix poster ember 1 colors+background+files+bars	793:489885183
+mix poster den 25 bars+stickers	568:589746559
+join poster den bars+stickers	399:4264643002
+mix poster ship 49.9 colors+shapes	708:847434741
+mix poster raft 63 background+files+bars+text	716:1470281008
+join poster raft background+files	641:1910658796
+mix poster port 75 colors+background+shapes+files+text+stickers	2052:1843442415
+mix poster dock 99 shapes+text	701:3555943358
+join poster dock shapes+stickers	866:2007827523
+mix poster gray 12.5 colors+files+bars+stickers	487:1779857978
+mix poster terminal 88 background+shapes+files	1002:467603318
+join poster terminal background+shapes+files+bars+text+stickers	353:2373863917
+mix poster shelf 0 colors+background+stickers	647:3095909693
+mix poster odd 50 files+bars+text+stickers	480:210596475
+join poster odd files+bars+text	345:899788113
+mix poster poster 100 colors+shapes+files+text	587:2137965973
+mix poster olive 1 background+text+stickers	768:1005610080
+join poster olive background+bars+text+stickers	416:2148096778
+mix poster moss 25 colors+background+shapes+bars	587:3983728502
+mix poster plain 49.9 shapes+files+stickers	572:1177382296
+join poster plain shapes+files+text	414:3530762819
+mix poster harbor 63 colors	871:3759580989
+mix poster night 75 background+shapes+bars+text	368:250420779
+join poster night background+shapes+text+stickers	440:1132802395
+mix poster open 99 colors+background+files+text+stickers	891:3553419162
+mix poster every 12.5 text	1577:3395069854
+join poster every text	546:2248603885
+mix poster dunes 88 colors+shapes+bars+stickers	453:4840614
+mix poster levels 0 background+files	831:323959218
+join poster levels background+files+bars+stickers	659:3795878040
+mix poster mixed 50 colors+background+shapes+files+bars+text	683:1154006815
+mix poster morning 100 shapes+bars+text+stickers	642:1505061235
+join poster morning shapes+bars	482:2625705576
+mix poster noon 1 colors+files+text	1121:839564898
+mix poster evening 25 background+shapes+files+bars+stickers	1156:1154365990
+join poster evening background+shapes+files+stickers	675:4159212889
+mix poster late 49.9 colors+background+bars	1217:4099783091
+mix poster arms 63 files+stickers	7786:2638313779
+join poster arms files	3405:4071665467
+mix poster house 75 colors+shapes+files+bars+text+stickers	5341:112858878
+mix poster any1 99 background+bars+text	1163:1978256103
+join poster any1 background+stickers	994:1928785398
+mix poster any2 12.5 colors+background+shapes+text+stickers	1504:1846869184
+mix poster any3 88 shapes+files+bars	780:217683029
+join poster any3 shapes+files+bars+text+stickers	683:3211324327
+mix poster any4 0 colors+bars+stickers	691:1990701959
+mix olive unnamed 50 background+shapes	309:2121904052
+join olive unnamed background+shapes+bars+text	161:165500765
+mix olive bay 100 colors+background+files+bars+text	490:1456099087
+mix olive ember 1 bars+text+stickers	523:1364333066
+join olive ember bars+text+stickers	327:154700081
+mix olive den 25 colors+shapes+text	415:553604523
+mix olive ship 49.9 background+files+bars+stickers	561:3301484376
+join olive ship background+files+text	370:3307269936
+mix olive raft 63 colors+background+shapes+files	532:4170497949
+mix olive port 75 shapes+stickers	1150:991706893
+join olive port shapes+text+stickers	984:2139979917
+mix olive dock 99 colors+files+bars+text+stickers	1005:1222103396
+mix olive gray 12.5 background+shapes+files+text	323:1526571832
+join olive gray background+shapes+files+bars	176:204090364
+mix olive terminal 88 colors+background+text+stickers	773:1114456995
+mix olive shelf 0 files+bars	436:4148637648
+join olive shelf files+bars+stickers	436:4148637648
+mix olive odd 50 colors+shapes+files+stickers	395:4228998526
+mix olive poster 100 background	268:276666924
+join olive poster background+bars	430:1433893653
+mix olive olive 1 colors+background+shapes+bars+text	419:112547654
+mix olive moss 25 shapes+files+text+stickers	419:430384451
+join olive moss shapes+files+stickers	291:2194536258
+mix olive plain 49.9 colors+text	419:4155361579
+mix olive harbor 63 background+shapes+bars+stickers	699:4283352231
+join olive harbor background+shapes	284:879248803
+mix olive night 75 colors+background+files	366:2337114989
+mix olive open 99 stickers	612:2357121461
+join olive open stickers	363:2091761924
+mix olive every 12.5 colors+shapes+bars+text+stickers	1325:1859570257
+mix olive dunes 88 background+files+text	387:3393849754
+join olive dunes background+files+bars+text+stickers	239:3297152593
+mix olive levels 0 colors+background+shapes+files+bars+stickers	618:73640955
+mix olive mixed 50 shapes+bars	801:1224433438
+join olive mixed shapes+bars+text	248:797438244
+mix olive morning 100 colors+files+stickers	484:2130337516
+mix olive noon 1 background+shapes+files+bars+text+stickers	1063:1096026290
+join olive noon background+shapes+files+text+stickers	434:1233922800
+mix olive evening 25 colors+background+bars+text	1026:839090673
+mix olive late 49.9 files+text+stickers	834:448911410
+join olive late files+text	312:3245759485
+mix olive arms 63 colors+shapes+files+bars	6873:41105190
+mix olive house 75 background+bars+stickers	4373:3942594253
+join olive house background+text+stickers	2692:1970011339
+mix olive any1 99 colors+background+shapes	873:3083459495
+mix olive any2 12.5 shapes+files+bars+text	1443:769596367
+join olive any2 shapes+files+bars	1024:1581589331
+mix olive any3 88 colors+bars+text+stickers	735:2852902468
+mix olive any4 0 background+shapes+text	556:2623767990
+join olive any4 background+shapes+bars+stickers	759:838707526
+mix moss unnamed 50 colors+background+files+bars+stickers	223:1605382967
+mix moss bay 100 bars	501:2921887990
+join moss bay bars	427:521734009
+mix moss ember 1 colors+shapes+stickers	408:3554164456
+mix moss den 25 background+files+bars+text+stickers	356:744343588
+join moss den background+files+stickers	207:3765391953
+mix moss ship 49.9 colors+background+shapes+files+text	483:36280765
+mix moss raft 63 shapes+text+stickers	409:900291215
+join moss raft shapes	257:764517450
+mix moss port 75 colors+files+bars	1151:2364872604
+mix moss dock 99 background+shapes+files+stickers	1054:348543746
+join moss dock background+shapes+files+bars+text	923:2302316137
+mix moss gray 12.5 colors+background	306:1185909495
+mix moss terminal 88 files+bars+text	733:692773513
+join moss terminal files+bars+text+stickers	314:1600604576
+mix moss shelf 0 colors+shapes+files+text+stickers	306:2606643654
+mix moss odd 50 background+text	466:2314350598
+join moss odd background+bars+text	380:2478538770
+mix moss poster 100 colors+background+shapes+bars+stickers	480:2069755463
+mix moss olive 1 shapes+files	381:2515745670
+join moss olive shapes+files+text+stickers	281:3730672589
+mix moss moss 25 colors+stickers	281:3730672589
+mix moss plain 49.9 background+shapes+bars+text+stickers	180:2930214473
+join moss plain background+shapes+text	146:2997142205
+mix moss harbor 63 colors+background+files+text	556:2570458393
+mix moss night 75 text+stickers	378:983365216
+join moss night text+stickers	281:3730672589
+mix moss open 99 colors+shapes+bars	733:1091352588
+mix moss every 12.5 background+files+stickers	1340:2175241108
+join moss every background+files+bars	449:221720520
+mix moss dunes 88 colors+background+shapes+files+bars+text+stickers	215:3580624606
+mix moss levels 0 shapes+bars+text	401:1345624750
+join moss levels shapes+bars+stickers	361:999596679
+mix moss mixed 50 colors+files+text+stickers	773:485397186
+mix moss morning 100 background+shapes+files+bars	689:1152886012
+join moss morning background+shapes+files	400:2174762978
+mix moss noon 1 colors+background+bars+stickers	1020:2584715043
+mix moss evening 25 files	803:1221674880
+join moss evening files+stickers	281:3730672589
+mix moss late 49.9 colors+shapes+files+bars+text	931:2311221232
+mix moss arms 63 background+bars+text+stickers	7808:1106845881
+join moss arms background	283:4047519701
+mix moss house 75 colors+background+shapes+text	808:3274055662
+mix moss any1 99 shapes+files+bars+stickers	1490:155139303
+join moss any1 shapes+files+bars+text	852:2127483632
+mix moss any2 12.5 colors+bars	1046:1913636043
+mix moss any3 88 background+shapes+stickers	435:701440238
+join moss any3 background+shapes+bars+text+stickers	647:2118599126
+mix moss any4 0 colors+background+files+bars+text+stickers	773:159972949
+mix plain unnamed 50 bars+text	55:3967283759
+join plain unnamed bars+text	55:3967283759
+mix plain bay 100 colors+shapes+text+stickers	489:4083981721
+mix plain ember 1 background+files+bars	578:2088967210
+join plain ember background+files+text+stickers	231:1023755336
+mix plain den 25 colors+background+shapes+files+stickers	287:3849461200
+mix plain ship 49.9 shapes	273:1096643515
+join plain ship shapes+text	88:1604966735
+mix plain raft 63 colors+files+bars+text	449:707018932
+mix plain port 75 background+shapes+files+text+stickers	1830:29156192
+join plain port background+shapes+files+bars+stickers	1841:3546560942
+mix plain dock 99 colors+background+text	666:1384126987
+mix plain gray 12.5 files+bars+stickers	234:2162546511
+join plain gray files+bars	69:1826147910
+mix plain terminal 88 colors+shapes+files	635:3687933718
+mix plain shelf 0 background+stickers	152:1536519234
+join plain shelf background+bars+stickers	263:3082943251
+mix plain odd 50 colors+background+shapes+bars+text+stickers	351:1122140707
+mix plain poster 100 shapes+files+text	380:2831068663
+join plain poster shapes+files	186:395514477
+mix plain olive 1 colors+text+stickers	270:574414287
+mix plain moss 25 background+shapes+bars	282:1719940497
+join plain moss background+shapes+stickers	198:2190513755
+mix plain plain 49.9 colors+background+files+stickers	55:3967283759
+mix plain harbor 63 -	365:2373943733
+join plain harbor -	55:3967283759
+mix plain night 75 colors+shapes+bars+text	233:2877440844
+mix plain open 99 background+files+text+stickers	528:2788617600
+join plain open background+files+bars+text	231:4173731957
+mix plain every 12.5 colors+background+shapes+files+bars	1302:948958912
+mix plain dunes 88 shapes+bars+stickers	55:3967283759
+join plain dunes shapes+bars+text+stickers	55:3967283759
+mix plain levels 0 colors+files	87:935113891
+mix plain mixed 50 background+shapes+files+bars+text	628:2251258516
+join plain mixed background+shapes+files+text	55:3967283759
+mix plain morning 100 colors+background+bars+text+stickers	625:783452860
+mix plain noon 1 files+text	730:3118374221
+join plain noon files+text+stickers	55:3967283759
+mix plain evening 25 colors+shapes+files+bars+stickers	857:774475862
+mix plain late 49.9 background+bars	936:608228553
+join plain late background+text	265:847439220
+mix plain arms 63 colors+background+shapes+stickers	4591:3545077735
+mix plain house 75 shapes+files+bars+text+stickers	5210:3179992448
+join plain house shapes+files+bars+stickers	4574:398080628
+mix plain any1 99 colors+bars+text	814:2820614099
+mix plain any2 12.5 background+shapes+text+stickers	1128:449751491
+join plain any2 background+shapes+bars	840:2163493656
+mix plain any3 88 colors+background+files+bars	472:2842280535
+mix plain any4 0 bars+stickers	326:285771701
+join plain any4 bars+stickers	326:285771701
+mix harbor unnamed 50 colors+shapes	617:3996267088
+mix harbor bay 100 background+files+bars+text	562:490181651
+join harbor bay background+files	617:2070702614
+mix harbor ember 1 colors+background+shapes+files+text+stickers	838:2052463523
+mix harbor den 25 shapes+text	646:3883306257
+join harbor den shapes+stickers	576:1138427724
+mix harbor ship 49.9 colors+files+bars+stickers	707:3696765011
+mix harbor raft 63 background+shapes+files	757:1707987755
+join harbor raft background+shapes+files+bars+text+stickers	710:2982841893
+mix harbor port 75 colors+background+stickers	1846:1297729330
+mix harbor dock 99 files+bars+text+stickers	1056:3492246911
+join harbor dock files+bars+text	918:666463777
+mix harbor gray 12.5 colors+shapes+files+text	596:2373552349
+mix harbor terminal 88 background+text+stickers	928:3796343195
+join harbor terminal background+bars+text+stickers	506:2921636821
+mix harbor shelf 0 colors+background+shapes+bars	708:3951020761
+mix harbor odd 50 shapes+files+stickers	625:1204346922
+join harbor odd shapes+files+text	627:3641705443
+mix harbor poster 100 colors	479:3161874627
+mix harbor olive 1 background+shapes+bars+text	628:2252804479
+join harbor olive background+shapes+text+stickers	597:2948424650
+mix harbor moss 25 colors+background+files+text+stickers	610:4127892755
+mix harbor plain 49.9 text	636:4166847595
+join harbor plain text	636:3090629085
+mix harbor harbor 63 colors+shapes+bars+stickers	657:3545785437
+mix harbor night 75 background+files	601:3040697548
+join harbor night background+files+bars+stickers	442:2279584492
+mix harbor open 99 colors+background+shapes+files+bars+text	797:4063981333
+mix harbor every 12.5 shapes+bars+text+stickers	1381:506822072
+join harbor every shapes+bars	559:3936252774
+mix harbor dunes 88 colors+files+text	636:3231207908
+mix harbor levels 0 background+shapes+files+bars+stickers	849:1263825503
+join harbor levels background+shapes+files+stickers	906:222712115
+mix harbor mixed 50 colors+background+bars	918:2663935178
+mix harbor morning 100 files+stickers	621:276078125
+join harbor morning files	657:3545785437
+mix harbor noon 1 colors+shapes+files+bars+text+stickers	1132:615008861
+mix harbor evening 25 background+bars+text	1232:1903161170
+join harbor evening background+stickers	712:2603195285
+mix harbor late 49.9 colors+background+shapes+text+stickers	1172:3966264220
+mix harbor arms 63 shapes+files+bars	7104:2337700177
+join harbor arms shapes+files+bars+text+stickers	10402:3384435590
+mix harbor house 75 colors+bars+stickers	4545:629666787
+mix harbor any1 99 background+shapes	1089:1999767572
+join harbor any1 background+shapes+bars+text	977:273173526
+mix harbor any2 12.5 colors+background+files+bars+text	1534:4259010066
+mix harbor any3 88 bars+text+stickers	821:2291508445
+join harbor any3 bars+text+stickers	807:3225961335
+mix harbor any4 0 colors+shapes+text	750:3173021938
+mix night unnamed 50 background+files+bars+stickers	219:2916656746
+join night unnamed background+files+text	115:2247149471
+mix night bay 100 colors+background+shapes+files	303:1852239346
+mix night ember 1 shapes+stickers	303:2581091286
+join night ember shapes+text+stickers	155:50872855
+mix night den 25 colors+files+bars+text+stickers	265:2315422189
+mix night ship 49.9 background+shapes+files+text	453:2150443197
+join night ship background+shapes+files+bars	303:3365950218
+mix night raft 63 colors+background+text+stickers	429:2551255725
+mix night port 75 files+bars	1044:758306500
+join night port files+bars+stickers	1305:2948193668
+mix night dock 99 colors+shapes+files+stickers	672:659079255
+mix night gray 12.5 background	233:2731153378
+join night gray background+bars	130:3072787772
+mix night terminal 88 colors+background+shapes+bars+text	705:232903886
+mix night shelf 0 shapes+files+text+stickers	183:3741537152
+join night shelf shapes+files+stickers	183:3741537152
+mix night odd 50 colors+text	266:4044756225
+mix night poster 100 background+shapes+bars+stickers	481:3782547793
+join night poster background+shapes	221:1954261415
+mix night olive 1 colors+background+files	320:3857951422
+mix night moss 25 stickers	278:1080309297
+join night moss stickers	115:2247149471
+mix night plain 49.9 colors+shapes+bars+text+stickers	233:1238563871
+mix night harbor 63 background+files+text	469:1616680128
+join night harbor background+files+bars+text+stickers	351:4223773454
+mix night night 75 colors+background+shapes+files+bars+stickers	233:645558724
+mix night open 99 shapes+bars	631:1893771205
+join night open shapes+bars+text	277:381496215
+mix night every 12.5 colors+files+stickers	1222:182322767
+mix night dunes 88 background+shapes+files+bars+text+stickers	254:2163823884
+join night dunes background+shapes+files+text+stickers	150:1898536429
+mix night levels 0 colors+background+bars+text	485:1594751582
+mix night mixed 50 files+text+stickers	647:2460510763
+join night mixed files+text	115:2247149471
+mix night morning 100 colors+shapes+files+bars	539:3966300084
+mix night noon 1 background+bars+stickers	964:2235400780
+join night noon background+text+stickers	323:1938205124
+mix night evening 25 colors+background+shapes	932:2170818493
+mix night late 49.9 shapes+files+bars+text	888:1534968054
+join night late shapes+files+bars	265:939259831
+mix night arms 63 colors+bars+text+stickers	7699:2303905620
+mix night house 75 background+shapes+text	792:2224203377
+join night house background+shapes+bars+stickers	3838:2969001415
+mix night any1 99 colors+background+files+bars+stickers	1367:4201225582
+mix night any2 12.5 bars	1023:2516105070
+join night any2 bars	601:3453305048
+mix night any3 88 colors+shapes+stickers	368:3685884989
+mix night any4 0 background+files+bars+text+stickers	699:956614783
+join night any4 background+files+stickers	517:2660527750
+mix open unnamed 50 colors+background+shapes+files+text	524:2980374210
+mix open bay 100 shapes+text+stickers	646:1313404579
+join open bay shapes	633:888506836
+mix open ember 1 colors+files+bars	803:1528530931
+mix open den 25 background+shapes+files+stickers	554:737708054
+join open den background+shapes+files+bars+text	487:1196599546
+mix open ship 49.9 colors+background	734:206968990
+mix open raft 63 files+bars+text	918:1348976091
+join open raft files+bars+text+stickers	686:590297035
+mix open port 75 colors+shapes+files+text+stickers	1599:982642301
+mix open dock 99 background+text	951:633096385
+join open dock background+bars+text	1031:2796113324
+mix open gray 12.5 colors+background+shapes+bars+stickers	415:3830854553
+mix open terminal 88 shapes+files	1031:1626557000
+join open terminal shapes+files+text+stickers	633:2228190943
+mix open shelf 0 colors+stickers	611:4233849993
+mix open odd 50 background+shapes+bars+text+stickers	610:1128735675
+join open odd background+shapes+text	685:3048201576
+mix open poster 100 colors+background+files+text	564:3593092463
+mix open olive 1 text+stickers	794:520718530
+join open olive text+stickers	590:3203314417
+mix open moss 25 colors+shapes+bars	630:93155869
+mix open plain 49.9 background+files+stickers	541:2211517445
+join open plain background+files+bars	527:802800231
+mix open harbor 63 colors+background+shapes+files+bars+text+stickers	655:884814795
+mix open night 75 shapes+bars+text	535:2631165116
+join open night shapes+bars+stickers	483:160966272
+mix open open 99 colors+files+text+stickers	795:1435925757
+mix open every 12.5 background+shapes+files+bars	1473:1777043377
+join open every background+shapes+files	780:1457572848
+mix open dunes 88 colors+background+bars+stickers	490:3598650206
+mix open levels 0 files	703:3753676744
+join open levels files+stickers	644:1819855705
+mix open mixed 50 colors+shapes+files+bars+text	925:949194083
+mix open morning 100 background+bars+text+stickers	694:3427292291
+join open morning background	779:2723277789
+mix open noon 1 colors+background+shapes+text	1251:1298896875
+mix open evening 25 shapes+files+bars+stickers	1110:2696938383
+join open evening shapes+files+bars+text	702:888961802
+mix open late 49.9 colors+bars	1156:4193482307
+mix open arms 63 background+shapes+stickers	4851:3627234897
+join open arms background+shapes+bars+text+stickers	7545:2950420048
+mix open house 75 colors+background+files+bars+text+stickers	5429:562652420
+mix open any1 99 bars+text	1182:2246548660
+join open any1 bars+text	870:3346988759
+mix open any2 12.5 colors+shapes+text+stickers	1255:3384214647
+mix open any3 88 background+files+bars	932:3592266737
+join open any3 background+files+text+stickers	768:2709928141
+mix open any4 0 colors+background+shapes+files+stickers	973:3206518538
+mix every unnamed 50 shapes	1338:2083280470
+join every unnamed shapes+text	1338:1679516870
+mix every bay 100 colors+files+bars+text	537:3161586748
+mix every ember 1 background+shapes+files+text+stickers	1628:1478088087
+join every ember background+shapes+files+bars+stickers	1278:2944364622
+mix every den 25 colors+background+text	1288:63246362
+mix every ship 49.9 files+bars+stickers	1495:3649451544
+join every ship files+bars	1477:3635220180
+mix every raft 63 colors+shapes+files	1429:2532361520
+mix every port 75 background+stickers	2474:1076669440
+join every port background+bars+stickers	2704:2943573584
+mix every dock 99 colors+background+shapes+bars+text+stickers	2146:736820143
+mix every gray 12.5 shapes+files+text	1322:78520591
+join every gray shapes+files	1322:2675472110
+mix every terminal 88 colors+text+stickers	1370:145265967
+mix every shelf 0 background+shapes+bars	1338:400275999
+join every shelf background+shapes+stickers	1242:2964437215
+mix every odd 50 colors+background+files+stickers	1383:347830706
+mix every poster 100 -	322:3052153598
+join every poster -	1338:1679516870
+mix every olive 1 colors+shapes+bars+text	1366:1943415100
+mix every moss 25 background+files+text+stickers	1323:1088360946
+join every moss background+files+bars+text	1180:2921717547
+mix every plain 49.9 colors+background+shapes+files+bars	1239:1011986365
+mix every harbor 63 shapes+bars+stickers	1571:3959726263
+join every harbor shapes+bars+text+stickers	1529:2793451817
+mix every night 75 colors+files	1336:108252701
+mix every open 99 background+shapes+files+bars+text	1508:3689176739
+join every open background+shapes+files+text	1262:4246148673
+mix every every 12.5 colors+background+bars+text+stickers	1338:4007777390
+mix every dunes 88 files+text	1322:530453438
+join every dunes files+text+stickers	1322:2675472110
+mix every levels 0 colors+shapes+files+bars+stickers	1463:2463089011
+mix every mixed 50 background+bars	1262:3356547316
+join every mixed background+text	1119:623589740
+mix every morning 100 colors+background+shapes+stickers	671:96177733
+mix every noon 1 shapes+files+bars+text+stickers	1480:4069448991
+join every noon shapes+files+bars+stickers	1458:3447919456
+mix every evening 25 colors+bars+text	1478:2853461553
+mix every late 49.9 background+shapes+text+stickers	1542:2832097822
+join every late background+shapes+bars	1435:1928032627
+mix every arms 63 colors+background+files+bars	7377:2618934238
+mix every house 75 bars+stickers	4923:859921450
+join every house bars+stickers	4900:586116259
+mix every any1 99 colors+shapes	1497:2215064890
+mix every any2 12.5 background+files+bars+text	2015:3209112015
+join every any2 background+files	1529:2889124801
+mix every any3 88 colors+background+shapes+files+text+stickers	1615:3530238099
+mix every any4 0 shapes+text	1492:798901516
+join every any4 shapes+stickers	1562:2983191268
+mix dunes unnamed 50 colors+files+bars+stickers	89:2920347876
+mix dunes bay 100 background+shapes+files	303:1255264799
+join dunes bay background+shapes+files+bars+text+stickers	338:2363847019
+mix dunes ember 1 colors+background+stickers	548:2923778225
+mix dunes den 25 files+bars+text+stickers	286:2037997874
+join dunes den files+bars+text	89:2920347876
+mix dunes ship 49.9 colors+shapes+files+text	474:131998323
+mix dunes raft 63 background+text+stickers	429:1704402306
+join dunes raft background+bars+text+stickers	349:1789932900
+mix dunes port 75 colors+background+shapes+bars	1401:3049705228
+mix dunes dock 99 shapes+files+stickers	707:2148172799
+join dunes dock shapes+files+text	340:330312631
+mix dunes gray 12.5 colors	254:588992885
+mix dunes terminal 88 background+shapes+bars+text	705:3352822880
+join dunes terminal background+shapes+text+stickers	204:4096700528
+mix dunes shelf 0 colors+background+files+text+stickers	186:3347698730
+mix dunes odd 50 text	219:1110011926
+join dunes odd text	103:902465687
+mix dunes poster 100 colors+shapes+bars+stickers	478:1814555861
+mix dunes olive 1 background+files	323:2523157114
+join dunes olive background+files+bars+stickers	150:3864561355
+mix dunes moss 25 colors+background+shapes+files+bars+text	282:4001572738
+mix dunes plain 49.9 shapes+bars+text+stickers	89:2920347876
+join dunes plain shapes+bars	89:2920347876
+mix dunes harbor 63 colors+files+text	421:2497054780
+mix dunes night 75 background+shapes+files+bars+stickers	233:883759363
+join dunes night background+shapes+files+stickers	55:3349905830
+mix dunes open 99 colors+background+bars	521:3213647775
+mix dunes every 12.5 files+stickers	1254:3004057924
+join dunes every files	105:3836175388
+mix dunes dunes 88 colors+shapes+files+bars+text+stickers	89:2920347876
+mix dunes levels 0 background+bars+text	433:2003872949
+join dunes levels background+stickers	377:1023930951
+mix dunes mixed 50 colors+background+shapes+text+stickers	628:3516894591
+mix dunes morning 100 shapes+files+bars	574:824448223
+join dunes morning shapes+files+bars+text+stickers	240:645160241
+mix dunes noon 1 colors+bars+stickers	851:990529307
+mix dunes evening 25 background+shapes	918:4238046846
+join dunes evening background+shapes+bars+text	428:1624504410
+mix dunes late 49.9 colors+background+files+bars+text	957:1079995569
+mix dunes arms 63 bars+text+stickers	7734:2410088689
+join dunes arms bars+text+stickers	7119:3503458392
+mix dunes house 75 colors+shapes+text	777:1777129049
+mix dunes any1 99 background+files+bars+stickers	1294:3525024651
+join dunes any1 background+files+text	324:1649516720
+mix dunes any2 12.5 colors+background+shapes+files	983:2483298397
+mix dunes any3 88 shapes+stickers	238:2806510593
+join dunes any3 shapes+text+stickers	248:4223595489
+mix dunes any4 0 colors+files+bars+text+stickers	445:27259642
+mix levels unnamed 50 background+shapes+files+text	306:4190992283
+join levels unnamed background+shapes+files+bars	183:133850322
+mix levels bay 100 colors+background+text+stickers	629:1542507154
+mix levels ember 1 files+bars	795:3542567902
+join levels ember files+bars+stickers	611:1348206501
+mix levels den 25 colors+shapes+files+stickers	662:4047569728
+mix levels ship 49.9 background	562:1704496089
+join levels ship background+bars	456:2056211140
+mix levels raft 63 colors+background+shapes+bars+text	734:3904078939
+mix levels port 75 shapes+files+text+stickers	1585:3135009285
+join levels port shapes+files+stickers	1311:1645922060
+mix levels dock 99 colors+text	780:3331036321
+mix levels gray 12.5 background+shapes+bars+stickers	418:301415653
+join levels gray background+shapes	245:3609627152
+mix levels terminal 88 colors+background+files	896:1109208789
+mix levels shelf 0 stickers	630:554584732
+join levels shelf stickers	630:554584732
+mix levels odd 50 colors+shapes+bars+text+stickers	656:3305501355
+mix levels poster 100 background+files+text	474:835274786
+join levels poster background+files+bars+text+stickers	568:2872927938
+mix levels olive 1 colors+background+shapes+files+bars+stickers	490:457852610
+mix levels moss 25 shapes+bars	671:1914987694
+join levels moss shapes+bars+text	523:1606341928
+mix levels plain 49.9 colors+files+stickers	668:3061511217
+mix levels harbor 63 background+shapes+files+bars+text+stickers	737:2898868977
+join levels harbor background+shapes+files+text+stickers	362:3068934547
+mix levels night 75 colors+background+bars+text	456:3100816243
+mix levels open 99 files+text+stickers	877:176046736
+join levels open files+text	578:3388473777
+mix levels every 12.5 colors+shapes+files+bars	1517:2121111793
+mix levels dunes 88 background+bars+stickers	479:295418128
+join levels dunes background+text+stickers	334:287981513
+mix levels levels 0 colors+background+shapes	630:554584732
+mix levels mixed 50 shapes+files+bars+text	950:287129241
+join levels mixed shapes+files+bars	487:3594898905
+mix levels morning 100 colors+bars+text+stickers	837:1538923478
+mix levels noon 1 background+shapes+text	1060:286215508
+join levels noon background+shapes+bars+stickers	565:3055184704
+mix levels evening 25 colors+background+files+bars+stickers	1160:1415945485
+mix levels late 49.9 bars	1266:1688939476
+join levels late bars	700:1664851660
+mix levels arms 63 colors+shapes+stickers	4922:4015553901
+mix levels house 75 background+files+bars+text+stickers	5381:3403997294
+join levels house background+files+stickers	3641:3824267168
+mix levels any1 99 colors+background+shapes+files+text	1090:437318596
+mix levels any2 12.5 shapes+text+stickers	1297:3640661990
+join levels any2 shapes	678:3441242778
+mix levels any3 88 colors+files+bars	936:2473901503
+mix levels any4 0 background+shapes+files+stickers	699:4289340627
+join levels any4 background+shapes+files+bars+text	712:3552962772
+mix mixed unnamed 50 colors+background	628:1738528959
+mix mixed bay 100 files+bars+text	433:4007975012
+join mixed bay files+bars+text+stickers	667:2002481144
+mix mixed ember 1 colors+shapes+files+text+stickers	753:3024855646
+mix mixed den 25 background+text	665:2520451522
+join mixed den background+bars+text	433:4199211128
+mix mixed ship 49.9 colors+background+shapes+bars+stickers	847:3690407016
+mix mixed raft 63 shapes+files	746:2594679542
+join mixed raft shapes+files+text+stickers	470:3170496565
+mix mixed port 75 colors+stickers	1426:732443558
+mix mixed dock 99 background+shapes+bars+text+stickers	1373:2554708205
+join mixed dock background+shapes+text	836:389739367
+mix mixed gray 12.5 colors+background+files+text	647:1401936249
+mix mixed terminal 88 text+stickers	788:2720729657
+join mixed terminal text+stickers	433:2053957697
+mix mixed shelf 0 colors+shapes+bars	560:1614782395
+mix mixed odd 50 background+files+stickers	793:1386697669
+join mixed odd background+files+bars	582:3503311820
+mix mixed poster 100 colors+background+shapes+files+bars+text+stickers	586:281875467
+mix mixed olive 1 shapes+bars+text	724:751443623
+join mixed olive shapes+bars+stickers	458:872475434
+mix mixed moss 25 colors+files+text+stickers	673:699814955
+mix mixed plain 49.9 background+shapes+files+bars	628:2482359264
+join mixed plain background+shapes+files	415:678376198
+mix mixed harbor 63 colors+background+bars+stickers	984:378587320
+mix mixed night 75 files	661:3203876655
+join mixed night files+stickers	415:678376198
+mix mixed open 99 colors+shapes+files+bars+text	826:2873025030
+mix mixed every 12.5 background+bars+text+stickers	1293:2189504550
+join mixed every background	634:1283365474
+mix mixed dunes 88 colors+background+shapes+text	594:4207571557
+mix mixed levels 0 shapes+files+bars+stickers	571:3426985278
+join mixed levels shapes+files+bars+text	611:15382515
+mix mixed mixed 50 colors+bars	628:2581021839
+mix mixed morning 100 background+shapes+stickers	604:1351398996
+join mixed morning background+shapes+bars+text+stickers	745:2314842874
+mix mixed noon 1 colors+background+files+bars+text+stickers	1151:4204426284
+mix mixed evening 25 bars+text	1009:418914319
+join mixed evening bars+text	531:2889404087
+mix mixed late 49.9 colors+shapes+text+stickers	978:1052673700
+mix mixed arms 63 background+files+bars	6975:962023572
+join mixed arms background+files+text+stickers	7215:1606309931
+mix mixed house 75 colors+background+shapes+files+stickers	4226:3936473797
+mix mixed any1 99 shapes	861:530133647
+join mixed any1 shapes+text	555:230230768
+mix mixed any2 12.5 colors+files+bars+text	1395:875150932
+mix mixed any3 88 background+shapes+files+text+stickers	920:3043759218
+join mixed any3 background+shapes+files+bars+stickers	954:1432094299
+mix mixed any4 0 colors+background+text	712:393614248
+mix morning unnamed 50 files+bars+stickers	916:4260941152
+join morning unnamed files+bars	613:3321109910
+mix morning bay 100 colors+shapes+files	535:2700516307
+mix morning ember 1 background+stickers	1175:3150005685
+join morning ember background+bars+stickers	590:1296401485
+mix morning den 25 colors+background+shapes+bars+text+stickers	751:1343093360
+mix morning ship 49.9 shapes+files+text	1143:526358487
+join morning ship shapes+files	802:1897343044
+mix morning raft 63 colors+text+stickers	1085:1264408180
+mix morning port 75 background+shapes+bars	1835:2309963863
+join morning port background+shapes+stickers	1695:1224746815
+mix morning dock 99 colors+background+files+stickers	1562:1128327916
+mix morning gray 12.5 -	1017:3093925748
+join morning gray -	699:782280131
+mix morning terminal 88 colors+shapes+bars+text	948:3436828317
+mix morning shelf 0 background+files+text+stickers	652:2193971624
+join morning shelf background+files+bars+text	677:775827606
+mix morning odd 50 colors+background+shapes+files+bars	883:1398915160
+mix morning poster 100 shapes+bars+stickers	603:301601817
+join morning poster shapes+bars+text+stickers	845:420923118
+mix morning olive 1 colors+files	1031:1110994194
+mix morning moss 25 background+shapes+files+bars+text	823:2927007327
+join morning moss background+shapes+files+text	599:2633935544
+mix morning plain 49.9 colors+background+bars+text+stickers	780:3501946820
+mix morning harbor 63 files+text	1165:4028378026
+join morning harbor files+text+stickers	792:3806323257
+mix morning night 75 colors+shapes+files+bars+stickers	865:914167328
+mix morning open 99 background+bars	1051:4245873966
+join morning open background+text	624:3408510333
+mix morning every 12.5 colors+background+shapes+stickers	1416:1023377339
+mix morning dunes 88 shapes+files+bars+text+stickers	851:3730977286
+join morning dunes shapes+files+bars+stickers	548:3370731724
+mix morning levels 0 colors+bars+text	682:1205068573
+mix morning mixed 50 background+shapes+text+stickers	976:1925655572
+join morning mixed background+shapes+bars	369:2686637363
+mix morning morning 100 colors+background+files+bars	699:782280131
+mix morning noon 1 bars+stickers	1067:705212309
+join morning noon bars+stickers	699:782280131
+mix morning evening 25 colors+shapes	1031:1727849231
+mix morning late 49.9 background+files+bars+text	1048:888185849
+join morning late background+files	710:148248860
+mix morning arms 63 colors+background+shapes+files+text+stickers	7604:3289361013
+mix morning house 75 shapes+text	1010:2307123740
+join morning house shapes+stickers	3059:1579455604
+mix morning any1 99 colors+files+bars+stickers	1768:1973343192
+mix morning any2 12.5 background+shapes+files	1486:1228636547
+join morning any2 background+shapes+files+bars+text+stickers	1477:3039175450
+mix morning any3 88 colors+background+stickers	1027:2169253534
+mix morning any4 0 files+bars+text+stickers	969:362975248
+join morning any4 files+bars+text	843:1051093669
+mix noon unnamed 50 colors+shapes+files+text	983:876673442
+mix noon bay 100 background+text+stickers	647:1659453462
+join noon bay background+bars+text+stickers	686:509830758
+mix noon ember 1 colors+background+shapes+bars	1127:3444515019
+mix noon den 25 shapes+files+stickers	1016:700506410
+join noon den shapes+files+text	673:1565092550
+mix noon ship 49.9 colors	1070:495998002
+mix noon raft 63 background+shapes+bars+text	1145:4153354945
+join noon raft background+shapes+text+stickers	638:3344011658
+mix noon port 75 colors+background+files+text+stickers	2447:964680594
+mix noon dock 99 text	1100:847324516
+join noon dock text	745:958636062
+mix noon gray 12.5 colors+shapes+bars+stickers	927:2472467128
+mix noon terminal 88 background+files	999:18987956
+join noon terminal background+files+bars+stickers	518:664105947
+mix noon shelf 0 colors+background+shapes+files+bars+text	648:2310186746
+mix noon odd 50 shapes+bars+text+stickers	981:1168443268
+join noon odd shapes+bars	623:57237045
+mix noon poster 100 colors+files+text	599:1300703516
+mix noon olive 1 background+shapes+files+bars+stickers	877:1184909789
+join noon olive background+shapes+files+stickers	596:2199954031
+mix noon moss 25 colors+background+bars	897:876965641
+mix noon plain 49.9 files+stickers	1063:4264523468
+join noon plain files	720:2890327659
+mix noon harbor 63 colors+shapes+files+bars+text+stickers	1245:661031250
+mix noon night 75 background+bars+text	831:1454890497
+join noon night background+stickers	522:3668647956
+mix noon open 99 colors+background+shapes+text+stickers	1197:1019946918
+mix noon every 12.5 shapes+files+bars	1440:3559965468
+join noon every shapes+files+bars+text+stickers	600:4237425539
+mix noon dunes 88 colors+bars+stickers	962:4166270928
+mix noon levels 0 background+shapes	864:3879813749
+join noon levels background+shapes+bars+text	834:4203874384
+mix noon mixed 50 colors+background+files+bars+text	1007:1559474424
+mix noon morning 100 bars+text+stickers	695:455669836
+join noon morning bars+text+stickers	720:2890327659
+mix noon noon 1 colors+shapes+text	1063:2142502484
+mix noon evening 25 background+files+bars+stickers	1085:1829466546
+join noon evening background+files+text	742:542044042
+mix noon late 49.9 colors+background+shapes+files	1078:2061612034
+mix noon arms 63 shapes+stickers	4844:2934754122
+join noon arms shapes+text+stickers	4554:3638806227
+mix noon house 75 colors+files+bars+text+stickers	5451:3702193330
+mix noon any1 99 background+shapes+files+text	1403:626963272
+join noon any1 background+shapes+files+bars	1075:784259681
+mix noon any2 12.5 colors+background+text+stickers	1606:1020871387
+mix noon any3 88 files+bars	1274:1123012275
+join noon any3 files+bars+stickers	988:1157761753
+mix noon any4 0 colors+shapes+files+stickers	927:4048895295
+mix evening unnamed 50 background	885:2346067133
+join evening unnamed background+bars	451:4006536596
+mix evening bay 100 colors+background+shapes+bars+text	450:3608366458
+mix evening ember 1 shapes+files+text+stickers	1046:2555226960
+join evening ember shapes+files+stickers	693:4017525830
+mix evening den 25 colors+text	1022:1886574226
+mix evening ship 49.9 background+shapes+bars+stickers	916:1460523728
+join evening ship background+shapes	493:3023198078
+mix evening raft 63 colors+background+files	1089:3600292250
+mix evening port 75 stickers	1804:3865108075
+join evening port stickers	1377:3260161738
+mix evening dock 99 colors+shapes+bars+text+stickers	1436:1624947127
+mix evening gray 12.5 background+files+text	872:901787480
+join evening gray background+files+bars+text+stickers	439:3900478564
+mix evening terminal 88 colors+background+shapes+files+bars+stickers	892:684063339
+mix evening shelf 0 shapes+bars	715:457643780
+join evening shelf shapes+bars+text	688:3688946125
+mix evening odd 50 colors+files+stickers	1051:3459576717
+mix evening poster 100 background+shapes+files+bars+text+stickers	587:1920892874
+join evening poster background+shapes+files+text+stickers	659:2631869976
+mix evening olive 1 colors+background+bars+text	836:2282267920
+mix evening moss 25 files+text+stickers	1022:4141371535
+join evening moss files+text	697:3540970394
+mix evening plain 49.9 colors+shapes+files+bars	895:3856750905
+mix evening harbor 63 background+bars+stickers	1146:4237645781
+join evening harbor background+text+stickers	676:3482475427
+mix evening night 75 colors+background+shapes	834:2769495030
+mix evening open 99 shapes+files+bars+text	1151:3467548907
+join evening open shapes+files+bars	711:1525136833
+mix evening every 12.5 colors+bars+text+stickers	1488:2631696980
+mix evening dunes 88 background+shapes+text	828:1132935074
+join evening dunes background+shapes+bars+stickers	421:1549500856
+mix evening levels 0 colors+background+files+bars+stickers	814:627578220
+mix evening mixed 50 bars	1136:106537371
+join evening mixed bars	635:2341346729
+mix evening morning 100 colors+shapes+stickers	720:950695685
+mix evening noon 1 background+files+bars+text+stickers	1064:1131738334
+join evening noon background+files+stickers	748:4256297199
+mix evening evening 25 colors+background+shapes+files+text	1049:2352067296
+mix evening late 49.9 shapes+text+stickers	1042:174838178
+join evening late shapes	723:148073526
+mix evening arms 63 colors+files+bars	7011:2522062506
+mix evening house 75 background+shapes+files+stickers	4186:3474292390
+join evening house background+shapes+files+bars+text	2634:1411878887
+mix evening any1 99 colors+background	1118:122989365
+mix evening any2 12.5 files+bars+text	1733:2010152207
+join evening any2 files+bars+text+stickers	1416:164230431
+mix evening any3 88 colors+shapes+files+text+stickers	1178:2129378996
+mix evening any4 0 background+text	790:2352559138
+join evening any4 background+bars+text	847:2875461319
+mix late unnamed 50 colors+background+shapes+bars+stickers	731:131001863
+mix late bay 100 shapes+files	550:683066371
+join late bay shapes+files+text+stickers	882:84309485
+mix late ember 1 colors+stickers	1059:1557518802
+mix late den 25 background+shapes+bars+text+stickers	760:4037184206
+join late den background+shapes+text	487:43219854
+mix late ship 49.9 colors+background+files+text	1047:379989459
+mix late raft 63 text+stickers	1076:3720450181
+join late raft text+stickers	717:180583457
+mix late port 75 colors+shapes+bars	1489:1195923662
+mix late dock 99 background+files+stickers	1597:414101748
+join late dock background+files+bars	1157:2373578762
+mix late gray 12.5 colors+background+shapes+files+bars+text+stickers	739:498098947
+mix late terminal 88 shapes+bars+text	954:821777303
+join late terminal shapes+bars+stickers	632:2357567380
+mix late shelf 0 colors+files+text+stickers	730:682908433
+mix late odd 50 background+shapes+files+bars	914:1322741763
+join late odd background+shapes+files	629:1257804475
+mix late poster 100 colors+background+bars+stickers	505:1102081088
+mix late olive 1 files	1042:3627265212
+join late olive files+stickers	717:1233559653
+mix late moss 25 colors+shapes+files+bars+text	914:2375977787
+mix late plain 49.9 background+bars+text+stickers	788:2795609556
+join late plain background	536:3760633447
+mix late harbor 63 colors+background+shapes+text	1075:470408508
+mix late night 75 shapes+files+bars+stickers	892:4250480522
+join late night shapes+files+bars+text	546:2202600440
+mix late open 99 colors+bars	1163:759179014
+mix late every 12.5 background+shapes+stickers	1439:3352548058
+join late every background+shapes+bars+text+stickers	609:3957792159
+mix late dunes 88 colors+background+files+bars+text+stickers	809:3213068873
+mix late levels 0 bars+text	679:2372335952
+join late levels bars+text	679:2372335952
+mix late mixed 50 colors+shapes+text+stickers	1133:2950169162
+mix late morning 100 background+files+bars	717:376893120
+join late morning background+files+text+stickers	704:2230526501
+mix late noon 1 colors+background+shapes+files+stickers	1091:1794542751
+mix late evening 25 shapes	1043:327896014
+join late evening shapes+text	724:1910399076
+mix late late 49.9 colors+files+bars+text	1042:1648439454
+mix late arms 63 background+shapes+files+text+stickers	7614:909470604
+join late arms background+shapes+files+bars+stickers	10404:3228996531
+mix late house 75 colors+background+text	931:3848772834
+mix late any1 99 files+bars+stickers	1788:191750918
+join late any1 files+bars	1105:3376079745
+mix late any2 12.5 colors+shapes+files	1426:1467655156
+mix late any3 88 background+stickers	1057:933732743
+join late any3 background+bars+stickers	848:3347708961
+mix late any4 0 colors+background+shapes+bars+text+stickers	999:913996513
+mix arms unnamed 50 shapes+files+text	7720:966025870
+join arms unnamed shapes+files	7747:331477115
+mix arms bay 100 colors+text+stickers	6623:1337190219
+mix arms ember 1 background+shapes+bars	7733:40824289
+join arms ember background+shapes+stickers	6872:892188362
+mix arms den 25 colors+background+files+stickers	3960:1197245035
+mix arms ship 49.9 -	10675:1120201429
+join arms ship -	10668:747057806
+mix arms raft 63 colors+shapes+bars+text	7661:1113309078
+mix arms port 75 background+files+text+stickers	5453:3023433643
+join arms port background+files+bars+text	5816:2623415812
+mix arms dock 99 colors+background+shapes+files+bars	5270:686860708
+mix arms gray 12.5 shapes+bars+stickers	3641:1387783198
+join arms gray shapes+bars+text+stickers	3614:1557373063
+mix arms terminal 88 colors+files	7828:3755901401
+mix arms shelf 0 background+shapes+files+bars+text	4721:2094398780
+join arms shelf background+shapes+files+text	7793:3570390856
+mix arms odd 50 colors+background+bars+text+stickers	3781:3831658391
+mix arms poster 100 files+text	7391:3426669987
+join arms poster files+text+stickers	4070:76811337
+mix arms olive 1 colors+shapes+files+bars+stickers	804:4243526926
+mix arms moss 25 background+bars	7510:556770961
+join arms moss background+text	10649:2375202191
+mix arms plain 49.9 colors+background+shapes+stickers	6759:1151359437
+mix arms harbor 63 shapes+files+bars+text+stickers	1075:2099421892
+join arms harbor shapes+files+bars+stickers	929:3528737232
+mix arms night 75 colors+bars+text	7472:1058304814
+mix arms open 99 background+shapes+text+stickers	7089:121207792
+join arms open background+shapes+bars	7547:232506863
+mix arms every 12.5 colors+background+files+bars	5222:1805596535
+mix arms dunes 88 bars+stickers	3678:68510662
+join arms dunes bars+stickers	3678:163113998
+mix arms levels 0 colors+shapes	10710:2306399579
+mix arms mixed 50 background+files+bars+text	4729:394240830
+join arms mixed background+files	7715:2483288772
+mix arms morning 100 colors+background+shapes+files+text+stickers	3798:3033013017
+mix arms noon 1 shapes+text	10726:959671777
+join arms noon shapes+stickers	6874:1836278960
+mix arms evening 25 colors+files+bars+stickers	919:3128325900
+mix arms late 49.9 background+shapes+files	7942:1406313355
+join arms late background+shapes+files+bars+text+stickers	985:1245295318
+mix arms arms 63 colors+background+stickers	10668:747057806
+mix arms house 75 files+bars+text+stickers	5258:1856354757
+join arms house files+bars+text	6705:1908038557
+mix arms any1 99 colors+shapes+files+text	8193:2181621336
+mix arms any2 12.5 background+text+stickers	7470:3912586620
+join arms any2 background+bars+text+stickers	4363:4151326233
+mix arms any3 88 colors+background+shapes+bars	7805:543741925
+mix arms any4 0 shapes+files+stickers	4199:2297644707
+join arms any4 shapes+files+text	7902:532968327
+mix house unnamed 50 colors	5260:253230586
+mix house bay 100 background+shapes+bars+text	3700:960591615
+join house bay background+shapes+text+stickers	2978:537963875
+mix house ember 1 colors+background+files+text+stickers	2290:2177295254
+mix house den 25 text	5239:1551761919
+join house den text	5239:952870286
+mix house ship 49.9 colors+shapes+bars+stickers	1802:1157186295
+mix house raft 63 background+files	4544:3598605256
+join house raft background+files+bars+stickers	997:3949325746
+mix house port 75 colors+background+shapes+files+bars+text	4426:3551881227
+mix house dock 99 shapes+bars+text+stickers	2187:586295516
+join house dock shapes+bars	4227:3795967984
+mix house gray 12.5 colors+files+text	4348:42470041
+mix house terminal 88 background+shapes+files+bars+stickers	851:1845482996
+join house terminal background+shapes+files+stickers	2020:3941924501
+mix house shelf 0 colors+background+bars	4172:3359922634
+mix house odd 50 files+stickers	2025:15864838
+join house odd files	4369:1217361563
+mix house poster 100 colors+shapes+files+bars+text+stickers	598:882003653
+mix house olive 1 background+bars+text	4055:2513691577
+join house olive background+stickers	2903:2990335212
+mix house moss 25 colors+background+shapes+text+stickers	2895:629570304
+mix house plain 49.9 shapes+files+bars	3113:977002607
+join house plain shapes+files+bars+text+stickers	719:1211763681
+mix house harbor 63 colors+bars+stickers	1980:3137798689
+mix house night 75 background+shapes	5172:1984033746
+join house night background+shapes+bars+text	3899:3359878196
+mix house open 99 colors+background+files+bars+text	3399:3931462726
+mix house every 12.5 bars+text+stickers	2247:2476102957
+join house every bars+text+stickers	1690:791084960
+mix house dunes 88 colors+shapes+text	5187:3856726994
+mix house levels 0 background+files+bars+stickers	1061:1944373454
+join house levels background+files+text	4628:2004549922
+mix house mixed 50 colors+background+shapes+files	4457:3529204582
+mix house morning 100 shapes+stickers	2632:687733595
+join house morning shapes+text+stickers	2892:3441972544
+mix house noon 1 colors+files+bars+text+stickers	929:3973286256
+mix house evening 25 background+shapes+files+text	4522:4258388802
+join house evening background+shapes+files+bars	3367:2045425958
+mix house late 49.9 colors+background+text+stickers	3031:909089371
+mix house arms 63 files+bars	9217:688039081
+join house arms files+bars+stickers	10664:3707608516
+mix house house 75 colors+shapes+files+stickers	5260:1368080203
+mix house any1 99 background	5466:1348847749
+join house any1 background+bars	4356:3189447835
+mix house any2 12.5 colors+background+shapes+bars+text	4846:3189926765
+mix house any3 88 shapes+files+text+stickers	2171:2373356846
+join house any3 shapes+files+stickers	2154:1545375532
+mix house any4 0 colors+text	5275:3587000174
+mix any1 unnamed 50 background+shapes+bars+stickers	561:2084972371
+join any1 unnamed background+shapes	1077:2125473039
+mix any1 bay 100 colors+background+files	955:4049446730
+mix any1 ember 1 stickers	1318:3923815418
+join any1 ember stickers	1084:1402064342
+mix any1 den 25 colors+shapes+bars+text+stickers	868:3633750013
+mix any1 ship 49.9 background+files+text	1420:1379553462
+join any1 ship background+files+bars+text+stickers	706:993688903
+mix any1 raft 63 colors+background+shapes+files+bars+stickers	793:1283027918
+mix any1 port 75 shapes+bars	1698:1578130922
+join any1 port shapes+bars+text	1557:1394431292
+mix any1 dock 99 colors+files+stickers	1386:3560173934
+mix any1 gray 12.5 background+shapes+files+bars+text+stickers	595:2663626841
+join any1 gray background+shapes+files+text+stickers	687:711408063
+mix any1 terminal 88 colors+background+bars+text	1434:2144651293
+mix any1 shelf 0 files+text+stickers	951:2438341215
+join any1 shelf files+text	1174:2086105981
+mix any1 odd 50 colors+shapes+files+bars	932:2883940756
+mix any1 poster 100 background+bars+stickers	733:425926450
+join any1 poster background+text+stickers	1073:1878585326
+mix any1 olive 1 colors+background+shapes	1436:1095433577
+mix any1 moss 25 shapes+files+bars+text	1076:1757771320
+join any1 moss shapes+files+bars	868:2176913090
+mix any1 plain 49.9 colors+bars+text+stickers	825:1564971221
+mix any1 harbor 63 background+shapes+text	1408:1521049285
+join any1 harbor background+shapes+bars+stickers	802:297737132
+mix any1 night 75 colors+background+files+bars+stickers	608:3800528728
+mix any1 open 99 bars	1405:130501903
+join any1 open bars	1205:3376864513
+mix any1 every 12.5 colors+shapes+stickers	1826:651377791
+mix any1 dunes 88 background+files+bars+text+stickers	556:1026480815
+join any1 dunes background+files+stickers	862:1906767603
+mix any1 levels 0 colors+background+shapes+files+text	1368:2513876942
+mix any1 mixed 50 shapes+text+stickers	1304:1643905614
+join any1 mixed shapes	1167:815784440
+mix any1 morning 100 colors+files+bars	1059:3320266473
+mix any1 noon 1 background+shapes+files+stickers	1413:3081664135
+join any1 noon background+shapes+files+bars+text	1084:3345813017
+mix any1 evening 25 colors+background	1850:4269254396
+mix any1 late 49.9 files+bars+text	1555:3949239442
+join any1 late files+bars+text+stickers	717:2167161875
+mix any1 arms 63 colors+shapes+files+text+stickers	7964:3417925885
+mix any1 house 75 background+text	1720:3404922665
+join any1 house background+bars+text	2351:3441326455
+mix any1 any1 99 colors+background+shapes+bars+stickers	1434:2886095688
+mix any1 any2 12.5 shapes+files	1705:3521129058
+join any1 any2 shapes+files+text+stickers	1241:233488463
+mix any1 any3 88 colors+stickers	1155:3653841058
+mix any1 any4 0 background+shapes+bars+text+stickers	1181:3778742467
+join any1 any4 background+shapes+text	1439:1233067444
+mix any2 unnamed 50 colors+background+files+text	1231:3563598699
+mix any2 bay 100 text+stickers	1348:4282213517
+join any2 bay text+stickers	1525:2776305407
+mix any2 ember 1 colors+shapes+bars	1311:1639259743
+mix any2 den 25 background+files+stickers	1241:3641989381
+join any2 den background+files+bars	863:1173662511
+mix any2 ship 49.9 colors+background+shapes+files+bars+text+stickers	765:1445566859
+mix any2 raft 63 shapes+bars+text	1406:3682687805
+join any2 raft shapes+bars+stickers	996:3569197269
+mix any2 port 75 colors+files+text+stickers	2292:2657450920
+mix any2 dock 99 background+shapes+files+bars	1590:2845448544
+join any2 dock background+shapes+files	1608:3473113555
+mix any2 gray 12.5 colors+background+bars+stickers	881:3571838201
+mix any2 terminal 88 files	1683:528435286
+join any2 terminal files+stickers	1210:3735367563
+mix any2 shelf 0 colors+shapes+files+bars+text	1126:429292980
+mix any2 odd 50 background+bars+text+stickers	1023:3354834060
+join any2 odd background	1477:876941139
+mix any2 poster 100 colors+background+shapes+text	1141:3115939235
+mix any2 olive 1 shapes+files+bars+stickers	866:3980780544
+join any2 olive shapes+files+bars+text	990:3397379756
+mix any2 moss 25 colors+bars	1306:2994633734
+mix any2 plain 49.9 background+shapes+stickers	1124:3716440218
+join any2 plain background+shapes+bars+text+stickers	558:2384045354
+mix any2 harbor 63 colors+background+files+bars+text+stickers	1028:569824304
+mix any2 night 75 bars+text	1342:509576999
+join any2 night bars+text	1237:341610066
+mix any2 open 99 colors+shapes+text+stickers	1640:1241940376
+mix any2 every 12.5 background+files+bars	1777:30496515
+join any2 every background+files+text+stickers	1260:3478571946
+mix any2 dunes 88 colors+background+shapes+files+stickers	992:2570073281
+mix any2 levels 0 shapes	1448:423037772
+join any2 levels shapes+text	1467:1020591480
+mix any2 mixed 50 colors+files+bars+text	1397:3635870454
+mix any2 morning 100 background+shapes+files+text+stickers	1090:2946233234
+join any2 morning background+shapes+files+bars+stickers	748:1839706216
+mix any2 noon 1 colors+background+text	1974:1560896893
+mix any2 evening 25 files+bars+stickers	1363:2832692103
+join any2 evening files+bars	1199:3609286613
+mix any2 late 49.9 colors+shapes+files	1705:430678020
+mix any2 arms 63 background+stickers	5486:2497378137
+join any2 arms background+bars+stickers	7795:4028530295
+mix any2 house 75 colors+background+shapes+bars+text+stickers	4680:3905266861
+mix any2 any1 99 shapes+files+text	1855:2414698320
+join any2 any1 shapes+files	1513:1506196044
+mix any2 any2 12.5 colors+text+stickers	1533:3161893920
+mix any2 any3 88 background+shapes+bars	1326:2356395553
+join any2 any3 background+shapes+stickers	1293:936207684
+mix any2 any4 0 colors+background+files+stickers	1435:2398858475
+mix any3 unnamed 50 -	617:3726261664
+join any3 unnamed -	631:1514409669
+mix any3 bay 100 colors+shapes+bars+text	659:1905241163
+mix any3 ember 1 background+files+text+stickers	780:230870412
+join any3 ember background+files+bars+text	395:2021115538
+mix any3 den 25 colors+background+shapes+files+bars	401:2427034672
+mix any3 ship 49.9 shapes+bars+stickers	645:4086298877
+join any3 ship shapes+bars+text+stickers	416:2522999855
+mix any3 raft 63 colors+files	783:2673246394
+mix any3 port 75 background+shapes+files+bars+text	1708:4058541143
+join any3 port background+shapes+files+text	1208:3722311771
+mix any3 dock 99 colors+background+bars+text+stickers	1254:3940337371
+mix any3 gray 12.5 files+text	710:2124646578
+join any3 gray files+text+stickers	489:95101130
+mix any3 terminal 88 colors+shapes+files+bars+stickers	785:1841516314
+mix any3 shelf 0 background+bars	518:348772498
+join any3 shelf background+text	599:2518611124
+mix any3 odd 50 colors+background+shapes+stickers	622:816436509
+mix any3 poster 100 shapes+files+bars+text+stickers	654:3062970515
+join any3 poster shapes+files+bars+stickers	518:2900076424
+mix any3 olive 1 colors+bars+text	587:213781115
+mix any3 moss 25 background+shapes+text+stickers	594:3993453487
+join any3 moss background+shapes+bars	354:1574932960
+mix any3 plain 49.9 colors+background+files+bars	247:2760970513
+mix any3 harbor 63 bars+stickers	801:3616256093
+join any3 harbor bars+stickers	484:630770588
+mix any3 night 75 colors+shapes	717:490436384
+mix any3 open 99 background+files+bars+text	677:4174899672
+join any3 open background+files	533:1842367045
+mix any3 every 12.5 colors+background+shapes+files+text+stickers	1537:1419399649
+mix any3 dunes 88 shapes+text	514:3615804028
+join any3 dunes shapes+stickers	496:4061740127
+mix any3 levels 0 colors+files+bars+stickers	359:2961062999
+mix any3 mixed 50 background+shapes+files	944:242753410
+join any3 mixed background+shapes+files+bars+text+stickers	69:3257584689
+mix any3 morning 100 colors+background+stickers	940:857972014
+mix any3 noon 1 files+bars+text+stickers	1015:2187246420
+join any3 noon files+bars+text	395:588860069
+mix any3 evening 25 colors+shapes+files+text	1207:934965795
+mix any3 late 49.9 background+text+stickers	1262:962477290
+join any3 late background+bars+text+stickers	506:3272466847
+mix any3 arms 63 colors+background+shapes+bars	4105:1231271850
+mix any3 house 75 shapes+files+stickers	4338:3144903211
+join any3 house shapes+files+text	1430:4249573440
+mix any3 any1 99 colors	1070:59854787
+mix any3 any2 12.5 background+shapes+bars+text	1345:3849081571
+join any3 any2 background+shapes+text+stickers	1075:1249857576
+mix any3 any3 88 colors+background+files+text+stickers	651:1369208486
+mix any3 any4 0 text	663:2010821995
+join any3 any4 text	643:2339918800
+mix any4 unnamed 50 colors+shapes+bars+stickers	686:3606527904
+mix any4 bay 100 background+files	691:619672541
+join any4 bay background+files+bars+stickers	759:1641852013
+mix any4 ember 1 colors+background+shapes+files+bars+text	1016:4082309334
+mix any4 den 25 shapes+bars+text+stickers	844:2748702508
+join any4 den shapes+bars	831:768441619
+mix any4 ship 49.9 colors+files+text	1326:1178689188
+mix any4 raft 63 background+shapes+files+bars+stickers	899:1278953699
+join any4 raft background+shapes+files+stickers	732:1144662032
+mix any4 port 75 colors+background+bars	1912:3311989575
+mix any4 dock 99 files+stickers	1403:4158982699
+join any4 dock files	1177:2754873836
+mix any4 gray 12.5 colors+shapes+files+bars+text+stickers	777:2169982674
+mix any4 terminal 88 background+bars+text	1019:283256448
+join any4 terminal background+stickers	770:4258961611
+mix any4 shelf 0 colors+background+shapes+text+stickers	692:3821789909
+mix any4 odd 50 shapes+files+bars	911:2357920734
+join any4 odd shapes+files+bars+text+stickers	684:2394375966
+mix any4 poster 100 colors+bars+stickers	798:2435889507
+mix any4 olive 1 background+shapes	1024:558084990
+join any4 olive background+shapes+bars+text	679:2808916545
+mix any4 moss 25 colors+background+files+bars+text	776:1464013753
+mix any4 plain 49.9 bars+text+stickers	762:2478988796
+join any4 plain bars+text+stickers	762:2985098409
+mix any4 harbor 63 colors+shapes+text	1261:1999286106
+mix any4 night 75 background+files+bars+stickers	655:569724950
+join any4 night background+files+text	745:2444127422
+mix any4 open 99 colors+background+shapes+files	1121:1356075256
+mix any4 every 12.5 shapes+stickers	1742:1785279058
+join any4 every shapes+text+stickers	810:924094191
+mix any4 dunes 88 colors+files+bars+text+stickers	680:905623347
+mix any4 levels 0 background+shapes+files+text	1105:2308351484
+join any4 levels background+shapes+files+bars	971:3221551235
+mix any4 mixed 50 colors+background+text+stickers	1046:2441897580
+mix any4 morning 100 files+bars	962:318628248
+join any4 morning files+bars+stickers	836:4167243908
+mix any4 noon 1 colors+shapes+files+stickers	1370:1459388183
+mix any4 evening 25 background	1460:164617393
+join any4 evening background+bars	956:1554238604
+mix any4 late 49.9 colors+background+shapes+bars+text	1348:2557441434
+mix any4 arms 63 shapes+files+text+stickers	7931:427233724
+join any4 arms shapes+files+stickers	7526:2679129249
+mix any4 house 75 colors+text	1456:394985485
+mix any4 any1 99 background+shapes+bars+stickers	1511:17507994
+join any4 any1 background+shapes	961:3458421204
+mix any4 any2 12.5 colors+background+files	1482:2133949276
+mix any4 any3 88 stickers	980:3966514064
+join any4 any3 stickers	1000:491308397
+mix any4 any4 0 colors+shapes+bars+text+stickers	1057:304928142
+mix bay ember -10 -	537:837907876
+mix bay ember 0 -	537:837907876
+mix bay ember 0.5 -	588:2815091056
+mix bay ember 20 -	605:1690125424
+mix bay ember 40 -	605:432564298
+mix bay ember 49 -	605:1720866890
+mix bay ember 50 -	619:2237526985
+mix bay ember 51 -	619:3659268781
+mix bay ember 80 -	619:3381541323
+mix bay ember 100 -	466:3257735916
+mix bay ember 130 -	466:3257735916
+mix bay ember 0 colors	537:837907876
+mix bay ember 0 background	771:3436027372
+mix bay ember 0 shapes	538:2635337515
+mix bay ember 0 files	536:395117002
+mix bay ember 0 bars	532:2077949826
+mix bay ember 0 text	542:1515139073
+mix bay ember 0 stickers	463:2835689408
+mix bay ember 0 colors+background+shapes+files+bars+text+stickers	584:2393050061
+mix bay ember 45 colors	605:752531900
+mix bay ember 45 background	839:1556607360
+mix bay ember 45 shapes	606:537744703
+mix bay ember 45 files	604:1446807170
+mix bay ember 45 bars	600:2545324122
+mix bay ember 45 text	610:2186151129
+mix bay ember 45 stickers	531:3666529736
+mix bay ember 45 colors+background+shapes+files+bars+text+stickers	652:1290592621
+mix bay ember 100 colors	466:3257735916
+mix bay ember 100 background	580:2932862198
+mix bay ember 100 shapes	467:1455620993
+mix bay ember 100 files	465:4134077922
+mix bay ember 100 bars	461:3741857754
+mix bay ember 100 text	471:498575961
+mix bay ember 100 stickers	392:655869472
+mix bay ember 100 colors+background+shapes+files+bars+text+stickers	393:3570303603
+join bay ember colors+background	580:2932862198
+join bay ember files+background+colors	579:2749333266
+join bay ember colors+background+bars	575:2276236394
+join bay ember bars+files+background+colors	574:1669171206
+join bay ember colors+background+text	585:4060726879
+join bay ember text+files+background+colors	584:1021428031
+join bay ember colors+background+bars+text	580:4202251903
+join bay ember text+bars+files+background+colors	579:1023937375
+join bay ember colors+background+stickers	506:1308440268
+join bay ember stickers+files+background+colors	505:1234219584
+join bay ember colors+background+bars+stickers	388:4133734835
+join bay ember stickers+bars+files+background+colors	387:2949487311
+join bay ember colors+background+text+stickers	511:3765948801
+join bay ember stickers+text+files+background+colors	510:3545222369
+join bay ember colors+background+bars+text+stickers	393:332806140
+join bay ember stickers+text+bars+files+background+colors	392:535913436
+mix den bay -10 -	202:363454231
+mix den bay 0 -	202:363454231
+mix den bay 0.5 -	318:131685519
+mix den bay 20 -	336:1386790500
+mix den bay 40 -	336:3769142870
+mix den bay 49 -	336:1548381704
+mix den bay 50 -	321:565462226
+mix den bay 51 -	321:2470151077
+mix den bay 80 -	321:2540496582
+mix den bay 100 -	289:2364495443
+mix den bay 130 -	289:2364495443
+mix den bay 0 colors	202:363454231
+mix den bay 0 background	198:268666140
+mix den bay 0 shapes	202:3478744160
+mix den bay 0 files	218:4265750927
+mix den bay 0 bars	348:3708757059
+mix den bay 0 text	218:1754597165
+mix den bay 0 stickers	402:3348609495
+mix den bay 0 colors+background+shapes+files+bars+text+stickers	450:1900134873
+mix den bay 45 colors	336:3112784337
+mix den bay 45 background	332:3100880106
+mix den bay 45 shapes	336:2571301342
+mix den bay 45 files	352:2828768393
+mix den bay 45 bars	482:4143063989
+mix den bay 45 text	352:348486871
+mix den bay 45 stickers	536:2553304569
+mix den bay 45 colors+background+shapes+files+bars+text+stickers	584:534386875
+mix den bay 100 colors	289:2364495443
+mix den bay 100 background	285:3121699804
+mix den bay 100 shapes	289:1164145532
+mix den bay 100 files	305:2232990879
+mix den bay 100 bars	435:3622170839
+mix den bay 100 text	305:3024604345
+mix den bay 100 stickers	489:3030407207
+mix den bay 100 colors+background+shapes+files+bars+text+stickers	537:1189760353
+join den bay colors+background	285:3121699804
+join den bay files+background+colors	301:3127986428
+join den bay colors+background+bars	431:2293255472
+join den bay bars+files+background+colors	447:1730607440
+join den bay colors+background+text	301:1210154854
+join den bay text+files+background+colors	317:1286245318
+join den bay colors+background+bars+text	447:3044216394
+join den bay text+bars+files+background+colors	463:4173733162
+join den bay colors+background+stickers	485:3050264820
+join den bay stickers+files+background+colors	501:3618226580
+join den bay colors+background+bars+stickers	505:1045254388
+join den bay stickers+bars+files+background+colors	521:1256608148
+join den bay colors+background+text+stickers	501:605681118
+join den bay stickers+text+files+background+colors	517:2374574270
+join den bay colors+background+bars+text+stickers	521:3959811550
+join den bay stickers+text+bars+files+background+colors	537:3238637758
+mix port dock -10 -	2252:3298955089
+mix port dock 0 -	2252:3298955089
+mix port dock 0.5 -	2252:3794278601
+mix port dock 20 -	2269:2921913966
+mix port dock 40 -	2269:320030461
+mix port dock 49 -	2269:4045314143
+mix port dock 50 -	2284:3470300930
+mix port dock 51 -	2284:2759376513
+mix port dock 80 -	2284:1646123335
+mix port dock 100 -	2070:531565285
+mix port dock 130 -	2070:531565285
+mix port dock 0 colors	2252:3298955089
+mix port dock 0 background	2322:861235453
+mix port dock 0 shapes	2297:2084194678
+mix port dock 0 files	2258:259323031
+mix port dock 0 bars	2060:712272100
+mix port dock 0 text	2194:3398931930
+mix port dock 0 stickers	2133:4259606582
+mix port dock 0 colors+background+shapes+files+bars+text+stickers	1769:228316052
+mix port dock 45 colors	2269:25909090
+mix port dock 45 background	2392:3755643999
+mix port dock 45 shapes	2314:1314289391
+mix port dock 45 files	2275:1647490692
+mix port dock 45 bars	2077:2192237805
+mix port dock 45 text	2211:3501832083
+mix port dock 45 stickers	2150:2876756717
+mix port dock 45 colors+background+shapes+files+bars+text+stickers	1839:1883177266
+mix port dock 100 colors	2070:531565285
+mix port dock 100 background	1883:2416867818
+mix port dock 100 shapes	2115:1110867778
+mix port dock 100 files	2076:1430885359
+mix port dock 100 bars	1878:3925965152
+mix port dock 100 text	2012:2259289414
+mix port dock 100 stickers	1951:1811615796
+mix port dock 100 colors+background+shapes+files+bars+text+stickers	1330:434883305
+join port dock colors+background	1883:2416867818
+join port dock files+background+colors	1889:829218932
+join port dock colors+background+bars	1692:2240540917
+join port dock bars+files+background+colors	1696:1467922587
+join port dock colors+background+text	1825:969384995
+join port dock text+files+background+colors	1831:356824037
+join port dock colors+background+bars+text	1634:4257935298
+join port dock text+bars+files+background+colors	1638:620600104
+join port dock colors+background+stickers	1764:3246293381
+join port dock stickers+files+background+colors	1651:976353334
+join port dock colors+background+bars+stickers	1456:2080452096
+join port dock stickers+bars+files+background+colors	1343:870291761
+join port dock colors+background+text+stickers	1706:4202529258
+join port dock stickers+text+files+background+colors	1593:3519474879
+join port dock colors+background+bars+text+stickers	1398:2417325263
+join port dock stickers+text+bars+files+background+colors	1285:3272647444
+mix dock port -10 -	1141:1961575957
+mix dock port 0 -	1141:1961575957
+mix dock port 0.5 -	1374:2269050650
+mix dock port 20 -	1355:3397565150
+mix dock port 40 -	1355:4118449614
+mix dock port 49 -	1355:2280272231
+mix dock port 50 -	1650:1062378281
+mix dock port 51 -	1650:3815368437
+mix dock port 80 -	1650:3328780705
+mix dock port 100 -	1633:1269879369
+mix dock port 130 -	1633:1269879369
+mix dock port 0 colors	1141:1961575957
+mix dock port 0 background	1381:492182605
+mix dock port 0 shapes	1096:3571563832
+mix dock port 0 files	1254:1955444880
+mix dock port 0 bars	1451:86330008
+mix dock port 0 text	1198:4026431366
+mix dock port 0 stickers	1498:2532712575
+mix dock port 0 colors+background+shapes+files+bars+text+stickers	1934:4066489646
+mix dock port 45 colors	1355:2378793599
+mix dock port 45 background	1542:1847804296
+mix dock port 45 shapes	1310:861296582
+mix dock port 45 files	1468:1609802554
+mix dock port 45 bars	1665:2834976758
+mix dock port 45 text	1412:3288421340
+mix dock port 45 stickers	1712:2865666145
+mix dock port 45 colors+background+shapes+files+bars+text+stickers	2095:1074556657
+mix dock port 100 colors	1633:1269879369
+mix dock port 100 background	1510:977783024
+mix dock port 100 shapes	1588:2763578216
+mix dock port 100 files	1746:1944248796
+mix dock port 100 bars	1943:2963373776
+mix dock port 100 text	1690:4099575194
+mix dock port 100 stickers	1990:1548100099
+mix dock port 100 colors+background+shapes+files+bars+text+stickers	2063:833748233
+join dock port colors+background	1510:977783024
+join dock port files+background+colors	1623:2432456519
+join dock port colors+background+bars	1820:2944215937
+join dock port bars+files+background+colors	1931:224887076
+join dock port colors+background+text	1568:674678091
+join dock port text+files+background+colors	1681:3962573842
+join dock port colors+background+bars+text	1878:1848482868
+join dock port text+bars+files+background+colors	1989:3848686343
+join dock port colors+background+stickers	1867:3867005172
+join dock port stickers+files+background+colors	1863:3564506260
+join dock port colors+background+bars+stickers	2054:2490414421
+join dock port stickers+bars+files+background+colors	2050:3993594523
+join dock port colors+background+text+stickers	1925:2371905623
+join dock port stickers+text+files+background+colors	1921:2358532439
+join dock port colors+background+bars+text+stickers	2112:3621320496
+join dock port stickers+text+bars+files+background+colors	2108:328322846
+mix terminal poster -10 -	479:1505154159
+mix terminal poster 0 -	479:1505154159
+mix terminal poster 0.5 -	793:559676331
+mix terminal poster 20 -	793:3232711762
+mix terminal poster 40 -	793:290207947
+mix terminal poster 49 -	793:2892030281
+mix terminal poster 50 -	794:1436633660
+mix terminal poster 51 -	794:527910517
+mix terminal poster 80 -	794:1386789016
+mix terminal poster 100 -	355:4095942694
+mix terminal poster 130 -	355:4095942694
+mix terminal poster 0 colors	479:1505154159
+mix terminal poster 0 background	450:2633095938
+mix terminal poster 0 shapes	482:1998505499
+mix terminal poster 0 files	528:1480498358
+mix terminal poster 0 bars	667:3487824212
+mix terminal poster 0 text	522:3312653251
+mix terminal poster 0 stickers	479:1505154159
+mix terminal poster 0 colors+background+shapes+files+bars+text+stickers	713:2268487055
+mix terminal poster 45 colors	793:2656604129
+mix terminal poster 45 background	764:665186604
+mix terminal poster 45 shapes	796:2652045124
+mix terminal poster 45 files	842:619689824
+mix terminal poster 45 bars	981:3856823366
+mix terminal poster 45 text	836:1283938791
+mix terminal poster 45 stickers	793:2656604129
+mix terminal poster 45 colors+background+shapes+files+bars+text+stickers	1027:4140120504
+mix terminal poster 100 colors	355:4095942694
+mix terminal poster 100 background	326:1926826837
+mix terminal poster 100 shapes	358:348088322
+mix terminal poster 100 files	404:4222773609
+mix terminal poster 100 bars	543:2134036679
+mix terminal poster 100 text	398:2076555390
+mix terminal poster 100 stickers	355:4095942694
+mix terminal poster 100 colors+background+shapes+files+bars+text+stickers	589:4227821008
+join terminal poster colors+background	326:1926826837
+join terminal poster files+background+colors	375:491921980
+join terminal poster colors+background+bars	514:1960334712
+join terminal poster bars+files+background+colors	563:986183473
+join terminal poster colors+background+text	349:1883597736
+join terminal poster text+files+background+colors	398:1045702157
+join terminal poster colors+background+bars+text	537:2045009577
+join terminal poster text+bars+files+background+colors	586:2709579588
+join terminal poster colors+background+stickers	326:1926826837
+join terminal poster stickers+files+background+colors	375:491921980
+join terminal poster colors+background+bars+stickers	514:1960334712
+join terminal poster stickers+bars+files+background+colors	563:986183473
+join terminal poster colors+background+text+stickers	349:1883597736
+join terminal poster stickers+text+files+background+colors	398:1045702157
+join terminal poster colors+background+bars+text+stickers	537:2045009577
+join terminal poster stickers+text+bars+files+background+colors	586:2709579588
+mix evening unnamed -10 -	724:1827072657
+mix evening unnamed 0 -	724:1827072657
+mix evening unnamed 0.5 -	1049:359846040
+mix evening unnamed 20 -	1049:2596448559
+mix evening unnamed 40 -	1049:1160268669
+mix evening unnamed 49 -	1049:2509295029
+mix evening unnamed 50 -	1035:3669658398
+mix evening unnamed 51 -	1035:642265656
+mix evening unnamed 80 -	1035:943246958
+mix evening unnamed 100 -	386:1284632863
+mix evening unnamed 130 -	386:1284632863
+mix evening unnamed 0 colors	724:1827072657
+mix evening unnamed 0 background	540:218177614
+mix evening unnamed 0 shapes	659:3855390657
+mix evening unnamed 0 files	724:1827072657
+mix evening unnamed 0 bars	635:2341346729
+mix evening unnamed 0 text	697:3540970394
+mix evening unnamed 0 stickers	724:1827072657
+mix evening unnamed 0 colors+background+shapes+files+bars+text+stickers	359:3788915855
+mix evening unnamed 45 colors	1049:53796506
+mix evening unnamed 45 background	899:288834701
+mix evening unnamed 45 shapes	984:2472745444
+mix evening unnamed 45 files	1049:53796506
+mix evening unnamed 45 bars	960:349754802
+mix evening unnamed 45 text	1022:3029036187
+mix evening unnamed 45 stickers	1049:53796506
+mix evening unnamed 45 colors+background+shapes+files+bars+text+stickers	718:1634663316
+mix evening unnamed 100 colors	386:1284632863
+mix evening unnamed 100 background	236:1075170822
+mix evening unnamed 100 shapes	321:893434405
+mix evening unnamed 100 files	386:1284632863
+mix evening unnamed 100 bars	297:2075281421
+mix evening unnamed 100 text	359:3646744178
+mix evening unnamed 100 stickers	386:1284632863
+mix evening unnamed 100 colors+background+shapes+files+bars+text+stickers	56:3011632187
+join evening unnamed colors+background	236:1075170822
+join evening unnamed files+background+colors	236:1075170822
+join evening unnamed colors+background+bars	147:3191182158
+join evening unnamed bars+files+background+colors	147:3191182158
+join evening unnamed colors+background+text	209:3622706887
+join evening unnamed text+files+background+colors	209:3622706887
+join evening unnamed colors+background+bars+text	120:56460805
+join evening unnamed text+bars+files+background+colors	120:56460805
+join evening unnamed colors+background+stickers	236:1075170822
+join evening unnamed stickers+files+background+colors	236:1075170822
+join evening unnamed colors+background+bars+stickers	147:3191182158
+join evening unnamed stickers+bars+files+background+colors	147:3191182158
+join evening unnamed colors+background+text+stickers	209:3622706887
+join evening unnamed stickers+text+files+background+colors	209:3622706887
+join evening unnamed colors+background+bars+text+stickers	120:56460805
+join evening unnamed stickers+text+bars+files+background+colors	120:56460805
+mix any:1 any:5001 50 colors+shapes+text	1683:494851343
+mix any:2 any:5002 100 background+files+stickers	1206:1260864178
+alike any:2 any:5002	0.377558671433
+mix any:3 any:5003 1 colors+background+shapes+files+text+stickers	1251:3563827005
+join any:3 any:5003 colors+bars	1088:1638722918
+mix any:4 any:5004 25 shapes+bars	1292:3268449889
+alike any:4 any:5004	0.503191489362
+mix any:5 any:5005 49.9 colors+files+bars+text	1505:1294172894
+mix any:6 any:5006 63 background+shapes+files+bars+stickers	1843:2123851277
+join any:6 any:5006 background+text	1292:1013049791
+alike any:6 any:5006	0.094593624031
+mix any:7 any:5007 75 colors+background	1950:663444517
+mix any:8 any:5008 99 files+text	1171:1539270518
+alike any:8 any:5008	0.209029125152
+mix any:9 any:5009 12.5 colors+shapes+files+stickers	1333:836929370
+join any:9 any:5009 colors+background+bars+text	944:3312153915
+mix any:10 any:5010 88 background+bars+text+stickers	1681:3501414412
+alike any:10 any:5010	0.072072378427
+mix any:11 any:5011 0 colors+background+shapes+bars	861:367450645
+mix any:12 any:5012 50 shapes+files+bars+text	1554:4135727847
+join any:12 any:5012 shapes+stickers	1315:4114041499
+alike any:12 any:5012	0.276233785389
+mix any:13 any:5013 100 colors+text+stickers	1141:3162693325
+mix any:14 any:5014 1 background+shapes	1196:1046632683
+alike any:14 any:5014	0.293327768557
+mix any:15 any:5015 25 colors+background+files+text	1547:3391855475
+join any:15 any:5015 colors+shapes+bars+stickers	1400:1015503258
+mix any:16 any:5016 49.9 bars+stickers	1489:4272970197
+alike any:16 any:5016	0.350405446016
+mix any:17 any:5017 63 colors+shapes+bars+text+stickers	1684:2582797216
+mix any:18 any:5018 75 background+files+bars	1337:424975454
+join any:18 any:5018 background+shapes+text+stickers	1118:3323355209
+alike any:18 any:5018	0.099091342001
+mix any:19 any:5019 99 colors+background+shapes+files+bars+text	1393:2126343453
+mix any:20 any:5020 12.5 shapes+text+stickers	1618:1075318587
+alike any:20 any:5020	0.074739256883
+mix any:21 any:5021 88 colors+files	799:3959127462
+join any:21 any:5021 colors+background+shapes+bars+text+stickers	1117:3649175570
+mix any:22 any:5022 0 background+shapes+files+text	995:895536001
+alike any:22 any:5022	0.040005625158
+mix any:23 any:5023 50 colors+background+bars+stickers	1809:3076911090
+mix any:24 any:5024 100 files+bars+text+stickers	958:4036974535
+join any:24 any:5024 files	1269:737716401
+alike any:24 any:5024	0.057697353170
+mix any:25 any:5025 1 colors+shapes+files+bars	1987:2342620967
+mix any:26 any:5026 25 background+stickers	1704:4232456916
+alike any:26 any:5026	0.158392662386
+mix any:27 any:5027 49.9 colors+background+shapes+text+stickers	1567:3797383393
+join any:27 any:5027 colors+files+bars	1151:1922654526
+mix any:28 any:5028 63 shapes+files	1841:3571235890
+alike any:28 any:5028	0.305744365467
+mix any:29 any:5029 75 colors+bars+text	1435:4014087017
+mix any:30 any:5030 99 background+shapes+bars+stickers	1100:1036039899
+join any:30 any:5030 background+files+text	1121:4196430772
+alike any:30 any:5030	0.249262363704
+mix any:31 any:5031 12.5 colors+background+files+bars+text+stickers	1200:815237715
+mix any:32 any:5032 88 text	1687:2674135039
+alike any:32 any:5032	0.241925927670
+mix any:33 any:5033 0 colors+shapes+stickers	1342:615333616
+join any:33 any:5033 colors+background+files+bars+text	903:3984994296
+mix any:34 any:5034 50 background+files+text+stickers	1833:3565902982
+alike any:34 any:5034	0.503191489362
+mix any:35 any:5035 100 colors+background+shapes+files	1310:2469105121
+mix any:36 any:5036 1 shapes+bars+text	1492:653917392
+join any:36 any:5036 shapes+files+stickers	1245:3536221315
+alike any:36 any:5036	0.248635811839
+mix any:37 any:5037 25 colors+files+bars+stickers	1588:1502503332
+mix any:38 any:5038 49.9 background+shapes+files+bars+text+stickers	1013:3507526238
+alike any:38 any:5038	0.174019377767
+mix any:39 any:5039 63 colors+background+text	1256:2442288642
+join any:39 any:5039 colors+shapes+files+bars+stickers	1053:147249731
+mix any:40 any:5040 75 files+stickers	1561:1960191200
+alike any:40 any:5040	0.341506336027
+mix any:41 any:5041 99 colors+shapes+files+text+stickers	1254:6775265
+mix any:42 any:5042 12.5 background+bars	1247:2642259587
+join any:42 any:5042 background+shapes+files+text+stickers	1025:440818452
+alike any:42 any:5042	0.550000000000
+mix any:43 any:5043 88 colors+background+shapes+bars+text	1689:1937621600
+mix any:44 any:5044 0 shapes+files+bars+stickers	1040:301314822
+alike any:44 any:5044	0.473637499256
+mix any:45 any:5045 50 colors	1362:786720124
+join any:45 any:5045 colors+background+shapes+files+bars+text+stickers	844:3555309012
+mix any:46 any:5046 100 background+shapes+text	946:964097805
+alike any:46 any:5046	0.500259604002
+mix any:47 any:5047 1 colors+background+files+stickers	1267:950276477
+mix any:48 any:5048 25 bars+text+stickers	1331:1301068332
+join any:48 any:5048 bars	1085:3056612271
+alike any:48 any:5048	0.264343744847
+mix any:49 any:5049 49.9 colors+shapes+bars	1220:3192788826
+mix any:50 any:5050 63 background+files+bars+text	1091:854806830
+alike any:50 any:5050	0.239106029134
+mix any:51 any:5051 75 colors+background+shapes+files+bars+stickers	1568:3346912603
+join any:51 any:5051 colors+text	1302:1592861597
+mix any:52 any:5052 99 shapes	1411:3636466781
+alike any:52 any:5052	0.178499361093
+mix any:53 any:5053 12.5 colors+files+text	1381:1352418692
+mix any:54 any:5054 88 background+shapes+files+stickers	1558:1372798698
+join any:54 any:5054 background+bars+text	1166:3101603048
+alike any:54 any:5054	0.211209771109
+mix any:55 any:5055 0 colors+background+bars+text+stickers	1264:1130422968
+mix any:56 any:5056 50 files+bars	1204:4163781397
+alike any:56 any:5056	0.468085106383
+mix any:57 any:5057 100 colors+shapes+files+bars+text	838:1720250863
+join any:57 any:5057 colors+background+stickers	1106:1860348148
+mix any:58 any:5058 1 background+text+stickers	1148:2063653230
+alike any:58 any:5058	0.183832310574
+mix any:59 any:5059 25 colors+background+shapes	1312:2237146692
+mix any:60 any:5060 49.9 shapes+files+text	1422:3762926457
+join any:60 any:5060 shapes+bars+stickers	1091:1527839016
+alike any:60 any:5060	0.546156983582
+mix any:61 any:5061 63 colors+bars+stickers	1663:2382895271
+mix any:62 any:5062 75 background+shapes+bars+text+stickers	1972:3956692888
+alike any:62 any:5062	0.462521999942
+mix any:63 any:5063 99 colors+background+files+bars	1610:498576053
+join any:63 any:5063 colors+shapes+text+stickers	971:171371101
+mix any:64 any:5064 12.5 stickers	1589:102050519
+alike any:64 any:5064	0.244780020852
+mix any:65 any:5065 88 colors+shapes+text+stickers	1064:2464190964
+mix any:66 any:5066 0 background+files	1653:1077497250
+join any:66 any:5066 background+shapes+bars+text+stickers	1222:855289743
+alike any:66 any:5066	0.177589863395
+mix any:67 any:5067 50 colors+background+shapes+files+text	1664:744661727
+mix any:68 any:5068 100 shapes+bars+stickers	1549:2385264049
+alike any:68 any:5068	0.186138802756
+mix any:69 any:5069 1 colors+files+bars+text+stickers	1434:3773993928
+join any:69 any:5069 colors+background+shapes	1058:2033959049
+mix any:70 any:5070 25 background+shapes+files+bars	1773:1219713994
+alike any:70 any:5070	0.362749528850
+mix any:71 any:5071 49.9 colors+background+stickers	1657:2118796318
+mix any:72 any:5072 63 files+text+stickers	1586:2442036419
+join any:72 any:5072 files+bars	855:3936563289
+alike any:72 any:5072	0.186934461857
+mix any:73 any:5073 75 colors+shapes+files	1408:1139324753
+mix any:74 any:5074 99 background+bars+text	1591:2262878972
+alike any:74 any:5074	0.184781828784
+mix any:75 any:5075 12.5 colors+background+shapes+bars+stickers	1777:1867608250
+join any:75 any:5075 colors+files+text	1663:2117280753
+mix any:76 any:5076 88 shapes+files+bars+text+stickers	1445:712359951
+alike any:76 any:5076	0.046808510638
+mix any:77 any:5077 0 colors+text	1160:3050291730
+mix any:78 any:5078 50 background+shapes+stickers	1667:3166633120
+join any:78 any:5078 background+files+bars+text	1851:3310910858
+alike any:78 any:5078	0.242810569309
+mix any:79 any:5079 100 colors+background+files+text+stickers	1071:1208948663
+mix any:80 any:5080 1 bars	1511:3227574037
+alike any:80 any:5080	0.163829787234
+mix any:81 any:5081 25 colors+shapes+bars+text	1706:3602596192
+join any:81 any:5081 colors+background+files+stickers	967:1911438575
+mix any:82 any:5082 49.9 background+files+bars+stickers	1656:203289914
+alike any:82 any:5082	0.017176754807
+mix any:83 any:5083 63 colors+background+shapes+files+bars+text+stickers	1776:1624680242
+mix any:84 any:5084 75 shapes+text	1682:1012024709
+join any:84 any:5084 shapes+files+bars+stickers	1536:659398812
+alike any:84 any:5084	0.420383780841
+mix any:85 any:5085 99 colors+files+stickers	1505:128580916
+mix any:86 any:5086 12.5 background+shapes+files+text+stickers	1798:926140324
+alike any:86 any:5086	0.308637074231
+mix any:87 any:5087 88 colors+background+bars	1405:558285231
+join any:87 any:5087 colors+shapes+files+text+stickers	1152:4110502875
+mix any:88 any:5088 0 files+bars+text	1238:3984500057
+alike any:88 any:5088	0.388654137418
+mix any:89 any:5089 50 colors+shapes+files+bars+stickers	1396:1555298144
+mix any:90 any:5090 100 background	1415:4185555765
+join any:90 any:5090 background+shapes+files+bars+text+stickers	901:739358296
+alike any:90 any:5090	0.550000000000
+mix any:91 any:5091 1 colors+background+shapes+text	1642:118732310
+mix any:92 any:5092 25 shapes+files+stickers	992:424536677
+alike any:92 any:5092	0.353352326090
+mix any:93 any:5093 49.9 colors+bars+text+stickers	1529:3015986796
+join any:93 any:5093 colors+background+shapes+files	1490:3064263077
+mix any:94 any:5094 63 background+shapes+bars	1536:1914866317
+alike any:94 any:5094	0.090082527786
+mix any:95 any:5095 75 colors+background+files+bars+text	1890:3595007604
+mix any:96 any:5096 99 text+stickers	1312:4161400673
+join any:96 any:5096 text	1025:2298093970
+alike any:96 any:5096	0.440192744658
+mix any:97 any:5097 12.5 colors+shapes	1667:1048167683
+mix any:98 any:5098 88 background+files+text	1464:3265323203
+alike any:98 any:5098	0.125761743978
+mix any:99 any:5099 0 colors+background+shapes+files+stickers	1323:2931788470
+join any:99 any:5099 colors+bars+text	1688:677222625
+mix any:100 any:5100 50 shapes+bars+text+stickers	1716:2129032781
+alike any:100 any:5100	0.193944429107
+mix any:101 any:5101 100 colors+files+bars	1341:1121746337
+mix any:102 any:5102 1 background+shapes+files+bars+text	1558:3227430856
+join any:102 any:5102 background+stickers	1206:2105829338
+alike any:102 any:5102	0.022216756754
+mix any:103 any:5103 25 colors+background+text+stickers	1276:283891226
+mix any:104 any:5104 49.9 files	1504:3264528233
+alike any:104 any:5104	0.490291562319
+mix any:105 any:5105 63 colors+shapes+files+text	1251:1833398802
+join any:105 any:5105 colors+background+bars+stickers	1440:3960528573
+mix any:106 any:5106 75 background+bars+stickers	1806:2120727303
+alike any:106 any:5106	0.017830701727
+mix any:107 any:5107 99 colors+background+shapes+bars+text+stickers	1491:2522611908
+mix any:108 any:5108 12.5 shapes+files+bars	1294:1697400789
+join any:108 any:5108 shapes+text+stickers	610:1129981151
+alike any:108 any:5108	0.214837789837
+mix any:109 any:5109 88 colors+stickers	1438:2152440553
+mix any:110 any:5110 0 background+shapes+text+stickers	1251:492777740
+alike any:110 any:5110	0.163829787234
+mix any:111 any:5111 50 colors+background+files	1675:1284954488
+join any:111 any:5111 colors+shapes+bars+text+stickers	1284:617018712
+mix any:112 any:5112 100 bars+text	1301:3473883918
+alike any:112 any:5112	0.290675048254
+mix any:113 any:5113 1 colors+shapes+bars+stickers	1423:1021237663
+mix any:114 any:5114 25 background+files+bars+text+stickers	1561:3076276661
+join any:114 any:5114 background+shapes	1319:250283951
+alike any:114 any:5114	0.162065822734
+mix any:115 any:5115 49.9 colors+background+shapes+files+bars	1414:2971724329
+mix any:116 any:5116 63 shapes+stickers	1033:2134344163
+alike any:116 any:5116	0.377852908088
+mix any:117 any:5117 75 colors+files+text+stickers	1446:2193475695
+join any:117 any:5117 colors+background+shapes+bars	1464:4105178729
+mix any:118 any:5118 99 background+shapes+files	1703:1736018966
+alike any:118 any:5118	0.181911469823
+mix any:119 any:5119 12.5 colors+background+bars+text	1753:2324009637
+mix any:120 any:5120 88 files+bars+stickers	1352:1318689789
+join any:120 any:5120 files+text	1291:1905719157
+alike any:120 any:5120	0.492206985925
+mix any:121 any:5121 0 colors+shapes+files+bars+text+stickers	1321:3980550739
+mix any:122 any:5122 50 background+text	2080:259365299
+alike any:122 any:5122	0.239933380329
+mix any:123 any:5123 100 colors+background+shapes+stickers	1502:3544554970
+join any:123 any:5123 colors+files+bars+text	1173:4049841880
+mix any:124 any:5124 1 shapes+files+text+stickers	1646:2335709828
+alike any:124 any:5124	0.354639887324
+mix any:125 any:5125 25 colors+bars	1838:3879110289
+mix any:126 any:5126 49.9 background+shapes+bars+text	1331:3155819829
+join any:126 any:5126 background+files+stickers	1035:2926956401
+alike any:126 any:5126	0.166913405356
+mix any:127 any:5127 63 colors+background+files+bars+stickers	832:1260169744
+mix any:128 any:5128 75 -	1595:3438495326
+alike any:128 any:5128	0.170227827510
+mix any:129 any:5129 99 colors+shapes+text	1166:551350853
+join any:129 any:5129 colors+background+files+bars+stickers	1393:2520615281
+mix any:130 any:5130 12.5 background+files+stickers	1817:3320155189
+alike any:130 any:5130	0.075543410749
+mix any:131 any:5131 88 colors+background+shapes+files+text+stickers	1849:2205132850
+mix any:132 any:5132 0 shapes+bars	1075:2749916224
+join any:132 any:5132 shapes+files+text+stickers	1414:2815014604
+alike any:132 any:5132	0.272340726901
+mix any:133 any:5133 50 colors+files+bars+text	1680:4007687265
+mix any:134 any:5134 100 background+shapes+files+bars+stickers	1023:2192339943
+alike any:134 any:5134	0.550000000000
+mix any:135 any:5135 1 colors+background	1712:2340159480
+join any:135 any:5135 colors+shapes+files+bars+text+stickers	1061:749736288
+mix any:136 any:5136 25 files+text	1235:3207463472
+alike any:136 any:5136	0.416618988923
+mix any:137 any:5137 49.9 colors+shapes+files+stickers	1225:2101159340
+mix any:138 any:5138 63 background+bars+text+stickers	1952:1278724681
+join any:138 any:5138 background+shapes+files	1470:1317197894
+alike any:138 any:5138	0.212920090116
+mix any:139 any:5139 75 colors+background+shapes+bars	1210:1158330376
+mix any:140 any:5140 99 shapes+files+bars+text	1646:910682776
+alike any:140 any:5140	0.405583062784
+mix any:141 any:5141 12.5 colors+text+stickers	1414:2661536123
+join any:141 any:5141 colors+background+shapes+files+bars	1080:332525825
+mix any:142 any:5142 88 background+shapes	1802:358049749
+alike any:142 any:5142	0.162410053019
+mix any:143 any:5143 0 colors+background+files+text	1439:4076437617
+mix any:144 any:5144 50 bars+stickers	1781:2356213797
+join any:144 any:5144 bars+text	1102:1058572954
+alike any:144 any:5144	0.327659574468
+mix any:145 any:5145 100 colors+shapes+bars+text+stickers	1032:1365326435
+mix any:146 any:5146 1 background+files+bars	1313:1577290452
+alike any:146 any:5146	0.325866690511
+mix any:147 any:5147 25 colors+background+shapes+files+bars+text	1724:3949180834
+join any:147 any:5147 colors+stickers	1393:989690818
+mix any:148 any:5148 49.9 shapes+text+stickers	1451:1508885349
+alike any:148 any:5148	0.057539288377
+mix any:149 any:5149 63 colors+files	1807:4253395424
+mix any:150 any:5150 75 background+shapes+files+text	1263:2179491344
+join any:150 any:5150 background+bars+stickers	950:1860702575
+alike any:150 any:5150	0.550000000000
+smeared {"glint":"theme","version":1,"name":"One","style":{}}	false
+smeared {"glint":"theme","version":1,"name":"One","style":{},"font":"Impact"}	true
+smeared {"glint":"theme","version":1,"name":"One","style":{},"font":"Impact","headFont":""}	false
+smeared {"glint":"theme","version":1,"name":"One","style":{},"font":"Impact","headFont":"Georgia"}	false
+smeared {"glint":"theme","version":1,"name":"One","style":{},"headFont":"impact"}	true
+smeared {"glint":"theme","version":1,"name":"One","style":{},"headFont":"Segoe UI Black"}	true
+smeared {"glint":"theme","version":1,"name":"One","style":{},"headFont":"Blackadder"}	true
+smeared {"glint":"theme","version":1,"name":"One","style":{},"headFont":"Franklin Gothic Heavy"}	true
+smeared {"glint":"theme","version":1,"name":"One","style":{"headWeight":"thin"},"headFont":"Impact"}	false
+smeared {"glint":"theme","version":1,"name":"One","style":{"headWeight":"regular"},"headFont":"Impact"}	false
+smeared {"glint":"theme","version":1,"name":"One","style":{"headWeight":"semibold"},"headFont":"Impact"}	true
+smeared {"glint":"theme","version":1,"name":"One","style":{"headWeight":"heavy"},"headFont":"Impact"}	true
+smeared {"glint":"theme","version":1,"name":"One","style":{"headWeight":""},"headFont":"Impact"}	true
+smeared {"glint":"theme","version":1,"name":"One","style":{"headWeight":"Thin"},"headFont":"Impact"}	true
+smeared {"glint":"theme","version":1,"name":"One","style":{"headWeight":"irregularly"},"headFont":"Impact"}	false
+smeared {"glint":"theme","version":1,"name":"One","style":{"headWeight":400},"headFont":"Impact"}	true
+smeared {"glint":"theme","version":1,"name":"One","style":{"headWeight":"heavy"},"headFont":"Georgia"}	false

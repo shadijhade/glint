@@ -4363,6 +4363,7 @@ msgid "It goes with the files"
 msgstr ""
 
 #: crates/glint-model/src/style/craft/blocks.rs crates/glint-model/src/style.rs
+#: crates/glint-studio/src/making/effects/alive/sky.rs
 msgid "Clouds"
 msgstr ""
 
@@ -4554,6 +4555,7 @@ msgstr ""
 #. something that drifts over the window: fireflies in the night.
 #: crates/glint-model/src/style/craft/specks.rs crates/glint-model/src/style.rs
 #: crates/glint-studio/src/making/drawn/reeds.rs
+#: crates/glint-studio/src/making/effects/alive/lights.rs
 msgid "Fireflies"
 msgstr ""
 
@@ -4635,6 +4637,7 @@ msgid "Burns out"
 msgstr ""
 
 #: crates/glint-model/src/style/fill.rs
+#: crates/glint-studio/src/making/pixels/tools.rs
 msgid "Circle"
 msgstr ""
 
@@ -4994,6 +4997,7 @@ msgid "Black and white"
 msgstr ""
 
 #: crates/glint-model/src/style/shader.rs
+#: crates/glint-studio/src/making/effects/alive/lights.rs
 msgid "Northern lights"
 msgstr ""
 
@@ -5581,6 +5585,7 @@ msgid "Pill"
 msgstr ""
 
 #: crates/glint-model/src/style.rs
+#: crates/glint-studio/src/making/pixels/tools.rs
 msgid "Line"
 msgstr ""
 
@@ -5611,6 +5616,7 @@ msgid "Windows"
 msgstr ""
 
 #: crates/glint-model/src/style.rs crates/glint-model/src/wallpaper.rs
+#: crates/glint-studio/src/making/pixels/tools.rs
 msgid "Fill"
 msgstr ""
 
@@ -5836,6 +5842,7 @@ msgid ""
 msgstr ""
 
 #: crates/glint-studio/src/making/arms/charges.rs
+#: crates/glint-studio/src/making/pixels/begins.rs
 msgid "Acorn"
 msgstr ""
 
@@ -5885,6 +5892,7 @@ msgid "Eagle"
 msgstr ""
 
 #: crates/glint-studio/src/making/arms/charges.rs
+#: crates/glint-studio/src/making/pixels/begins.rs
 msgid "Fish"
 msgstr ""
 
@@ -5921,10 +5929,13 @@ msgid "Crescent"
 msgstr ""
 
 #: crates/glint-studio/src/making/arms/charges.rs
+#: crates/glint-studio/src/making/pixels/begins.rs
 msgid "Crown"
 msgstr ""
 
 #: crates/glint-studio/src/making/arms/charges.rs
+#: crates/glint-studio/src/making/pixels/begins.rs
+#: crates/glint-studio/src/making/pixels/tools.rs
 msgid "Snowflake"
 msgstr ""
 
@@ -5933,6 +5944,7 @@ msgid "Harp"
 msgstr ""
 
 #: crates/glint-studio/src/making/arms/charges.rs
+#: crates/glint-studio/src/making/pixels/begins.rs
 msgid "Heart"
 msgstr ""
 
@@ -5945,6 +5957,7 @@ msgid "Horseshoe"
 msgstr ""
 
 #: crates/glint-studio/src/making/arms/charges.rs
+#: crates/glint-studio/src/making/pixels/begins.rs
 msgid "Key"
 msgstr ""
 
@@ -5961,6 +5974,7 @@ msgid "Ship"
 msgstr ""
 
 #: crates/glint-studio/src/making/arms/charges.rs
+#: crates/glint-studio/src/making/pixels/begins.rs
 #: crates/glint-views/src/components/menus/custom.rs
 msgid "Star"
 msgstr ""
@@ -6542,6 +6556,98 @@ msgstr ""
 msgid "Threads that each one crosses"
 msgstr ""
 
+#: crates/glint-studio/src/making/effects/alive/lights.rs
+msgid "Small lights that come and go, each in its own time"
+msgstr ""
+
+#: crates/glint-studio/src/making/effects/alive/lights.rs
+msgid "Firelight"
+msgstr ""
+
+#: crates/glint-studio/src/making/effects/alive/lights.rs
+msgid "The glow of a fire under the window, and sparks over it"
+msgstr ""
+
+#: crates/glint-studio/src/making/effects/alive/lights.rs
+msgid "Sky lanterns"
+msgstr ""
+
+#: crates/glint-studio/src/making/effects/alive/lights.rs
+msgid "Paper lanterns that rise, near ones and far ones"
+msgstr ""
+
+#: crates/glint-studio/src/making/effects/alive/lights.rs
+msgid "Curtains of light that wander over the sky"
+msgstr ""
+
+#: crates/glint-studio/src/making/effects/alive/sky.rs
+msgid "Clouds that pass by, the near ones faster than the far ones"
+msgstr ""
+
+#: crates/glint-studio/src/making/effects/alive/sky.rs
+msgid "Birds"
+msgstr ""
+
+#: crates/glint-studio/src/making/effects/alive/sky.rs
+msgid "A flock on its way, and some that are late"
+msgstr ""
+
+#: crates/glint-studio/src/making/effects/alive/sky.rs
+msgid "Hot-air balloons"
+msgstr ""
+
+#: crates/glint-studio/src/making/effects/alive/sky.rs
+msgid "They float, in the theme's colors"
+msgstr ""
+
+#: crates/glint-studio/src/making/effects/alive/sky.rs
+msgid "Small worlds"
+msgstr ""
+
+#: crates/glint-studio/src/making/effects/alive/sky.rs
+msgid "Planets that float, a moon with craters, and stars that twinkle"
+msgstr ""
+
+#: crates/glint-studio/src/making/effects/alive/water.rs
+msgid "Aquarium"
+msgstr ""
+
+#: crates/glint-studio/src/making/effects/alive/water.rs
+msgid "Fish that swim by, both ways, with plants and bubbles"
+msgstr ""
+
+#: crates/glint-studio/src/making/effects/alive/water.rs
+msgid "Jellyfish"
+msgstr ""
+
+#: crates/glint-studio/src/making/effects/alive/water.rs
+msgid "They float, and shine from within"
+msgstr ""
+
+#: crates/glint-studio/src/making/effects/alive/wings.rs
+msgid "Butterflies"
+msgstr ""
+
+#: crates/glint-studio/src/making/effects/alive/wings.rs
+msgid "A few of them, in the theme's colors"
+msgstr ""
+
+#: crates/glint-studio/src/making/effects/alive/wings.rs
+msgid "Paper planes"
+msgstr ""
+
+#: crates/glint-studio/src/making/effects/alive/wings.rs
+msgid "Folded from paper, and on their way across the window"
+msgstr ""
+
+#: crates/glint-studio/src/making/effects/alive/wings.rs
+msgid "The little train"
+msgstr ""
+
+#: crates/glint-studio/src/making/effects/alive/wings.rs
+msgid "It goes by along the folder's header, with its lights on"
+msgstr ""
+
 #: crates/glint-studio/src/making/effects/light.rs
 msgid "At dusk"
 msgstr ""
@@ -7087,6 +7193,126 @@ msgstr ""
 
 #: crates/glint-studio/src/making/photo.rs
 msgid "Behind glass"
+msgstr ""
+
+#: crates/glint-studio/src/making/pixels/begins.rs
+msgid "Moon"
+msgstr ""
+
+#: crates/glint-studio/src/making/pixels/begins.rs
+msgid "Lightning"
+msgstr ""
+
+#: crates/glint-studio/src/making/pixels/begins.rs
+msgid "Flame"
+msgstr ""
+
+#: crates/glint-studio/src/making/pixels/begins.rs
+msgid "Gem"
+msgstr ""
+
+#: crates/glint-studio/src/making/pixels/begins.rs
+msgid "Sword"
+msgstr ""
+
+#: crates/glint-studio/src/making/pixels/begins.rs
+msgid "Dice"
+msgstr ""
+
+#: crates/glint-studio/src/making/pixels/begins.rs
+msgid "Rocket"
+msgstr ""
+
+#: crates/glint-studio/src/making/pixels/begins.rs
+msgid "Planet"
+msgstr ""
+
+#: crates/glint-studio/src/making/pixels/begins.rs
+msgid "Leaf"
+msgstr ""
+
+#: crates/glint-studio/src/making/pixels/begins.rs
+msgid "Flower"
+msgstr ""
+
+#: crates/glint-studio/src/making/pixels/begins.rs
+msgid "Cactus"
+msgstr ""
+
+#: crates/glint-studio/src/making/pixels/begins.rs
+msgid "Mushroom"
+msgstr ""
+
+#: crates/glint-studio/src/making/pixels/begins.rs
+msgid "Cherries"
+msgstr ""
+
+#: crates/glint-studio/src/making/pixels/begins.rs
+msgid "Cup"
+msgstr ""
+
+#: crates/glint-studio/src/making/pixels/begins.rs
+msgid "Umbrella"
+msgstr ""
+
+#: crates/glint-studio/src/making/pixels/begins.rs
+msgid "Cassette"
+msgstr ""
+
+#: crates/glint-studio/src/making/pixels/begins.rs
+msgid "Game controller"
+msgstr ""
+
+#: crates/glint-studio/src/making/pixels/begins.rs
+msgid "Robot"
+msgstr ""
+
+#: crates/glint-studio/src/making/pixels/begins.rs
+msgid "Ghost"
+msgstr ""
+
+#: crates/glint-studio/src/making/pixels/begins.rs
+msgid "Cat"
+msgstr ""
+
+#: crates/glint-studio/src/making/pixels/begins.rs
+msgid "Paw"
+msgstr ""
+
+#: crates/glint-studio/src/making/pixels/begins.rs
+msgid "Frog"
+msgstr ""
+
+#: crates/glint-studio/src/making/pixels/begins.rs
+msgid "Whale"
+msgstr ""
+
+#: crates/glint-studio/src/making/pixels/tools.rs
+msgid "No mirror"
+msgstr ""
+
+#: crates/glint-studio/src/making/pixels/tools.rs
+msgid "Two halves"
+msgstr ""
+
+#: crates/glint-studio/src/making/pixels/tools.rs
+msgid "Four quarters"
+msgstr ""
+
+#: crates/glint-studio/src/making/pixels/tools.rs
+msgid "Pinwheel"
+msgstr ""
+
+#: crates/glint-studio/src/making/pixels/tools.rs
+msgid "Pen"
+msgstr ""
+
+#: crates/glint-studio/src/making/pixels/tools.rs
+msgid "Eraser"
+msgstr ""
+
+#: crates/glint-studio/src/making/pixels/tools.rs
+msgid "Rectangle"
 msgstr ""
 
 #: crates/glint-studio/src/making/take.rs

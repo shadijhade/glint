@@ -215,11 +215,14 @@ pub fn tags_of<'tags>(taste: &Taste, tags: &[&'tags str]) -> Vec<&'tags str> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::making::chance::{dice_of, hash_of};
+    use crate::making::chance::{dice, dice_of, hash_of};
     use crate::making::fits::TAGS;
+    use crate::making::garden::{How, children};
+    use crate::making::hour::{Moment, theme_at};
     use crate::making::js;
     use crate::making::seen::seen_of;
     use crate::making::theme::Theme;
+    use glint_model::num::saturating_usize;
 
     /// What the script makes of looks and answers, line by line.
     const GOLD: &str = include_str!("gold/basex_taste.txt");
@@ -260,15 +263,45 @@ mod tests {
         all.into_iter().collect()
     }
 
-    /// What the looks of the script's own test are like: thirty that Glint thinks up for an hour of a day, and five
-    /// that grow from each. The script wrote each number down to its last digit.
-    fn looks() -> Vec<Traits> {
-        let lines = GOLD.lines().filter_map(|line| line.strip_prefix("traits\t"));
+    /// What some looks are like that differ as much as those that Glint thinks up: thirty for an hour of a day, and five
+    /// that grow from each.
+    static LOOKS: LazyLock<Vec<Traits>> = LazyLock::new(|| {
+        let families = (0..30_u32).flat_map(|seed| {
+            let seed = f64::from(seed);
+            let mut throws = dice(seed);
+            let hour = throws.between(0.0, 24.0);
+            let month = saturating_usize(throws.whole(0.0, 11.0));
+            let sky = theme_at(Moment { hour, month }, seed);
+            let how = How {
+                count: 5,
+                seed,
+                wild: 100.0,
+                locked: &[],
+                seen: &seen_of,
+            };
+            let grown = children(std::slice::from_ref(&sky), &how);
+            std::iter::once(sky).chain(grown)
+        });
+        let like = families.map(|theme| {
+            let is_dark = theme.get("mode").is_some_and(|mode| mode == "dark");
+            traits_of(&theme, is_dark, &seen_of(&theme, is_dark))
+        });
+        like.collect()
+    });
+
+    /// The script wrote each number of these down to its last digit.
+    #[test]
+    fn the_looks_are_like_those_of_the_scripts_own_test() {
         let one = |trait_of: &str| {
             let (name, much) = trait_of.split_once('=').expect("a trait");
             (name.to_owned(), much.parse::<f64>().expect("a number"))
         };
-        lines.map(|line| line.split(' ').map(one).collect()).collect()
+        let lines = GOLD.lines().filter_map(|line| line.strip_prefix("traits\t"));
+        let gold: Vec<Traits> = lines.map(|line| line.split(' ').map(one).collect()).collect();
+        assert_eq!(LOOKS.len(), gold.len());
+        for (at, (made, gold)) in LOOKS.iter().zip(&gold).enumerate() {
+            assert_eq!(nearly(made), nearly(gold), "look {at}");
+        }
     }
 
     /// Where the six looks that are chosen for each of forty people stand among all in their own taste, from 0 to 1,
@@ -312,9 +345,7 @@ mod tests {
 
     #[test]
     fn after_eight_answers_the_looks_for_somebody_are_more_to_their_taste_than_most() {
-        let all = looks();
-        assert_eq!(all.len(), 180);
-        let middle = middle_of(&ranks(&all));
+        let middle = middle_of(&ranks(&LOOKS));
         assert!(middle > 0.72, "better than {middle}");
     }
 
@@ -442,11 +473,10 @@ mod tests {
     #[test]
     fn a_taste_is_found_as_the_script_finds_it() {
         let gold = GOLD.replace("\r\n", "\n");
-        let all = looks();
         let mut taste = UNKNOWN.clone();
         for (nth, line) in gold.trim_end_matches('\n').split('\n').enumerate() {
             let parts: Vec<&str> = line.split('\t').collect();
-            let made = found(parts[0], &parts[1..], &mut taste, &all);
+            let made = found(parts[0], &parts[1..], &mut taste, &LOOKS);
             assert_eq!(made, parts[1..], "line {}: {}", nth + 1, parts[0]);
         }
         assert_eq!(taste.answers, 14);
