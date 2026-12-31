@@ -20160,11 +20160,48 @@ msgid ""
 msgstr ""
 
 #: crates/glint-views/src/dialogs/plugin/faults.rs
+msgid ""
+"“native”: “{written}” isn't a program in the plugin's folder. Its name ends "
+"in .exe."
+msgstr ""
+
+#: crates/glint-views/src/dialogs/plugin/faults.rs
+msgid "“native” needs “sig”, the signature of its program"
+msgstr ""
+
+#: crates/glint-views/src/dialogs/plugin/faults.rs
 msgid "“{key}” has {count} entries at most"
 msgstr ""
 
 #: crates/glint-views/src/dialogs/plugin/faults.rs
 msgid "Entry {number} of “{key}”: {problem}"
+msgstr ""
+
+#: crates/glint-views/src/dialogs/plugin/faults.rs
+msgid "Its code is a program, and this build of Glint can't check who made one"
+msgstr ""
+
+#: crates/glint-views/src/dialogs/plugin/faults.rs
+msgid "Its program isn't in its folder"
+msgstr ""
+
+#: crates/glint-views/src/dialogs/plugin/faults.rs
+msgid "Its program is over {size}"
+msgstr ""
+
+#: crates/glint-views/src/dialogs/plugin/faults.rs
+msgid "Couldn't read its program: {reason}"
+msgstr ""
+
+#: crates/glint-views/src/dialogs/plugin/faults.rs
+msgid ""
+"Its code is a program that Glint's makers didn't sign, so it doesn't run"
+msgstr ""
+
+#: crates/glint-views/src/dialogs/plugin/faults.rs
+msgid ""
+"Its program was signed as something else: another plugin, or another version "
+"of this one"
 msgstr ""
 
 #: crates/glint-views/src/dialogs/plugin/faults.rs

@@ -21214,12 +21214,51 @@ msgstr ""
 "מסתיים ב-.js, ב-.mjs או ב-.ts."
 
 #: crates/glint-views/src/dialogs/plugin/faults.rs
+msgid ""
+"“native”: “{written}” isn't a program in the plugin's folder. Its name ends "
+"in .exe."
+msgstr ""
+"הערך \"{written}\" של \"native\" אינו תוכנית בתיקיית התוסף. שם התוכנית "
+"מסתיים ב-.exe."
+
+#: crates/glint-views/src/dialogs/plugin/faults.rs
+msgid "“native” needs “sig”, the signature of its program"
+msgstr "עבור \"native\" נדרש \"sig\", החתימה של התוכנית"
+
+#: crates/glint-views/src/dialogs/plugin/faults.rs
 msgid "“{key}” has {count} entries at most"
 msgstr "ב-\"{key}\" מותרים {count} ערכים לכל היותר"
 
 #: crates/glint-views/src/dialogs/plugin/faults.rs
 msgid "Entry {number} of “{key}”: {problem}"
 msgstr "ערך {number} ב-\"{key}\": {problem}"
+
+#: crates/glint-views/src/dialogs/plugin/faults.rs
+msgid "Its code is a program, and this build of Glint can't check who made one"
+msgstr "הקוד שלו הוא תוכנית, והגרסה הזאת של Glint אינה יכולה לבדוק מי יצר אותה"
+
+#: crates/glint-views/src/dialogs/plugin/faults.rs
+msgid "Its program isn't in its folder"
+msgstr "התוכנית שלו אינה בתיקייה שלו"
+
+#: crates/glint-views/src/dialogs/plugin/faults.rs
+msgid "Its program is over {size}"
+msgstr "התוכנית שלו גדולה מ-{size}"
+
+#: crates/glint-views/src/dialogs/plugin/faults.rs
+msgid "Couldn't read its program: {reason}"
+msgstr "לא ניתן היה לקרוא את התוכנית שלו: {reason}"
+
+#: crates/glint-views/src/dialogs/plugin/faults.rs
+msgid ""
+"Its code is a program that Glint's makers didn't sign, so it doesn't run"
+msgstr "הקוד שלו הוא תוכנית שיוצרי Glint לא חתמו עליה, ולכן היא אינה פועלת"
+
+#: crates/glint-views/src/dialogs/plugin/faults.rs
+msgid ""
+"Its program was signed as something else: another plugin, or another version "
+"of this one"
+msgstr "התוכנית שלו נחתמה כדבר אחר: תוסף אחר, או גרסה אחרת של התוסף הזה"
 
 #: crates/glint-views/src/dialogs/plugin/faults.rs
 msgid "Give it a name"

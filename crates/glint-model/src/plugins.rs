@@ -7,6 +7,9 @@
 //! There are two kinds of plugin, and one can be both. The lines of its commands (`run`) start programs, which can do all
 //! that the person can. Its code (`main`, whose functions its commands `call`) can do nothing but what its [`Permission`]s
 //! say.
+//!
+//! The code of a plugin that Glint's own makers wrote can be a program in its folder ([`Native`]) in place of a file
+//! that an engine runs. It is asked and answers as any code is, and runs only while its makers' signature of it holds.
 
 use crate::custom::{self, LONGEST_LABEL, MOST_COMMANDS, hidden_in};
 use crate::english;
@@ -60,6 +63,12 @@ const LONGEST_DESCRIPTION: usize = 200;
 /// What a file of code is called at its end.
 const CODE: [&str; 3] = [".ts", ".js", ".mjs"];
 
+/// What a program is called at its end.
+const PROGRAM: &str = ".exe";
+
+/// The most characters of a signature as a manifest has it. One of minisign's has under 400.
+const LONGEST_SIGNATURE: usize = 1_024;
+
 /// A plugin, as its [`MANIFEST`] has it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Plugin {
@@ -71,6 +80,8 @@ pub struct Plugin {
     pub about: About,
     /// The file its code starts in, from its folder and with `/` between the names. Without one it has no code.
     pub main: Option<String>,
+    /// The program in its folder that is its code, where it has one: no engine runs that.
+    pub native: Option<Native>,
     /// What its code may do.
     pub may: Vec<Permission>,
     /// Its commands, in its own order.
@@ -89,6 +100,16 @@ pub struct Plugin {
     pub places: Vec<Place>,
     /// Its texts in other languages: by the language's code, and then by the text as the manifest has it.
     words: HashMap<String, HashMap<String, String>>,
+}
+
+/// A program that is a plugin's code. Glint runs none but one that its own makers signed, whatever a manifest says:
+/// `glint_core::plugins` looks at the signature each time before it starts one.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Native {
+    /// The program, by its name in the plugin's folder.
+    pub exe: String,
+    /// What it was signed with: a signature of minisign's, as its text or as that in base64.
+    pub sig: String,
 }
 
 /// What a plugin says of itself, all of it for people. One that somebody wrote for themselves alone says none of it.
@@ -216,6 +237,10 @@ pub enum Fault {
     },
     /// This is written for the file its code starts in, and is no such file in its folder.
     NotCode(String),
+    /// This is written for the program that is its code, and is no program in its folder.
+    NotAProgram(String),
+    /// It names a program that is its code, and no signature of it that could be one.
+    NotSigned,
     /// It has more of these than it can have ([`Part::most`]).
     TooMany(Part),
     /// Something is wrong in one of its parts.
@@ -370,6 +395,7 @@ struct Written {
     #[serde(default)]
     categories: Vec<String>,
     main: Option<String>,
+    native: Option<WrittenNative>,
     #[serde(default)]
     may: Vec<permission::Written>,
     #[serde(default)]
@@ -388,6 +414,43 @@ struct Written {
     places: Vec<hooks::WrittenPlace>,
     #[serde(default)]
     words: HashMap<String, HashMap<String, String>>,
+}
+
+/// The program that is a plugin's code, as its [`MANIFEST`] has it.
+#[derive(Deserialize)]
+struct WrittenNative {
+    exe: String,
+    #[serde(default)]
+    sig: String,
+}
+
+impl WrittenNative {
+    /// The program that it names, with a signature that can be one.
+    ///
+    /// # Errors
+    ///
+    /// When it names no program in the plugin's own folder, or says no signature.
+    fn read(self) -> Result<Native, Fault> {
+        let Self { exe, sig } = self;
+        let stem = exe.to_lowercase();
+        let stem = stem.strip_suffix(PROGRAM).unwrap_or_default();
+        let is_name = !stem.is_empty()
+            && !exe.starts_with('.')
+            && exe.chars().count() <= LONGEST_LABEL
+            && can_name_a_file(&exe)
+            && hidden_in(&exe).is_none();
+        if !is_name {
+            return Err(Fault::NotAProgram(shortened(&exe, LONGEST_LABEL).into_owned()));
+        }
+        let sig = sig.trim();
+        if sig.is_empty() || sig.len() > LONGEST_SIGNATURE {
+            return Err(Fault::NotSigned);
+        }
+        Ok(Native {
+            exe,
+            sig: sig.to_owned(),
+        })
+    }
 }
 
 impl Plugin {
@@ -417,8 +480,9 @@ impl Plugin {
         let written: Written = serde_json::from_str(text)
             .map_err(|error| Fault::Json(shortened(&error.to_string(), LONGEST_FAULT).into_owned()))?;
         let main = written.main.map(code).transpose()?;
+        let native = written.native.map(WrittenNative::read).transpose()?;
         let may = Part::Permission.each(written.may, |permission, _| permission.read())?;
-        let has_code = main.is_some();
+        let has_code = main.is_some() || native.is_some();
         let commands = Part::Command.each(written.commands, |command, before| command.read(before, has_code))?;
         let previews = Part::Preview.each(written.previews, |preview, before| preview.read(before, has_code))?;
         let thumbnails = Part::Thumbnails.each(written.thumbnails, |thumbnails, _| thumbnails.read(has_code))?;
@@ -449,6 +513,7 @@ impl Plugin {
                 categories: written.categories.iter().filter_map(category).collect(),
             },
             main,
+            native,
             may,
             commands,
             previews,
@@ -465,6 +530,18 @@ impl Plugin {
     #[must_use]
     pub fn title(&self) -> &str {
         self.say(&self.name)
+    }
+
+    /// Whether it has code: a file that an engine runs, or a program of its own.
+    #[must_use]
+    pub const fn has_code(&self) -> bool {
+        self.main.is_some() || self.native.is_some()
+    }
+
+    /// Whether its code is run by the engine that Glint downloads for that. A program of its own runs by itself.
+    #[must_use]
+    pub const fn needs_engine(&self) -> bool {
+        self.main.is_some() && self.native.is_none()
     }
 
     /// What it is for, in the interface's language.

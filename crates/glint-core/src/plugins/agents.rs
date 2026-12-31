@@ -26,7 +26,8 @@ pub use worker::serves_an_agent;
 pub(crate) use worker::worker;
 
 use self::kept::Kept;
-use self::pipe::{Answered, ToAgent, base64, line_of};
+pub(super) use self::pipe::base64;
+use self::pipe::{Answered, ToAgent, line_of};
 use self::work::{Asked, Step, Work, works};
 use super::begun::Begun;
 use super::talk::{Answer, NoAnswer, Talk};

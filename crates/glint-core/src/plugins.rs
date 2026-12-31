@@ -40,6 +40,7 @@ mod given;
 mod input;
 mod make;
 pub mod market;
+mod native;
 mod net;
 mod pack;
 mod passwords;
@@ -65,6 +66,7 @@ pub use engine::sweep;
 pub use files::is_opened;
 pub use given::{Given, Kind};
 pub use make::{New, make, renew};
+pub use native::{LARGEST as LARGEST_PROGRAM, Unsigned};
 pub use pack::pack;
 pub use pictures::{Drawing, Drawn, Frame, draw, read_svgs_by};
 pub use plans::{Carried, Change, carry_out, remove_made};
@@ -231,6 +233,8 @@ pub enum NotRead {
     Unreadable(String),
     /// Something is wrong in its manifest.
     Fault(Fault),
+    /// Its code is a program, and not one that Glint runs.
+    Unsigned(Unsigned),
 }
 
 /// What came of [`open`].
@@ -453,6 +457,7 @@ fn read(folder: &Path, id: &str) -> Result<(Plugin, String), NotRead> {
     }
     let text = String::from_utf8(text).map_err(|_| NotRead::NotUtf8)?;
     let plugin = Plugin::read(id, &text).map_err(NotRead::Fault)?;
+    native::holds(folder, &plugin).map_err(NotRead::Unsigned)?;
     Ok((plugin, text))
 }
 
@@ -505,7 +510,8 @@ fn ready<T>(
         in_making: agreed.as_ref().is_some_and(|agreed| agreed.in_making),
         ..Agreed::to(&plugin.may, files.transpose()?)
     };
-    let needs_engine = needs_engine(&what);
+    // A program of its own runs by itself.
+    let needs_engine = plugin.native.is_none() && needs_engine(&what);
     if !needs_engine && agreed.as_ref().is_some_and(|agreed| agreed.covers(&now)) {
         return Ok(Ok(Ready {
             plugin,
@@ -1009,6 +1015,41 @@ mod tests {
         make_junction(&plugins.0.join("copier/lib/all"), &plugins.0.join("copier")).unwrap();
         assert!(matches!(files(100, 1 << 20), Err(Error::TooMuch)));
         assert!(matches!(files(MOST_FILES, MOST_BYTES), Err(Error::TooMuch)));
+    }
+
+    #[test]
+    fn a_plugin_whose_code_is_a_program_is_one_while_glints_makers_signed_that() {
+        use super::native::tests::{HELD, PROGRAM};
+        let plugins = Plugins::new("native");
+        let manifest = format!(
+            r#"{{"version": "1.2.3", "native": {{"exe": "studio.exe", "sig": "{HELD}"}},
+                "places": [{{"label": "Studio", "call": "studio"}}]}}"#
+        );
+        plugins.file("theme-test/plugin.json", &manifest);
+        plugins.file("theme-test/studio.exe", PROGRAM);
+        assert!(plugins.list()[0].plugin.is_ok());
+        // Nothing has to be downloaded to run it, whether or not what runs the code of others is here.
+        let place = |agreed| {
+            let find = |plugin: &Plugin| plugin.places.first().cloned();
+            ready(&plugins.0, "theme-test", agreed, find, |_| true)
+        };
+        let question = match place(None) {
+            Ok(Err(question)) => *question,
+            other => panic!("{other:?}"),
+        };
+        assert!(!question.needs_engine && !question.is_agreed());
+        assert!(matches!(place(Some(question.now.clone())), Ok(Ok(_))));
+
+        // The same manifest with another program beside it is no plugin, wherever it came from.
+        plugins.file("theme-test/studio.exe", "MZ: another program");
+        let found = plugins.list().remove(0).plugin;
+        assert_eq!(found, Err(NotRead::Unsigned(Unsigned::DoesNotHold)));
+        assert!(matches!(place(Some(question.now.clone())), Err(Error::NotRead)));
+        // And one of somebody else, who names a program and has no signature of Glint's makers for it.
+        plugins.file("theme-test/plugin.json", &manifest.replace(HELD, "RWQ="));
+        let found = plugins.list().remove(0).plugin;
+        assert_eq!(found, Err(NotRead::Unsigned(Unsigned::DoesNotHold)));
+        assert!(matches!(place(Some(question.now)), Err(Error::NotRead)));
     }
 
     /// A link can lead to one, and to a pipe where nobody ever says anything.

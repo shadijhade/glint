@@ -37,6 +37,7 @@ export const LICENSES = [
 
 const LONGEST_NAME = 80;
 const LONGEST_DESCRIPTION = 200;
+const LONGEST_SIGNATURE = 1024;
 const LONGEST_REASON = 100;
 const LONGEST_KEYWORD = 20;
 const MOST_ENTRIES = 20;
@@ -75,6 +76,7 @@ const KEYS = new Set([
     "license",
     "categories",
     "main",
+    "native",
     "may",
     ...Object.keys(MOST),
     "words",
@@ -201,6 +203,7 @@ class Reader {
         this.license();
         this.categories();
         this.main();
+        this.native();
         const may = this.list("may", MOST_ENTRIES, (entry, where) => this.entry(entry, where));
         this.repeated(may.flatMap(grantsOf), "right", "entries of `may`");
         let count = 0;
@@ -274,9 +277,11 @@ class Reader {
     }
 
     main() {
-        const { main } = this.manifest;
+        const { main, native } = this.manifest;
         const isName = (name) => /^[^.\\/:*?"<>|\s][^\\/:*?"<>|]*$/.test(name) && !/[. ]$/.test(name);
         if (main === undefined) {
+            // A program of its own is its code then.
+            if (native !== undefined) return;
             this.fault("`main` is missing. It is the file that the plugin's code begins in, such as main.ts");
         } else if (
             !isText(main) ||
@@ -285,6 +290,30 @@ class Reader {
             main.length > 200
         ) {
             this.fault(`\`main\` is a .ts, .js or .mjs file in the plugin's folder, and not ${quoted(main)}`);
+        }
+    }
+
+    /**
+     * A program in the plugin's folder that is its code. Glint runs one only while the signature of Glint's own
+     * makers holds for it, so this is for their plugins alone: here it is looked at for its shape.
+     */
+    native() {
+        const { native } = this.manifest;
+        if (native === undefined) return;
+        if (!isObject(native) || Object.keys(native).some((key) => key !== "exe" && key !== "sig")) {
+            this.fault("`native` has `exe`, a program in the plugin's folder, and `sig`, its signature");
+            return;
+        }
+        const { exe, sig } = native;
+        const isProgram =
+            isText(exe) &&
+            /^[^.\\/:*?"<>|\s][^\\/:*?"<>|]*\.exe$/i.test(exe) &&
+            !/^(con|prn|aux|nul|com[1-9]|lpt[1-9])(\.|$)/i.test(exe) &&
+            !hiddenIn(exe) &&
+            lengthOf(exe) <= LONGEST_NAME;
+        if (!isProgram) this.fault(`\`native.exe\` is an .exe file in the plugin's folder, and not ${quoted(exe)}`);
+        if (!isText(sig) || sig.trim() === "" || sig.trim().length > LONGEST_SIGNATURE) {
+            this.fault("`native.sig` is the signature of that program, as minisign writes it");
         }
     }
 

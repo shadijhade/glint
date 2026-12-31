@@ -58,6 +58,18 @@ test("programs, and code that nobody could read, are refused", () => {
     assert.match(faultsWith({ "a.json": '{\n"a": 1,\n}' })[0], /^a\.json, line 3: It isn't JSON/);
 });
 
+test("the program that plugin.json names as its code is the one program there can be", () => {
+    const files = asRead(pluginOf({}, { "studio.exe": "MZ", "other.exe": "MZ" }));
+    const faults = folderFaults({ files, others: [] }, "studio.exe").map(said);
+    assert.equal(faults.length, 1);
+    assert.match(faults[0], /^other\.exe: This kind of file isn't known here/);
+    // It is larger than all that somebody writes, and still has to fit with the rest.
+    const large = (megabytes) => asRead(pluginOf({}, { "studio.exe": Buffer.alloc(megabytes * 1024 * 1024) }));
+    assert.deepEqual(folderFaults({ files: large(6), others: [] }, "studio.exe"), []);
+    assert.match(said(folderFaults({ files: large(6), others: [] })[0]), /This kind of file isn't known here/);
+    assert.match(said(folderFaults({ files: large(21), others: [] }, "studio.exe")[0]), /^It has 21\.\d MB/);
+});
+
 test("names are those that every PC can have", () => {
     for (const path of ["con.ts", "a/nul", "a:b.ts", "ä.ts", "a./b.ts", "a /b.ts", "a/.hidden.ts"]) {
         assert.match(faultsWith({ [path]: "" })[0], /Not every PC can have a file called so/, path);

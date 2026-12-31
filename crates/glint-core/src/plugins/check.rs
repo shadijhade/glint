@@ -109,6 +109,7 @@ mod tests {
             arguments: Vec::new(),
             environment: Vec::new(),
             patience: Patience::default(),
+            _held: None,
         }
     }
 

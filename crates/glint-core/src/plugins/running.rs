@@ -39,6 +39,7 @@ use glint_win::process::launch::{Child, Launch, Stream};
 use serde_json::{Value as Json, json};
 use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
 use std::ffi::OsString;
+use std::fs::File;
 use std::io::{self, BufRead as _, BufReader, Read as _};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -79,6 +80,9 @@ pub(super) struct Engine {
     /// What it finds in its environment, which has nothing else of the person's.
     pub(super) environment: Vec<(OsString, OsString)>,
     pub(super) patience: Patience,
+    /// The program itself, held open so that it stays as it was looked at until it has started, where that matters
+    /// (`native`).
+    pub(super) _held: Option<Arc<File>>,
 }
 
 impl Engine {

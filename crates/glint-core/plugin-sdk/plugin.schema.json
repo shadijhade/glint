@@ -4,7 +4,8 @@
   "description": "plugin.json, which says what a plugin is, what it adds to Glint, and what its code may do.",
   "type": "object",
   "additionalProperties": false,
-  "required": ["name", "version", "description", "author", "license", "categories", "main"],
+  "required": ["name", "version", "description", "author", "license", "categories"],
+  "allOf": [{ "anyOf": [{ "required": ["main"] }, { "required": ["native"] }] }],
   "anyOf": [
     { "required": ["commands"] },
     { "required": ["previews"] },
@@ -81,6 +82,26 @@
       "type": "string",
       "pattern": "\\.(ts|js|mjs)$",
       "description": "The file that the plugin's code begins in, such as \"main.ts\"."
+    },
+    "native": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["exe", "sig"],
+      "description": "A program in the plugin's folder that is its code, in place of `main`. It is for the plugins of Glint's own makers: Glint runs it only while their signature of it holds.",
+      "properties": {
+        "exe": {
+          "type": "string",
+          "pattern": "^[^\\\\/:*?\"<>|]+\\.[eE][xX][eE]$",
+          "maxLength": 80,
+          "description": "The program, by its name in the plugin's folder."
+        },
+        "sig": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1024,
+          "description": "The signature of the program, as minisign writes it or that in base64."
+        }
+      }
     },
     "commands": {
       "type": "array",

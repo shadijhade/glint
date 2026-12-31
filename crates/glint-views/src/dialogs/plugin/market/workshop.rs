@@ -83,7 +83,7 @@ impl Workshop {
 
     /// What is wrong with the plugin, or that nothing is.
     fn stands(&self, made: &Made, plugin: Option<&Plugin>, t: &theme::Tokens, cx: &App) -> Vec<AnyElement> {
-        let lacks_engine = !self.known.read(cx).has_engine() && plugin.is_some_and(|plugin| plugin.main.is_some());
+        let lacks_engine = !self.known.read(cx).has_engine() && plugin.is_some_and(Plugin::needs_engine);
         let wrong = made.wrong();
         if let Some(why) = made.trouble() {
             let refusal = widgets::refusal(&["market-not-looked"], why.clone(), t);

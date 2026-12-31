@@ -3,7 +3,7 @@
 use crate::components::settings::custom_menu;
 use crate::kit::prelude::*;
 use crate::t;
-use glint_core::plugins::{LONGEST_MANIFEST, NotRead};
+use glint_core::plugins::{LARGEST_PROGRAM, LONGEST_MANIFEST, NotRead, Unsigned};
 use glint_model::custom::{LONGEST_LABEL, Problem as InCommand};
 use glint_model::format::format_size;
 use glint_model::plugins::permission::LONGEST_REASON;
@@ -32,6 +32,12 @@ pub(crate) fn words(why: &NotRead) -> SharedString {
             "“main”: “{written}” isn't a file with code in the plugin's folder. Its name ends in .js, .mjs or .ts.",
             written = written
         ),
+        NotRead::Fault(Fault::NotAProgram(written)) => t!(
+            "“native”: “{written}” isn't a program in the plugin's folder. Its name ends in .exe.",
+            written = written
+        ),
+        NotRead::Fault(Fault::NotSigned) => t!("“native” needs “sig”, the signature of its program"),
+        NotRead::Unsigned(why) => unsigned(why),
         // For translators: {key} is a word of the file, such as “commands”.
         NotRead::Fault(Fault::TooMany(part)) => {
             t!(
@@ -46,6 +52,20 @@ pub(crate) fn words(why: &NotRead) -> SharedString {
             key = part.key(),
             problem = words_of_part(*part, problem)
         ),
+    }
+}
+
+/// Why the program that is the plugin's code doesn't run.
+fn unsigned(why: &Unsigned) -> SharedString {
+    match why {
+        Unsigned::NoKey => t!("Its code is a program, and this build of Glint can't check who made one"),
+        Unsigned::Missing => t!("Its program isn't in its folder"),
+        Unsigned::TooLarge => t!("Its program is over {size}", size = format_size(LARGEST_PROGRAM)),
+        Unsigned::Unreadable(reason) => t!("Couldn't read its program: {reason}", reason = reason),
+        Unsigned::DoesNotHold => t!("Its code is a program that Glint's makers didn't sign, so it doesn't run"),
+        Unsigned::ForAnother => {
+            t!("Its program was signed as something else: another plugin, or another version of this one")
+        }
     }
 }
 
@@ -119,6 +139,32 @@ mod tests {
             (
                 NotRead::Fault(Fault::NotCode("../main.js".into())),
                 "“main”: “../main.js” isn't a file with code in the plugin's folder. Its name ends in .js, .mjs or .ts.",
+            ),
+            (
+                NotRead::Fault(Fault::NotAProgram("../studio.exe".into())),
+                "“native”: “../studio.exe” isn't a program in the plugin's folder. Its name ends in .exe.",
+            ),
+            (
+                NotRead::Fault(Fault::NotSigned),
+                "“native” needs “sig”, the signature of its program",
+            ),
+            (
+                NotRead::Unsigned(Unsigned::NoKey),
+                "Its code is a program, and this build of Glint can't check who made one",
+            ),
+            (NotRead::Unsigned(Unsigned::Missing), "Its program isn't in its folder"),
+            (NotRead::Unsigned(Unsigned::TooLarge), "Its program is over 32 MB"),
+            (
+                NotRead::Unsigned(Unsigned::Unreadable("Access is denied.".into())),
+                "Couldn't read its program: Access is denied.",
+            ),
+            (
+                NotRead::Unsigned(Unsigned::DoesNotHold),
+                "Its code is a program that Glint's makers didn't sign, so it doesn't run",
+            ),
+            (
+                NotRead::Unsigned(Unsigned::ForAnother),
+                "Its program was signed as something else: another plugin, or another version of this one",
             ),
             (
                 NotRead::Fault(Fault::TooMany(Part::Command)),

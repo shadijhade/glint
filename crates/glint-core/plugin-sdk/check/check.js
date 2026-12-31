@@ -62,13 +62,18 @@ export async function check(folder, options = {}) {
     const text = files.has("plugin.json") ? textOf(files.get("plugin.json")) : undefined;
     const read = text === undefined ? { faults: [{ text: "It has no plugin.json" }] } : readManifest(text);
     const { manifest, faults } = read;
-    if (faults.length === 0 && !files.has(manifest.main)) {
+    // A plugin of Glint's own makers can have a program for its code: that file, and no other of its kind.
+    const program = faults.length === 0 ? manifest.native?.exe : undefined;
+    if (faults.length === 0 && manifest.main !== undefined && !files.has(manifest.main)) {
         faults.push({ text: `\`main\` names ${manifest.main}, which isn't there`, file: "plugin.json" });
+    }
+    if (program !== undefined && !files.has(program)) {
+        faults.push({ text: `\`native.exe\` names ${program}, which isn't there`, file: "plugin.json" });
     }
     const shutIn = new ShutIn(home, deno);
     const tests = testsIn(files);
     try {
-        await step("files", [], () => ({ faults: [...idFaults(id), ...folderFaults(found)] }));
+        await step("files", [], () => ({ faults: [...idFaults(id), ...folderFaults(found, program)] }));
         await step("manifest", [], () => ({ faults }));
         // What it lacks can always be said, and that it lacks nothing only with a plugin.json that is as it should be.
         const card = cardFaults({ manifest, files });

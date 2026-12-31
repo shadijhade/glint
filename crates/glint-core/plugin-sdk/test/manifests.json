@@ -43,6 +43,14 @@
     { "name": "code behind Windows' separator", "glint": false, "market": false, "set": { "main": "src\\main.ts" } },
     { "name": "code in a folder that ends in a dot", "glint": false, "market": false, "set": { "main": "src./main.ts" } },
     { "name": "a command that calls code, and none", "glint": false, "market": false, "set": { "main": null } },
+    { "name": "a program of its own", "glint": true, "market": true, "set": { "native": { "exe": "data-peek.exe", "sig": "RWQ=" } } },
+    { "name": "a program of its own and no file of code", "glint": true, "market": true, "set": { "main": null, "native": { "exe": "data-peek.exe", "sig": "RWQ=" } } },
+    { "name": "a program elsewhere", "glint": false, "market": false, "set": { "native": { "exe": "../data-peek.exe", "sig": "RWQ=" } } },
+    { "name": "a program in a folder", "glint": false, "market": false, "set": { "native": { "exe": "bin/data-peek.exe", "sig": "RWQ=" } } },
+    { "name": "a program of another kind", "glint": false, "market": false, "set": { "native": { "exe": "data-peek.dll", "sig": "RWQ=" } } },
+    { "name": "a program that nobody signed", "glint": false, "market": false, "set": { "native": { "exe": "data-peek.exe" } } },
+    { "name": "a program with an empty signature", "glint": false, "market": false, "set": { "native": { "exe": "data-peek.exe", "sig": " " } } },
+    { "name": "a program that is only named", "glint": false, "market": false, "set": { "native": "data-peek.exe" } },
 
     { "name": "no command", "glint": true, "market": false, "set": { "commands": [] } },
     {

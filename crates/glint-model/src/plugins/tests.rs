@@ -590,6 +590,52 @@ fn what_the_marketplace_takes_runs_here() {
     }
 }
 
+#[test]
+fn a_program_of_its_own_is_an_exe_in_the_plugins_folder_with_a_signature() {
+    let read = |native: &str| {
+        let manifest = format!(r#"{{"native": {native}, "commands": [{{"label": "Go", "call": "go"}}]}}"#);
+        Plugin::read("a", &manifest)
+    };
+    let plugin = read(r#"{"exe": "Studio.EXE", "sig": " RWQ= "}"#).expect("a plugin");
+    let native = Native {
+        exe: "Studio.EXE".into(),
+        sig: "RWQ=".into(),
+    };
+    assert_eq!(plugin.native, Some(native));
+    // Its commands call it, and nothing has to be downloaded to run it.
+    assert!(plugin.has_code() && !plugin.needs_engine() && plugin.main.is_none());
+    for elsewhere in [
+        "",
+        ".exe",
+        "studio",
+        "studio.dll",
+        "studio.exe ",
+        "../studio.exe",
+        "bin/studio.exe",
+        "C:/studio.exe",
+        "nul.exe",
+        "st\u{202e}udio.exe",
+    ] {
+        let read = read(&format!(r#"{{"exe": "{elsewhere}", "sig": "RWQ="}}"#));
+        assert!(matches!(read, Err(Fault::NotAProgram(_))), "{elsewhere}: {read:?}");
+    }
+    let long = "R".repeat(LONGEST_SIGNATURE + 1);
+    for sig in [String::new(), "  ".into(), long] {
+        let read = read(&format!(r#"{{"exe": "studio.exe", "sig": "{sig}"}}"#));
+        assert_eq!(read, Err(Fault::NotSigned), "{sig}");
+    }
+    assert_eq!(read(r#"{"exe": "studio.exe"}"#), Err(Fault::NotSigned));
+    assert!(matches!(read(r#""studio.exe""#), Err(Fault::Json(_))));
+    // One that has a file of code for an older Glint too runs its program here.
+    let both =
+        Plugin::read("a", r#"{"main": "main.ts", "native": {"exe": "a.exe", "sig": "RWQ="}}"#).expect("a plugin");
+    assert!(both.has_code() && !both.needs_engine());
+    let code = Plugin::read("a", r#"{"main": "main.ts"}"#).expect("a plugin");
+    assert!(code.has_code() && code.needs_engine());
+    let none = Plugin::read("a", "{}").expect("a plugin");
+    assert!(!none.has_code() && !none.needs_engine());
+}
+
 /// An editor opens the file there.
 #[test]
 fn a_manifest_with_a_fault_says_where_that_is() {

@@ -164,6 +164,7 @@ pub(super) fn in_place(root: &Path, program: PathBuf, id: &str, folder: &Path, m
         arguments: FLAGS.iter().map(OsString::from).chain(told).collect(),
         environment,
         patience: Patience::default(),
+        _held: None,
     })
 }
 
@@ -194,6 +195,7 @@ pub(super) fn checks_in(root: &Path, program: PathBuf) -> io::Result<Engine> {
             .collect(),
         environment,
         patience: Patience::default(),
+        _held: None,
     })
 }
 

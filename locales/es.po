@@ -21116,12 +21116,56 @@ msgstr ""
 "complemento. Su nombre debe terminar en .js, .mjs o .ts."
 
 #: crates/glint-views/src/dialogs/plugin/faults.rs
+msgid ""
+"“native”: “{written}” isn't a program in the plugin's folder. Its name ends "
+"in .exe."
+msgstr ""
+"“native”: “{written}” no es un programa de la carpeta del complemento. Su "
+"nombre debe terminar en .exe."
+
+#: crates/glint-views/src/dialogs/plugin/faults.rs
+msgid "“native” needs “sig”, the signature of its program"
+msgstr "“native” requiere “sig”, la firma de su programa"
+
+#: crates/glint-views/src/dialogs/plugin/faults.rs
 msgid "“{key}” has {count} entries at most"
 msgstr "“{key}” admite {count} entradas como máximo"
 
 #: crates/glint-views/src/dialogs/plugin/faults.rs
 msgid "Entry {number} of “{key}”: {problem}"
 msgstr "Entrada {number} de “{key}”: {problem}"
+
+#: crates/glint-views/src/dialogs/plugin/faults.rs
+msgid "Its code is a program, and this build of Glint can't check who made one"
+msgstr ""
+"Su código es un programa, y esta compilación de Glint no puede comprobar "
+"quién lo ha hecho"
+
+#: crates/glint-views/src/dialogs/plugin/faults.rs
+msgid "Its program isn't in its folder"
+msgstr "Su programa no está en su carpeta"
+
+#: crates/glint-views/src/dialogs/plugin/faults.rs
+msgid "Its program is over {size}"
+msgstr "Su programa ocupa más de {size}"
+
+#: crates/glint-views/src/dialogs/plugin/faults.rs
+msgid "Couldn't read its program: {reason}"
+msgstr "No se pudo leer su programa: {reason}"
+
+#: crates/glint-views/src/dialogs/plugin/faults.rs
+msgid ""
+"Its code is a program that Glint's makers didn't sign, so it doesn't run"
+msgstr ""
+"Su código es un programa que los creadores de Glint no han firmado, así que "
+"no se ejecuta"
+
+#: crates/glint-views/src/dialogs/plugin/faults.rs
+msgid ""
+"Its program was signed as something else: another plugin, or another version "
+"of this one"
+msgstr ""
+"Su programa se firmó como otra cosa: otro complemento u otra versión de este"
 
 #: crates/glint-views/src/dialogs/plugin/faults.rs
 msgid "Give it a name"

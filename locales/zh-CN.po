@@ -20217,12 +20217,49 @@ msgid ""
 msgstr "“main”：“{written}”不是插件文件夹中的代码文件。其名称应以 .js、.mjs 或 .ts 结尾。"
 
 #: crates/glint-views/src/dialogs/plugin/faults.rs
+msgid ""
+"“native”: “{written}” isn't a program in the plugin's folder. Its name ends "
+"in .exe."
+msgstr "“native”：“{written}”不是插件文件夹中的程序。其名称应以 .exe 结尾。"
+
+#: crates/glint-views/src/dialogs/plugin/faults.rs
+msgid "“native” needs “sig”, the signature of its program"
+msgstr "“native”需要“sig”，即其程序的签名"
+
+#: crates/glint-views/src/dialogs/plugin/faults.rs
 msgid "“{key}” has {count} entries at most"
 msgstr "“{key}”最多可有 {count} 个条目"
 
 #: crates/glint-views/src/dialogs/plugin/faults.rs
 msgid "Entry {number} of “{key}”: {problem}"
 msgstr "“{key}”的第 {number} 个条目：{problem}"
+
+#: crates/glint-views/src/dialogs/plugin/faults.rs
+msgid "Its code is a program, and this build of Glint can't check who made one"
+msgstr "它的代码是一个程序，而此版本的 Glint 无法检查程序的制作者"
+
+#: crates/glint-views/src/dialogs/plugin/faults.rs
+msgid "Its program isn't in its folder"
+msgstr "它的程序不在其文件夹中"
+
+#: crates/glint-views/src/dialogs/plugin/faults.rs
+msgid "Its program is over {size}"
+msgstr "它的程序超过 {size}"
+
+#: crates/glint-views/src/dialogs/plugin/faults.rs
+msgid "Couldn't read its program: {reason}"
+msgstr "无法读取它的程序：{reason}"
+
+#: crates/glint-views/src/dialogs/plugin/faults.rs
+msgid ""
+"Its code is a program that Glint's makers didn't sign, so it doesn't run"
+msgstr "它的代码是一个未经 Glint 制作者签名的程序，因此不会运行"
+
+#: crates/glint-views/src/dialogs/plugin/faults.rs
+msgid ""
+"Its program was signed as something else: another plugin, or another version "
+"of this one"
+msgstr "它的程序是作为别的东西签名的：另一个插件，或此插件的另一个版本"
 
 #: crates/glint-views/src/dialogs/plugin/faults.rs
 msgid "Give it a name"

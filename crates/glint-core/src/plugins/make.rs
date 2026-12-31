@@ -316,6 +316,7 @@ mod tests {
             arguments: vec!["/d".into(), "/c".into(), says.into_os_string(), "main.js".into()],
             environment: vec![("DENO_DIR".into(), scratch.path().join("cache").into())],
             patience: Patience::default(),
+            _held: None,
         };
         let check = ours.join(CHECK);
         fs::write(&check, script(&engine)).unwrap();

@@ -21010,12 +21010,56 @@ msgstr ""
 "dosyalarının adı .js, .mjs veya .ts ile biter."
 
 #: crates/glint-views/src/dialogs/plugin/faults.rs
+msgid ""
+"“native”: “{written}” isn't a program in the plugin's folder. Its name ends "
+"in .exe."
+msgstr ""
+"“native”: “{written}” eklentinin klasöründeki bir program değil. "
+"Programların adı .exe ile biter."
+
+#: crates/glint-views/src/dialogs/plugin/faults.rs
+msgid "“native” needs “sig”, the signature of its program"
+msgstr "“native” için programın imzası olan “sig” gerekir"
+
+#: crates/glint-views/src/dialogs/plugin/faults.rs
 msgid "“{key}” has {count} entries at most"
 msgstr "“{key}” en fazla {count} girdi içerebilir"
 
 #: crates/glint-views/src/dialogs/plugin/faults.rs
 msgid "Entry {number} of “{key}”: {problem}"
 msgstr "“{key}” içindeki {number}. girdi: {problem}"
+
+#: crates/glint-views/src/dialogs/plugin/faults.rs
+msgid "Its code is a program, and this build of Glint can't check who made one"
+msgstr ""
+"Kodu bir program ve Glint'in bu derlemesi programı kimin yaptığını "
+"denetleyemiyor"
+
+#: crates/glint-views/src/dialogs/plugin/faults.rs
+msgid "Its program isn't in its folder"
+msgstr "Programı klasöründe değil"
+
+#: crates/glint-views/src/dialogs/plugin/faults.rs
+msgid "Its program is over {size}"
+msgstr "Programı {size} boyutunu aşıyor"
+
+#: crates/glint-views/src/dialogs/plugin/faults.rs
+msgid "Couldn't read its program: {reason}"
+msgstr "Programı okunamadı: {reason}"
+
+#: crates/glint-views/src/dialogs/plugin/faults.rs
+msgid ""
+"Its code is a program that Glint's makers didn't sign, so it doesn't run"
+msgstr ""
+"Kodu, Glint'in yapımcılarının imzalamadığı bir program; bu yüzden çalışmaz"
+
+#: crates/glint-views/src/dialogs/plugin/faults.rs
+msgid ""
+"Its program was signed as something else: another plugin, or another version "
+"of this one"
+msgstr ""
+"Programı başka bir şey olarak imzalanmış: başka bir eklenti ya da bu "
+"eklentinin başka bir sürümü"
 
 #: crates/glint-views/src/dialogs/plugin/faults.rs
 msgid "Give it a name"

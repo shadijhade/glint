@@ -3,7 +3,7 @@
 
 use super::given::{Given, Kind, Record};
 use super::running::{self, Call, Event, Function, Shows, Stopped};
-use super::{Error, Outcome, Question, Ready, agents, engine, folder, passwords, ready, thumbnails};
+use super::{Error, Outcome, Question, Ready, agents, engine, folder, native, passwords, ready, thumbnails};
 use crate::fsx::tidy;
 use crate::host::async_runtime::spawn_blocking;
 use crate::host::ipc::Channel;
@@ -370,8 +370,12 @@ pub(super) fn allowed<T>(
 ///
 /// When there is none, or nothing here can.
 fn code_of<T>(id: String, ready: &Ready<T>) -> Result<(running::Engine, running::Code), Error> {
-    let main = ready.plugin.main.as_deref().ok_or(Error::NotRead)?;
-    let engine = engine::for_code(&id, &ready.folder, main)?;
+    // A program of its own is its code wherever it has one, whatever file it has for a Glint from before that.
+    let engine = match (&ready.plugin.native, ready.plugin.main.as_deref()) {
+        (Some(_), _) => native::for_code(&ready.folder, &ready.plugin)?,
+        (None, Some(main)) => engine::for_code(&id, &ready.folder, main)?,
+        (None, None) => return Err(Error::NotRead),
+    };
     let mut own = vec![PathResolver.app_data_dir()?, PathResolver.app_local_data_dir()?];
     own.extend(crate::data_folder::usual_folders());
     let agents = agents::About {

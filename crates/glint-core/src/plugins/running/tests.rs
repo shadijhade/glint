@@ -315,6 +315,7 @@ impl Played {
                     start: Duration::from_mins(5),
                     ..Patience::default()
                 },
+                _held: None,
             },
             parts: Vec::new(),
             may: vec![Grant::Read(Read::Chosen), Grant::Write(Write::Beside)],

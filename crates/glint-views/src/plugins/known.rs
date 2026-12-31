@@ -63,12 +63,12 @@ impl Known {
 
     /// Whether some plugin has code that nothing here runs.
     pub(crate) fn lacks_engine(&self) -> bool {
-        self.is_read && !self.has_engine && self.plugins.iter().any(|plugin| plugin.main.is_some())
+        self.is_read && !self.has_engine && self.plugins.iter().any(Plugin::needs_engine)
     }
 
     /// Whether `plugin` would have to wait for what runs its code, as far as anybody knows.
     pub(crate) fn needs_engine(&self, plugin: &Plugin) -> bool {
-        self.is_read && !self.has_engine && plugin.main.is_some()
+        self.is_read && !self.has_engine && plugin.needs_engine()
     }
 
     /// Whether there is nothing any more to ask the person with `question`: they agreed, and what runs the plugin is here.

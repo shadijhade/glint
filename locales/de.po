@@ -21238,12 +21238,57 @@ msgstr ""
 "einer solchen Datei endet auf .js, .mjs oder .ts."
 
 #: crates/glint-views/src/dialogs/plugin/faults.rs
+msgid ""
+"“native”: “{written}” isn't a program in the plugin's folder. Its name ends "
+"in .exe."
+msgstr ""
+"„native“: „{written}“ ist kein Programm im Ordner des Plugins. Der Name "
+"eines solchen endet auf .exe."
+
+#: crates/glint-views/src/dialogs/plugin/faults.rs
+msgid "“native” needs “sig”, the signature of its program"
+msgstr "„native“ braucht „sig“, die Signatur des Programms"
+
+#: crates/glint-views/src/dialogs/plugin/faults.rs
 msgid "“{key}” has {count} entries at most"
 msgstr "„{key}“ hat höchstens {count} Einträge"
 
 #: crates/glint-views/src/dialogs/plugin/faults.rs
 msgid "Entry {number} of “{key}”: {problem}"
 msgstr "Eintrag {number} von „{key}“: {problem}"
+
+#: crates/glint-views/src/dialogs/plugin/faults.rs
+msgid "Its code is a program, and this build of Glint can't check who made one"
+msgstr ""
+"Sein Code ist ein Programm, und dieser Build von Glint kann nicht prüfen, "
+"wer ein solches erstellt hat"
+
+#: crates/glint-views/src/dialogs/plugin/faults.rs
+msgid "Its program isn't in its folder"
+msgstr "Sein Programm ist nicht in seinem Ordner"
+
+#: crates/glint-views/src/dialogs/plugin/faults.rs
+msgid "Its program is over {size}"
+msgstr "Sein Programm ist größer als {size}"
+
+#: crates/glint-views/src/dialogs/plugin/faults.rs
+msgid "Couldn't read its program: {reason}"
+msgstr "Sein Programm konnte nicht gelesen werden: {reason}"
+
+#: crates/glint-views/src/dialogs/plugin/faults.rs
+msgid ""
+"Its code is a program that Glint's makers didn't sign, so it doesn't run"
+msgstr ""
+"Sein Code ist ein Programm, das die Entwickler von Glint nicht signiert "
+"haben, daher wird es nicht ausgeführt"
+
+#: crates/glint-views/src/dialogs/plugin/faults.rs
+msgid ""
+"Its program was signed as something else: another plugin, or another version "
+"of this one"
+msgstr ""
+"Sein Programm wurde als etwas anderes signiert: als ein anderes Plugin oder "
+"eine andere Version von diesem"
 
 #: crates/glint-views/src/dialogs/plugin/faults.rs
 msgid "Give it a name"

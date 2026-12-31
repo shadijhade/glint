@@ -21634,12 +21634,56 @@ msgstr ""
 "pliku kończy się na .js, .mjs lub .ts."
 
 #: crates/glint-views/src/dialogs/plugin/faults.rs
+msgid ""
+"“native”: “{written}” isn't a program in the plugin's folder. Its name ends "
+"in .exe."
+msgstr ""
+"„native”: „{written}” to nie program w folderze wtyczki. Nazwa takiego pliku "
+"kończy się na .exe."
+
+#: crates/glint-views/src/dialogs/plugin/faults.rs
+msgid "“native” needs “sig”, the signature of its program"
+msgstr "„native” wymaga „sig”, czyli podpisu programu"
+
+#: crates/glint-views/src/dialogs/plugin/faults.rs
 msgid "“{key}” has {count} entries at most"
 msgstr "„{key}” może mieć najwyżej {count} wpisów"
 
 #: crates/glint-views/src/dialogs/plugin/faults.rs
 msgid "Entry {number} of “{key}”: {problem}"
 msgstr "Wpis {number} w „{key}”: {problem}"
+
+#: crates/glint-views/src/dialogs/plugin/faults.rs
+msgid "Its code is a program, and this build of Glint can't check who made one"
+msgstr ""
+"Jej kod to program, a ta kompilacja Glint nie potrafi sprawdzić, kto go "
+"stworzył"
+
+#: crates/glint-views/src/dialogs/plugin/faults.rs
+msgid "Its program isn't in its folder"
+msgstr "Jej programu nie ma w folderze"
+
+#: crates/glint-views/src/dialogs/plugin/faults.rs
+msgid "Its program is over {size}"
+msgstr "Jej program ma ponad {size}"
+
+#: crates/glint-views/src/dialogs/plugin/faults.rs
+msgid "Couldn't read its program: {reason}"
+msgstr "Nie udało się odczytać jej programu: {reason}"
+
+#: crates/glint-views/src/dialogs/plugin/faults.rs
+msgid ""
+"Its code is a program that Glint's makers didn't sign, so it doesn't run"
+msgstr ""
+"Jej kod to program, którego twórcy Glint nie podpisali, więc nie zostanie "
+"uruchomiony"
+
+#: crates/glint-views/src/dialogs/plugin/faults.rs
+msgid ""
+"Its program was signed as something else: another plugin, or another version "
+"of this one"
+msgstr ""
+"Jej program podpisano jako coś innego: inną wtyczkę albo inną wersję tej"
 
 #: crates/glint-views/src/dialogs/plugin/faults.rs
 msgid "Give it a name"

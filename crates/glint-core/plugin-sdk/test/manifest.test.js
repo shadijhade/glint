@@ -110,7 +110,13 @@ test("the schema knows the same categories, licenses, rights and things to add",
         $defs.right.oneOf.map(({ required }) => required[0]),
         ["read", "write", "plan", "reach", "run", "looks", "agents"],
     );
-    assert.deepEqual(schema.required, ["name", "version", "description", "author", "license", "categories", "main"]);
+    assert.deepEqual(schema.required, ["name", "version", "description", "author", "license", "categories"]);
+    // Its code is a file that Deno runs, or a program of its own.
+    assert.deepEqual(
+        schema.allOf[0].anyOf.map(({ required }) => required[0]),
+        ["main", "native"],
+    );
+    assert.deepEqual(Object.keys(properties.native.properties), ["exe", "sig"]);
     const adds = Object.keys(PART_KEYS);
     assert.deepEqual(
         schema.anyOf.map(({ required }) => required[0]),

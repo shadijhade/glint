@@ -232,7 +232,7 @@ impl Fake {
     fn question_of(&self, plugin: Plugin, agreed: Option<Agreed>, is_code: bool) -> Result<Plugin, Box<Question>> {
         let files = plugin.starts_programs().then(|| (*lock(&self.files)).to_owned());
         let now = Agreed::to(&plugin.may, files);
-        let needs_engine = is_code && !self.has_engine.load(Ordering::Relaxed);
+        let needs_engine = is_code && plugin.native.is_none() && !self.has_engine.load(Ordering::Relaxed);
         if !needs_engine && agreed.as_ref().is_some_and(|agreed| agreed.covers(&now)) {
             return Ok(plugin);
         }

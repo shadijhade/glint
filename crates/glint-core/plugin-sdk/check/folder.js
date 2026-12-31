@@ -49,18 +49,21 @@ export function filesIn(root, { isHome = false } = {}) {
     return { files, others };
 }
 
-/** What is wrong with the files of a plugin. */
-export function folderFaults({ files, others }) {
+/**
+ * What is wrong with the files of a plugin. `program` is the one that its plugin.json names as its code, where it
+ * names one (`native.exe`): it is no text, and Glint looks at its signature itself.
+ */
+export function folderFaults({ files, others }, program) {
     const faults = others.map((file) => ({ text: "It leads elsewhere. Put the file itself there", file }));
     const paths = [...files.keys()];
     if (paths.length > MOST_FILES) {
         faults.push({ text: `It has ${paths.length} files, and there is room for ${MOST_FILES}` });
     }
     for (const [file, bytes] of files) {
-        const fault = nameFault(file) ?? contentFault(file, bytes);
+        const fault = nameFault(file) ?? (file === program ? undefined : contentFault(file, bytes));
         if (fault) faults.push({ file, ...fault });
     }
-    faults.push(...taken(paths), ...sizeFaults(files), ...pageFaults(files), ...pictureFaults(files));
+    faults.push(...taken(paths), ...sizeFaults(files, program), ...pageFaults(files), ...pictureFaults(files));
     return faults;
 }
 
@@ -111,9 +114,11 @@ function contentFault(path, bytes) {
     return type === "json" && path !== "plugin.json" ? readJson(text).fault : undefined;
 }
 
-function sizeFaults(files) {
+function sizeFaults(files, program) {
     const sum = (isCounted) => [...files].reduce((sum, [path, bytes]) => sum + (isCounted(path) ? bytes.length : 0), 0);
-    const [own, all] = [sum((path) => isPacked(path) && !path.startsWith("lib/")), sum(isPacked)];
+    // A program is larger than what somebody writes, and counts only for the whole.
+    const isOwn = (path) => isPacked(path) && !path.startsWith("lib/") && path !== program;
+    const [own, all] = [sum(isOwn), sum(isPacked)];
     const megabytes = (bytes) => `${(bytes / 1024 / 1024).toFixed(1)} MB`;
     if (own > LARGEST_OWN) {
         return [{ text: `Its own files have ${megabytes(own)}, and there is room for ${megabytes(LARGEST_OWN)}` }];

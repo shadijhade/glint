@@ -160,7 +160,7 @@ pub(super) fn line_of(message: &impl Serialize) -> Vec<u8> {
 }
 
 /// `bytes` in base64, in which JSON takes a picture.
-pub(super) fn base64(bytes: &[u8]) -> String {
+pub(in crate::plugins) fn base64(bytes: &[u8]) -> String {
     const DIGITS: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
     let mut text = String::with_capacity(bytes.len().div_ceil(3) * 4);
     for three in bytes.chunks(3) {
