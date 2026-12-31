@@ -432,7 +432,10 @@ pub struct AddressBar {
 
     // The search box
     search: Entity<InputState>,
+    /// Whether its words have the keyboard.
     find_focused: bool,
+    /// All of the box: its words, and the switches and the button at its end, which Tab goes on to.
+    find_area: FocusHandle,
     find_was_open: Option<(bool, Pixels)>,
     find_prev_width: Pixels,
     find_width_turn: usize,
@@ -539,6 +542,7 @@ impl AddressBar {
             flyout_seq: 0,
             search,
             find_focused: false,
+            find_area: cx.focus_handle(),
             find_was_open: None,
             find_prev_width: px(0.),
             find_width_turn: 0,

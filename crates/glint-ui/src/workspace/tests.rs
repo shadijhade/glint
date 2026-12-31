@@ -3684,6 +3684,23 @@ fn tab_goes_from_the_files_to_the_other_pane(cx: &mut TestAppContext) {
     }
 }
 
+/// Bug: the empty search box closed under Tab, so the files got the keyboard and nobody came to the sidebar.
+#[gpui_kit::test]
+fn tab_goes_from_the_empty_search_box_to_the_sidebar(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (mut visual, _workspace, _disk) = window_on_notes(cx, ViewMode::List, Shown::List);
+    // Only in the window in front does the box hear that the keyboard comes and goes.
+    visual.update(|window, _| window.activate_window());
+    testing::press(&mut visual, "ctrl-f");
+    assert!(keys_reach(&mut visual, "AddressFind"));
+    let is_past = (0..5).any(|_| {
+        testing::press(&mut visual, "tab");
+        !keys_reach(&mut visual, "AddressFind")
+    });
+    assert!(is_past);
+    assert!(testing::by_id(&mut visual, "new-tab-0").has_keyboard());
+}
+
 /// Tab in the list's rename box: the name is taken and the next item's is edited, in the list's box again.
 #[gpui_kit::test]
 fn tab_in_the_lists_rename_box_goes_on_to_the_next_name(cx: &mut TestAppContext) {

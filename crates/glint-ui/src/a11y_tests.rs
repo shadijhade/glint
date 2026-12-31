@@ -77,8 +77,9 @@ fn assert_tab_stays_in_sight(cx: &mut VisualTestContext, view: &str) {
     /// More than there are controls in any window of the tests.
     const MANY: usize = 200;
     let focused = |cx: &mut VisualTestContext| cx.update(|window, cx| window.focused(cx));
-    // From the window's first control on.
+    // From the window's first control on. The window is in front: only there does a box hear that the keyboard left it.
     cx.update(|window, cx| {
+        window.activate_window();
         window.blur(cx);
         window.focus_next(cx);
     });

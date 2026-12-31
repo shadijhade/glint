@@ -39,6 +39,8 @@ pub(super) const EDIT: &str = "AddressEdit";
 pub(super) const FLYOUT: &str = "AddressFlyout";
 /// The key context of the search box.
 pub(super) const FIND: &str = "AddressFind";
+/// The key context of the switches and the button after the search box's words.
+pub(super) const FIND_END: &str = "AddressFindEnd";
 
 /// Marks that the keys are bound in this app.
 struct Bound;
@@ -77,5 +79,6 @@ pub(super) fn ensure_bound(cx: &mut App) {
         KeyBinding::new("up", ListUp, Some("AddressFind > Input")),
         KeyBinding::new("delete", ListRemove, Some("AddressFind > Input")),
         KeyBinding::new("escape", ListCancel, Some("AddressFind > Input")),
+        KeyBinding::new("escape", ListCancel, Some(FIND_END)),
     ]);
 }

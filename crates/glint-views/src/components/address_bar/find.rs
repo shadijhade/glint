@@ -33,7 +33,7 @@ const BESIDE_WORDS: Pixels = px(6.);
 /// The room at the edge of the hints' panel, in spacing units.
 const HINTS_ROOM: f32 = 2.5;
 
-/// The empty search box's hints, the recent searches and then the filters, which show while the box has the keyboard.
+/// The empty search box's hints, the recent searches and then the filters, which show while its words have the keyboard.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Hints {
     /// With the one the arrow keys have stepped to, as its place in that list. Enter takes it.
@@ -428,8 +428,12 @@ impl AddressBar {
             cx.notify();
             return;
         }
-        // Open, the hints would lie over the files, and take the Down that goes to them.
-        let hints = std::mem::replace(&mut self.hints, Hints::Shut);
+        let hints = self.hints;
+        // Open, the hints would lie over the files, and take the Down that goes to them. With the keyboard on a switch
+        // they aren't on screen, and are there again once it comes back to the words.
+        if self.find_focused {
+            self.hints = Hints::Shut;
+        }
         if !self.search.read(cx).value().is_empty() || self.seen.tab_state.has_find {
             self.clear_search(window, cx);
         } else if hints == Hints::Shut {
@@ -463,7 +467,8 @@ impl AddressBar {
         let rem = window.rem_size();
         let viewport = window.viewport_size();
         let has_text = !seen.filter.is_empty() || seen.tab_state.has_find;
-        let open = self.find_focused || has_text;
+        // With the keyboard on one of its switches too: a box that closed would take the switch away from under it.
+        let open = self.find_focused || has_text || self.find_area.contains_focused(window, cx);
         let width = field_width(viewport.width, rem, open);
         if let Some((was_open, prev_w)) = self.find_was_open
             && was_open != open
@@ -498,6 +503,7 @@ impl AddressBar {
         let search_div = div()
             .id("address-search")
             .test_support()
+            .track_focus(&self.find_area)
             .key_context(keys::FIND)
             .relative()
             .flex_none()
@@ -604,7 +610,13 @@ impl AddressBar {
             .h_full()
             .aria_label(t!("Search {folder} and its subfolders.", folder = name))
             .prefix(icon(IconName::Search).size_4().text_color(t.muted_foreground))
-            .suffix(row_start().gap(px(1.)).children(switches).children(clear))
+            .suffix(
+                row_start()
+                    .key_context(keys::FIND_END)
+                    .gap(px(1.))
+                    .children(switches)
+                    .children(clear),
+            )
     }
 
     /// What plain words in the box mean, as a card under it: the filters Tab takes.
