@@ -25,7 +25,12 @@ impl StatusBar {
             return sentence::Deep::default();
         };
         let aware = aware.read(cx);
-        sentence::deep_with(&self.selected, &|entry| aware.probed(entry), aware.copied())
+        let mut deep = sentence::deep_with(&self.selected, &|entry| aware.probed(entry), aware.copied());
+        if crate::state::settings(cx).status.dates {
+            let probed = self.selected.first().and_then(|entry| aware.probed(entry));
+            deep.facts.extend(sentence::dates(&self.selected, probed));
+        }
+        deep
     }
 
     /// What the dock's end has to say about the folder shown, if anything.
@@ -67,13 +72,14 @@ impl StatusBar {
 
     /// Beside the island, with little room, the words start at the selection: it has a line of its own.
     fn brief(s: &Summary, wide: Wide) -> bool {
-        !wide.sentence && s.selected > 0
+        let is_weighed = s.weight.is_some_and(|bytes| bytes > 0) && s.find.is_none();
+        !wide.sentence && (s.selected > 0 || is_weighed)
     }
 
     /// Whether the words are those ([`Self::brief`]), and then whether a line of what is known of the selection
     /// stands under the one that says what is selected.
     pub(super) fn lines_of(s: &Summary, deep: &sentence::Deep, wide: Wide) -> Option<bool> {
-        Self::brief(s, wide).then(|| sentence::pieces_in(s, deep, true).len() > 1)
+        Self::brief(s, wide).then(|| !sentence::on_two_lines(s, deep)[1].is_empty())
     }
 
     /// The counts on the left (`shown`, hidden, selected and the selection's size, with what is known of what
@@ -102,11 +108,9 @@ impl StatusBar {
             Self::rolling_words(s, deep, rolls, brief, cx)
         } else if brief {
             // Little room: what is selected on one line, what is known of it under it.
-            let mut facts = sentence::said(&sentence::pieces_in(s, deep, true));
-            let rest = facts.split_off(facts.len().min(1));
-            let head = facts.pop().unwrap_or_default();
+            let [first, rest] = sentence::on_two_lines(s, deep);
             two_lines(
-                div().truncate().child(head).into_any_element(),
+                Self::first_line(first),
                 (!rest.is_empty()).then(|| Self::whole_facts("status-known", rest)),
                 line.kept,
             )
@@ -290,11 +294,20 @@ impl StatusBar {
         )
     }
 
-    /// Facts on one line. Those that it has no room for are left out whole, and are in its tooltip.
-    fn whole_facts(id: &'static str, facts: Vec<String>) -> AnyElement {
-        let line = FactLine::of(facts).line();
+    /// Facts on one line. Those that it has no room for are left out whole, what matters least first, and are in its tooltip.
+    fn whole_facts(id: &'static str, facts: Vec<(String, sentence::Worth)>) -> AnyElement {
+        let line = FactLine::of_unequal(facts).line();
         let tip = line.tooltip();
         div().id(id).truncate().child(line).tooltip(tip).into_any_element()
+    }
+
+    /// The first of two lines. A fact alone on it is cut where it has no room.
+    fn first_line(mut facts: Vec<(String, sentence::Worth)>) -> AnyElement {
+        if facts.len() > 1 {
+            return Self::whole_facts("status-first", facts);
+        }
+        let only = facts.pop().map(|(said, _)| said).unwrap_or_default();
+        div().truncate().child(only).into_any_element()
     }
 
     /// Numbers still growing, or just changed, are drawn rolling: a row of pieces. Else, and where there is no room for all
@@ -310,11 +323,18 @@ impl StatusBar {
         let moving = !s.this_pc && deep.bytes.is_some() && (!deep.done || moved(rolls.0) || moved(rolls.1));
         let has_room = || {
             let brief = Self::brief(s, wide);
-            let facts = sentence::said(&sentence::pieces_in(s, deep, brief));
-            let (head, rest) = facts.split_at(facts.len().min(usize::from(brief)));
+            let [head, rest] = if brief {
+                sentence::on_two_lines(s, deep)
+            } else {
+                [Vec::new(), sentence::said(&sentence::pieces(s, deep))]
+            };
+            let only_said = |facts: &[(String, sentence::Worth)]| -> Vec<String> {
+                facts.iter().map(|(said, _)| said.clone()).collect()
+            };
+            let (head, rest) = (only_said(head.get(..1).unwrap_or(&[])), only_said(&rest));
             // The pieces of the row stand further apart than the words of a text.
             let gaps = space(2.).to_pixels(window.rem_size()) * glint_model::num::nearest_f32(rest.len());
-            let words = i18n::join(rest, i18n::Separator::Dot);
+            let words = i18n::join(&rest, i18n::Separator::Dot);
             let size = if brief { theme::size::XXS } else { theme::size::XS };
             let widest = width_at(theme::size::XS, &head.concat(), window).max(width_at(size, &words, window) + gaps);
             widest <= px(wide.side)
@@ -324,16 +344,27 @@ impl StatusBar {
 
     /// The selection's words as pieces, the size and the files inside rolling to their new numbers.
     fn rolling_words(s: &Summary, deep: &sentence::Deep, rolls: Rolls, brief: bool, cx: &App) -> AnyElement {
-        let mut pieces = sentence::pieces_in(s, deep, brief).into_iter().peekable();
+        let is_on_first = |piece: &sentence::Piece| match piece {
+            sentence::Piece::Text(_) => true,
+            sentence::Piece::Known(fact) => fact.worth == sentence::Worth::Date,
+            _ => false,
+        };
+        let mut pieces = sentence::pieces_in(s, deep, brief);
+        if brief {
+            pieces.retain(|piece| !is_on_first(piece));
+        }
         // Where the start is tight, what is selected is a line of its own and the numbers roll under it.
-        let head = pieces
-            .next_if(|piece| brief && matches!(piece, sentence::Piece::Text(_)))
-            .map(|piece| Self::rolling_piece(piece, deep, rolls, cx));
+        let head = brief.then(|| {
+            let [first, _] = sentence::on_two_lines(s, deep);
+            Self::first_line(first)
+        });
         let row = row_start()
             .items_center()
             .gap(space(1.))
             .children(crate::kit::set_apart(
-                pieces.map(|piece| Self::rolling_piece(piece, deep, rolls, cx)),
+                pieces
+                    .into_iter()
+                    .map(|piece| Self::rolling_piece(piece, deep, rolls, cx)),
                 i18n::Separator::Dot,
             ));
         match head {
@@ -346,6 +377,7 @@ impl StatusBar {
     fn rolling_piece(piece: sentence::Piece, deep: &sentence::Deep, rolls: Rolls, cx: &App) -> AnyElement {
         match piece {
             sentence::Piece::Text(text) => div().child(text).into_any_element(),
+            sentence::Piece::Known(fact) => div().child(fact.said).into_any_element(),
             sentence::Piece::Size(bytes) => match rolls.0.filter(|(_, to)| *to == bytes && deep.bytes == Some(bytes)) {
                 Some((from, to)) => viz::roll("status-size", from, to, |value| format_size(value).into(), cx),
                 None => div().child(format_size(bytes)).into_any_element(),

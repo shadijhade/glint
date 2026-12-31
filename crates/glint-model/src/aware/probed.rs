@@ -32,6 +32,8 @@ pub struct Probed {
     /// For an archive: the folder beside it that has its name, where it was extracted to; `Some(None)` when
     /// there is none.
     pub extracted: Option<Option<String>>,
+    /// When it was made, in ms since 1970.
+    pub created: Option<i64>,
     /// The checksums made of it, to compare with one copied from a download page (only what was asked for).
     pub sums: Option<Sums>,
 }
@@ -61,6 +63,8 @@ pub enum Part {
     OpensWith(String),
     /// The folder an archive was extracted to, or `None` when there is none, as [`Probed::extracted`].
     Extracted(Option<String>),
+    /// When it was made, as [`Probed::created`].
+    Created(i64),
     /// The checksums made of the file, as [`Probed::sums`].
     Sums(Sums),
 }
@@ -87,7 +91,8 @@ pub enum Signer {
     Revoked,
 }
 
-/// A picture's or a video's size in pixels, and a video's or a song's length. Zero for what isn't known.
+/// A picture's or a video's size in pixels, a video's or a song's length, and a video's frame rate. Zero for what isn't
+/// known.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Media {
     /// The width in pixels, 0 when unknown.
@@ -96,6 +101,8 @@ pub struct Media {
     pub height: u32,
     /// The length in seconds, 0 when unknown.
     pub seconds: f64,
+    /// How many pictures a video shows in 1,000 seconds, 0 when unknown.
+    pub frame_rate: u32,
 }
 
 /// A text file's lines.
@@ -151,10 +158,12 @@ pub enum Kind {
     OpensWith,
     /// The folder an archive was extracted to.
     Extracted,
+    /// When it was made.
+    Created,
 }
 
 impl Kind {
-    const ALL: [Kind; 11] = [
+    const ALL: [Kind; 12] = [
         Kind::LockedBy,
         Kind::Origin,
         Kind::Signer,
@@ -166,6 +175,7 @@ impl Kind {
         Kind::Target,
         Kind::OpensWith,
         Kind::Extracted,
+        Kind::Created,
     ];
 
     fn bit(self) -> u16 {
@@ -197,6 +207,7 @@ impl Probed {
             Kind::Target => self.target.is_some(),
             Kind::OpensWith => self.opens_with.is_some(),
             Kind::Extracted => self.extracted.is_some(),
+            Kind::Created => self.created.is_some(),
         }
     }
 
@@ -232,6 +243,7 @@ impl Probed {
             Part::Target(target) => self.target = Some(target),
             Part::OpensWith(app) => self.opens_with = Some(app),
             Part::Extracted(folder) => self.extracted = Some(folder),
+            Part::Created(at) => self.created = Some(at),
             Part::Sums(made) => self.sums.get_or_insert_with(Sums::default).merge(made),
         }
         true

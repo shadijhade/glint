@@ -76,7 +76,7 @@ pub fn want_for(entry: &FileEntry) -> Want {
     // A symbolic link or a junction, or a cloud file's placeholder in what the index lists, which leads nowhere.
     let leads_on = entry.attrs & attr::REPARSE_POINT != 0;
     if entry.dir {
-        return Want::of(Kind::Inside).set(Kind::Target, leads_on);
+        return Want::of(Kind::Inside).with(Kind::Created).set(Kind::Target, leads_on);
     }
     let class = class_of(entry);
     let small_enough = entry.size <= 64 * 1024 * 1024;
@@ -84,6 +84,7 @@ pub fn want_for(entry: &FileEntry) -> Want {
         (Kind::Origin, true),
         (Kind::LockedBy, true),
         (Kind::OpensWith, true),
+        (Kind::Created, true),
         (Kind::Signer, matches!(class, One::Program | One::Installer)),
         (Kind::Media, matches!(class, One::Picture | One::Video | One::Song)),
         (
@@ -155,7 +156,7 @@ mod tests {
     #[test]
     fn want_for_asks_what_suits_the_kind() {
         let dir = want_for(&folder("d"));
-        assert_eq!(dir, Want::of(Kind::Inside));
+        assert_eq!(dir, Want::of(Kind::Inside).with(Kind::Created));
         assert!(want_for(&file("a.exe", 5000)).has(Kind::Signer));
         let png = want_for(&file("a.png", 5000));
         assert!(png.has(Kind::Media) && !png.has(Kind::Text));
@@ -175,7 +176,7 @@ mod tests {
         );
         assert!(want_for(&file("a.pdf", 5000)).has(Kind::Pages));
         let any = want_for(&file("a.txt", 5000));
-        assert!(any.has(Kind::Origin) && any.has(Kind::LockedBy) && any.has(Kind::OpensWith));
+        assert!(any.has(Kind::Origin) && any.has(Kind::LockedBy) && any.has(Kind::OpensWith) && any.has(Kind::Created));
     }
 
     #[test]

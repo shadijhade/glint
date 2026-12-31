@@ -261,7 +261,7 @@ fn the_bar_counts_no_items_before_the_folder_is_read(cx: &mut TestAppContext) {
     assert_eq!(summary::counts(&bar_summary(&setup)), "");
     assert!(!has(&mut setup.visual, "0 items"), "nothing is counted yet");
     drop(held);
-    settle(&mut setup.visual, |visual| has(visual, "1 item"));
+    settle(&mut setup.visual, |visual| has(visual, "1 item · 1 B in all"));
 }
 
 /// Nor does it count what a search has found while it has found nothing and is still looking: the bar's other end says
@@ -913,7 +913,7 @@ fn the_times_are_left_out_of_the_bar_where_settings_say_so(cx: &mut TestAppConte
     assert!(!sized(&mut setup));
     assert!(button(&mut setup).size.width < wide / 2., "its picture alone is left");
     // The counts stay, and the details say the times to whoever opens them.
-    assert!(has(&mut setup.visual, "4 items · 1 hidden item"));
+    assert!(has(&mut setup.visual, "4 items · 1 hidden item · 601 B in all"));
     click(&mut setup, "status-bar-details");
     assert!(has(&mut setup.visual, "Folder read · from the drive, 1.5 ms"));
 }

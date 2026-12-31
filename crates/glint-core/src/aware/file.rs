@@ -9,7 +9,9 @@ use crate::sign::State;
 use glint_model::aware::{Sums, SumsWant};
 use glint_model::num::usize_from_u64;
 use glint_model::paths::into_text;
+use glint_win::files::metadata;
 use glint_win::shell::associations;
+use glint_win::time::unix_ms;
 use std::collections::HashMap;
 use std::ffi::{OsStr, OsString};
 use std::io::Read;
@@ -103,8 +105,14 @@ pub fn extracted(path: &Path) -> Option<Option<String>> {
     Some(folder.is_dir().then(|| into_text(folder)))
 }
 
-/// A picture's or video's size and a video's or song's length, as the media reader has them (zero for what it
-/// doesn't say). `None` when it says none of the three.
+/// When the file or folder was made, in ms since 1970. `None` where its file system doesn't say.
+#[must_use]
+pub fn created(path: &Path) -> Option<i64> {
+    unix_ms(metadata(path).ok()?.created)
+}
+
+/// A picture's or video's size, a video's or song's length and a video's frame rate, as the media reader has them (zero for
+/// what it doesn't say). `None` when it says neither how large nor how long it is.
 #[must_use]
 pub fn media(path: &Path) -> Option<Media> {
     let details = crate::media::details_now(path)?;
@@ -116,6 +124,7 @@ pub fn media(path: &Path) -> Option<Media> {
         width: details.width.unwrap_or(0),
         height: details.height.unwrap_or(0),
         seconds,
+        frame_rate: details.frame_rate.unwrap_or(0),
     })
 }
 

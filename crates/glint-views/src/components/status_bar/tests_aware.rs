@@ -4,13 +4,17 @@
 
 use super::chips::{Insight, insight, since_words};
 use super::index::{Index, IndexError, IndexState, Source};
-use super::sentence::{Deep, MOST, counts_deep, deep, deep_with, length, pieces_in, words};
+use super::sentence::{
+    Deep, Fact, MOST, Worth, counts_deep, dates, deep, deep_with, facts, length, on_two_lines, pieces_in, words,
+};
 use super::summary::{Summary, count_parts, counts};
 use super::{StatusBar, StatusBarEvent};
 use crate::aware::{self, Sources};
+use crate::components::shortened::FactLine;
 use crate::core_bridge::{self, CoreEvent};
 use crate::explorer::fake::{FakeDisk, file, folder};
 use crate::explorer::{self, Drive, DriveKind, Explorer, Memory, NavOptions};
+use crate::i18n;
 use crate::kit::prelude::*;
 use crate::testing;
 use glint_core::aware::Answer;
@@ -39,7 +43,12 @@ fn a_folder(name: &str) -> FileEntry {
 
 fn media(width: u32, height: u32, seconds: f64) -> Probed {
     Probed {
-        media: Some(Media { width, height, seconds }),
+        media: Some(Media {
+            width,
+            height,
+            seconds,
+            frame_rate: 0,
+        }),
         ..Probed::default()
     }
 }
@@ -76,10 +85,25 @@ fn inside(files: u64, bytes: u64, done: bool) -> Probed {
     }
 }
 
+fn fact(said: &str, worth: Worth) -> Fact {
+    Fact {
+        said: said.to_owned().into(),
+        worth,
+    }
+}
+
+impl Deep {
+    /// What is known besides the folders' weight and files, on one line.
+    fn known(&self) -> Option<SharedString> {
+        let said: Vec<&str> = self.facts.iter().map(|fact| fact.said.as_ref()).collect();
+        (!said.is_empty()).then(|| i18n::join(&said, i18n::Separator::Dot).into())
+    }
+}
+
 /// What the bar says of two files with these names, sizes and dates (in ms).
 fn differ(one: (&str, u64, i64), other: (&str, u64, i64)) -> Option<SharedString> {
     let entry = |(name, size, modified)| file("C:\\x", name, size, modified);
-    deep_of(&[entry(one), entry(other)], &[None, None]).detail
+    deep_of(&[entry(one), entry(other)], &[None, None]).known()
 }
 
 /// What `deep` makes of `selected`, with `answers` given to them in order (None: not answered).
@@ -161,7 +185,7 @@ fn how_two_files_differ_comes_after_what_they_hold_together() {
     let two = [a_file("a.txt"), file("C:\\x", "b.txt", 2_024, 0)];
     let found = deep_of(&two, &[Some(lines(10, false)), Some(lines(20, false))]);
     let words = format!("30 lines · “b.txt” is {} bigger", format_size(1_024));
-    assert_eq!(found.detail.as_deref(), Some(&*words));
+    assert_eq!(found.known().as_deref(), Some(&*words));
 }
 
 #[test]
@@ -182,7 +206,7 @@ fn one_file_is_said_to_match_a_copied_checksum_after_what_else_is_known_of_it_an
     // Borrowed answers, as the bar takes them from Aware.
     let said = |answer: Option<Probed>, copied: Option<&glint_model::aware::CopiedHash>| {
         deep_with(&one, &|_| answer.as_ref(), copied)
-            .detail
+            .known()
             .map(|d| d.to_string())
     };
     let zero = "0".repeat(64);
@@ -211,8 +235,8 @@ fn one_file_is_said_to_match_a_copied_checksum_after_what_else_is_known_of_it_an
     // Two files, or a folder, are not compared with it.
     let two = [a_file("a.exe"), a_file("b.exe")];
     let both = |_: &FileEntry| Some(made(sha, &zero, Probed::default()));
-    assert_eq!(deep_with(&two, &both, Some(&copied)).detail, None);
-    assert_eq!(deep_with(&[a_folder("d")], &both, Some(&copied)).detail, None);
+    assert_eq!(deep_with(&two, &both, Some(&copied)).known(), None);
+    assert_eq!(deep_with(&[a_folder("d")], &both, Some(&copied)).known(), None);
 }
 
 #[test]
@@ -232,7 +256,7 @@ fn nothing_selected_and_too_many_selected_are_known_about_not_at_all() {
     // Sixty-four are looked into.
     let sixty_four = &many[..MOST];
     let found = deep(sixty_four, &|_| Some(lines(10, false)));
-    assert_eq!(found.detail.as_deref(), Some("640 lines"));
+    assert_eq!(found.known().as_deref(), Some("640 lines"));
     assert_eq!(deep_of(&one, &[None]), Deep::default());
 }
 
@@ -243,7 +267,7 @@ fn a_folder_with_a_finished_inside_adds_its_bytes_and_files_to_the_files_beside_
     assert_eq!(found.bytes, Some(3 * GB + 1000));
     assert_eq!(found.inside, Some(1204));
     assert!(found.done);
-    assert_eq!(found.detail, None);
+    assert_eq!(found.known(), None);
 }
 
 /// Bug: "0 B" stood under a selected junction, beside the "3 files · 24 B" of the folder that it leads to.
@@ -277,44 +301,170 @@ fn with_two_folders_and_one_unanswered_nothing_about_them_is_said() {
 fn a_picture_says_its_size_and_a_video_its_size_and_length() {
     let one = [a_file("a.png")];
     assert_eq!(
-        deep_of(&one, &[Some(media(1920, 1080, 0.))]).detail.as_deref(),
+        deep_of(&one, &[Some(media(1920, 1080, 0.))]).known().as_deref(),
         Some("1920 × 1080")
     );
     assert_eq!(
-        deep_of(&one, &[Some(media(1920, 1080, 151.))]).detail.as_deref(),
+        deep_of(&one, &[Some(media(1920, 1080, 151.))]).known().as_deref(),
         Some("1920 × 1080 · 2 min 31 s")
     );
+}
+
+/// Issue #187: a video's frame rate stands after its size, and goes before both of the others where there is no room.
+#[test]
+fn a_video_says_its_frame_rate_after_its_size_where_the_file_has_one() {
+    let _guard = testing::lock();
+    let video = |frame_rate| Probed {
+        media: Some(Media {
+            width: 1920,
+            height: 1080,
+            seconds: 151.,
+            frame_rate,
+        }),
+        ..Probed::default()
+    };
+    let one = [a_file("a.mp4")];
+    let said = |rate| deep_of(&one, &[Some(video(rate))]).known();
+    assert_eq!(said(29_970).as_deref(), Some("1920 × 1080 · 29.97 fps · 2 min 31 s"));
+    assert_eq!(said(0).as_deref(), Some("1920 × 1080 · 2 min 31 s"));
+    // Two videos say how long they last together, and no rate.
+    let two = [a_file("a.mp4"), a_file("b.mp4")];
+    let both = deep_of(&two, &[Some(video(29_970)), Some(video(29_970))]);
+    assert_eq!(both.known().as_deref(), Some("5 min 2 s"));
+}
+
+/// Issue #187: where the bar has no room for all, the dates go first, then the size of the whole folder, then the frame
+/// rate, and the others from the end.
+#[test]
+fn what_matters_least_leaves_a_narrow_bar_first() {
+    let _guard = testing::lock();
+    let s = Summary {
+        weight: Some(3 * GB),
+        ..selected_of(1, 25, 48 * 1024, 1)
+    };
+    let deep = Deep {
+        facts: vec![
+            fact("1920 × 1080", Worth::Full),
+            fact("60 fps", Worth::FrameRate),
+            fact("45 s", Worth::Full),
+            fact("Created then", Worth::Date),
+            fact("Modified now", Worth::Date),
+        ],
+        ..Deep::default()
+    };
+    let line = FactLine::of_unequal(facts(&s, &deep));
+    let (items, selected) = ("25 items", "1 selected item · 48 KB");
+    let whole = format!("{items} · 3.0 GB in all · {selected} · 1920 × 1080 · 60 fps · 45 s");
+    assert_eq!(line.words.as_ref(), format!("{whole} · Created then · Modified now"));
+    let left = [
+        format!("{whole} · Created then"),
+        whole,
+        format!("{items} · {selected} · 1920 × 1080 · 60 fps · 45 s"),
+        format!("{items} · {selected} · 1920 × 1080 · 45 s"),
+        format!("{items} · {selected} · 1920 × 1080"),
+        format!("{items} · {selected}"),
+    ];
+    for (shorter, left) in line.shorter.iter().zip(left) {
+        assert_eq!(shorter.as_ref(), format!("{left}…"));
+    }
+    assert_eq!(line.shorter.last().map(AsRef::as_ref), Some("25 items…"));
+}
+
+/// Issue #187: beside the toolbar the size of the folder and the dates have a line of their own.
+#[test]
+fn on_two_lines_the_folders_size_and_the_dates_have_room() {
+    let _guard = testing::lock();
+    let lines = |s: &Summary, facts: Vec<Fact>| {
+        let deep = Deep {
+            facts,
+            ..Deep::default()
+        };
+        on_two_lines(s, &deep).map(|line| {
+            let said: Vec<String> = line.into_iter().map(|(said, _)| said).collect();
+            said.join(" · ")
+        })
+    };
+    let none = Summary {
+        weight: Some(3 * GB),
+        ..selected_of(0, 25, 0, 0)
+    };
+    assert_eq!(lines(&none, Vec::new()), ["25 items", "3.0 GB in all"]);
+    let one = selected_of(1, 25, 48 * 1024, 1);
+    let known = || vec![fact("1920 × 1080", Worth::Full)];
+    assert_eq!(lines(&one, known()), ["1 selected item", "48 KB · 1920 × 1080"]);
+    let dates = [fact("Created then", Worth::Date), fact("Modified now", Worth::Date)];
+    let all = known().into_iter().chain(dates).collect();
+    assert_eq!(lines(&one, all), ["Created then · Modified now", "48 KB · 1920 × 1080"]);
+}
+
+/// Issue #187: when the one selected item was made and changed, as far as it is known.
+#[test]
+fn the_dates_of_one_selected_item_are_said_and_of_several_or_a_deleted_one_none_are() {
+    use glint_model::format::format_date;
+    let _guard = testing::lock();
+    let (made, changed) = (1_600_000_000_000, 1_700_000_000_000);
+    let one = file("C:\\x", "a.txt", 10, changed);
+    let probed = Probed {
+        created: Some(made),
+        ..Probed::default()
+    };
+    let say = |selected: &[FileEntry], probed: Option<&Probed>| {
+        let said = dates(selected, probed);
+        assert!(said.iter().all(|fact| fact.worth == Worth::Date));
+        said.into_iter().map(|fact| fact.said.to_string()).collect::<Vec<_>>()
+    };
+    let date = |ms| format_date(ms, None, i18n::language());
+    let modified = format!("Modified {}", date(changed));
+    let created = format!("Created {}", date(made));
+    assert_eq!(
+        say(std::slice::from_ref(&one), Some(&probed)),
+        [created, modified.clone()]
+    );
+    assert_eq!(
+        say(std::slice::from_ref(&one), None),
+        [modified],
+        "it hasn't been looked at"
+    );
+    assert_eq!(say(&[one.clone(), a_file("b.txt")], Some(&probed)), [""; 0]);
+    let mut deleted = one;
+    deleted.attrs |= glint_model::entries::attr::RECYCLED;
+    assert_eq!(say(&[deleted], Some(&probed)), [""; 0]);
+    let undated = file("C:\\x", "a.txt", 10, 0);
+    assert_eq!(say(&[undated], None), [""; 0]);
 }
 
 #[test]
 fn songs_add_up_their_lengths_and_text_files_their_lines() {
     let songs = [a_file("a.mp3"), a_file("b.mp3")];
     let total = deep_of(&songs, &[Some(media(0, 0, 180.)), Some(media(0, 0, 91.))]);
-    assert_eq!(total.detail.as_deref(), Some("4 min 31 s"));
+    assert_eq!(total.known().as_deref(), Some("4 min 31 s"));
     let hour = deep_of(&songs, &[Some(media(0, 0, 3000.)), Some(media(0, 0, 700.))]);
-    assert_eq!(hour.detail.as_deref(), Some("1 h 1 min"));
+    assert_eq!(hour.known().as_deref(), Some("1 h 1 min"));
     let one_missing = deep_of(&songs, &[Some(media(0, 0, 180.)), None]);
-    assert_eq!(one_missing.detail, None);
+    assert_eq!(one_missing.known(), None);
 
     let texts = [a_file("a.txt"), a_file("b.txt")];
     let sum = deep_of(&texts, &[Some(lines(1000, false)), Some(lines(230, false))]);
-    assert_eq!(sum.detail.as_deref(), Some("1,230 lines"));
+    assert_eq!(sum.known().as_deref(), Some("1,230 lines"));
     let binary = deep_of(&texts, &[Some(lines(1000, false)), Some(lines(230, true))]);
-    assert_eq!(binary.detail, None, "a binary file has no lines");
+    assert_eq!(binary.known(), None, "a binary file has no lines");
     let unanswered = deep_of(&texts, &[Some(lines(1000, false)), None]);
-    assert_eq!(unanswered.detail, None);
+    assert_eq!(unanswered.known(), None);
     let single = deep_of(&texts[..1], &[Some(lines(1, false))]);
-    assert_eq!(single.detail.as_deref(), Some("1 line"));
+    assert_eq!(single.known().as_deref(), Some("1 line"));
 }
 
 #[test]
 fn pdfs_add_up_their_pages_and_one_page_is_singular() {
     let pdfs = [a_file("a.pdf"), a_file("b.pdf"), a_file("c.pdf")];
     let found = deep_of(&pdfs, &[Some(pages(10)), Some(pages(20)), Some(pages(18))]);
-    assert_eq!(found.detail.as_deref(), Some("48 pages"));
-    assert_eq!(deep_of(&pdfs[..1], &[Some(pages(1))]).detail.as_deref(), Some("1 page"));
+    assert_eq!(found.known().as_deref(), Some("48 pages"));
+    assert_eq!(
+        deep_of(&pdfs[..1], &[Some(pages(1))]).known().as_deref(),
+        Some("1 page")
+    );
     let one_missing = deep_of(&pdfs, &[Some(pages(10)), None, Some(pages(18))]);
-    assert_eq!(one_missing.detail, None);
+    assert_eq!(one_missing.known(), None);
 }
 
 /// Lines, pages and the files inside a folder are counted in the forms the interface's language has for a count,
@@ -329,8 +479,8 @@ fn the_dock_counts_in_the_forms_of_the_interfaces_language() {
     let pdfs = [a_file("a.pdf"), a_file("b.pdf")];
     let (said, two) = speaking(Language::Ar, || {
         let said = [
-            deep_of(&texts, &[Some(lines(1, false)), Some(lines(1, false))]).detail,
-            deep_of(&pdfs, &[Some(pages(1)), Some(pages(1))]).detail,
+            deep_of(&texts, &[Some(lines(1, false)), Some(lines(1, false))]).known(),
+            deep_of(&pdfs, &[Some(pages(1)), Some(pages(1))]).known(),
             Some(inside_words(2)),
         ];
         (said, [plural(2, "line"), plural(2, "page"), plural(2, "file")])
@@ -365,7 +515,7 @@ fn counts_deep_says_the_folders_weight_and_the_files_inside_or_the_files_detail(
     let folder_known = Deep {
         bytes: Some(3_435_973_837),
         inside: Some(1204),
-        detail: None,
+        facts: Vec::new(),
         done: true,
     };
     assert_eq!(
@@ -373,7 +523,7 @@ fn counts_deep_says_the_folders_weight_and_the_files_inside_or_the_files_detail(
         "25 items · 1 selected item · 3.2 GB · 1,204 files inside"
     );
     let lines_known = Deep {
-        detail: Some("1,230 lines".into()),
+        facts: vec![fact("1,230 lines", Worth::Full)],
         ..Deep::default()
     };
     assert_eq!(
@@ -403,7 +553,7 @@ fn the_counts_and_what_is_known_are_set_apart_as_the_language_sets_apart_facts()
         ..selected_of(2, 25, 48 * 1024, 2)
     };
     let lines_known = Deep {
-        detail: Some("1,230 lines".into()),
+        facts: vec![fact("1,230 lines", Worth::Full)],
         ..Deep::default()
     };
     let (line, deep_line, parts) = speaking(Language::Pseudo, || {
@@ -420,7 +570,7 @@ fn the_counts_and_what_is_known_are_set_apart_as_the_language_sets_apart_facts()
     // A video's size and length.
     let video = [a_file("a.mp4")];
     let (detail, played) = speaking(Language::Pseudo, || {
-        let detail = deep_of(&video, &[Some(media(1920, 1080, 151.))]).detail;
+        let detail = deep_of(&video, &[Some(media(1920, 1080, 151.))]).known();
         (detail.unwrap_or_default(), length(151.))
     });
     assert_eq!(brackets(&detail), brackets(&played) + 1, "{detail}");
@@ -438,7 +588,7 @@ fn the_counts_and_what_is_known_are_set_apart_as_the_language_sets_apart_facts()
     let one = [a_file("notes.txt")];
     let said = |answer: Probed, copied: Option<&glint_model::aware::CopiedHash>| {
         deep_with(&one, &|_| Some(answer.clone()), copied)
-            .detail
+            .known()
             .unwrap_or_default()
     };
     let (both, lines_alone, matches) = speaking(Language::Pseudo, || {
@@ -805,6 +955,37 @@ fn a_selected_folders_inside_is_said_in_the_dock_once_it_is_known_and_again_when
     assert!(has(&mut win, &done), "{done}");
 }
 
+/// Issue #187: the dates are in the bar once Settings say so.
+#[gpui_kit::test]
+fn the_dates_of_what_is_selected_are_in_the_bar_only_once_they_are_chosen(cx: &mut TestAppContext) {
+    use glint_model::format::format_date;
+    let _guard = testing::lock();
+    let mut win = window(cx);
+    let changed = 1_700_000_000_000;
+    win.disk.folder(
+        "C:\\dated",
+        vec![folder("C:\\dated", "sub"), file("C:\\dated", "a.txt", 100, changed)],
+    );
+    go(&mut win, "C:\\dated");
+    with_explorer(&mut win, |e, cx| e.select_only(Some(Path::new("C:\\dated\\a.txt")), cx));
+    wait(&mut win, 200);
+    let made = 1_600_000_000_000;
+    answer(&mut win, 0, "C:\\dated\\a.txt", Part::Created(made));
+    let counts = "2 items · 1 selected item · 100 B";
+    assert!(has(&mut win, counts));
+    let choose = |win: &mut Win, on| {
+        win.visual
+            .update(|_, cx| crate::state::update(cx, |s| s.status.dates = on));
+        win.visual.run_until_parked();
+    };
+    choose(&mut win, true);
+    let date = |ms| format_date(ms, None, i18n::language());
+    let dated = format!("{counts} · Created {} · Modified {}", date(made), date(changed));
+    assert!(has(&mut win, &dated), "{dated}");
+    choose(&mut win, false);
+    assert!(has(&mut win, counts));
+}
+
 #[gpui_kit::test]
 fn a_selection_of_a_hundred_files_is_not_looked_into_by_the_bar(cx: &mut TestAppContext) {
     let _guard = testing::lock();
@@ -815,7 +996,7 @@ fn a_selection_of_a_hundred_files_is_not_looked_into_by_the_bar(cx: &mut TestApp
         .read_with(&win.visual, |e, _| e.active_tab().map(|tab| tab.rows.clone()))
         .unwrap_or_default();
     with_explorer(&mut win, |e, cx| e.select_all(&rows, cx));
-    assert!(has(&mut win, "100 items · 100 selected items · 1000 B"));
+    assert!(has(&mut win, "100 items · 1000 B in all · 100 selected items · 1000 B"));
     assert!(
         win.bar.read_with(&win.visual, |bar, _| bar.selected.is_empty()),
         "the bar keeps none to look at"
@@ -920,8 +1101,9 @@ fn without_aware_the_bar_says_what_it_says_today_and_has_no_chip(cx: &mut TestAp
     let found = visual.update(|window, cx| {
         window.render_frame(cx);
         (
-            window.try_find_by_label("1 items · 1 selected item · 7 B").is_some()
-                || window.try_find_by_label("1 item · 1 selected item · 7 B").is_some(),
+            window
+                .try_find_by_label("1 item · 7 B in all · 1 selected item · 7 B")
+                .is_some(),
             window.try_find_by_label("Changing now").is_some(),
         )
     });

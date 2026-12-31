@@ -75,6 +75,9 @@ pub fn probe(asks: Vec<Ask>, lane: Lane, stop: &Arc<AtomicBool>, out: &Channel<A
         if want.has(Kind::Extracted) {
             job(lane, stop, out, &path, file::extracted, Part::Extracted);
         }
+        if want.has(Kind::Created) {
+            job(lane, stop, out, &path, file::created, Part::Created);
+        }
         if want.has(Kind::Inside) {
             let (stop, out, path) = (stop.clone(), out.clone(), path.clone());
             pool::spawn(lane, move || {
@@ -217,6 +220,7 @@ fn picture_sizes(paths: &[String], stop: &AtomicBool, out: &Channel<Answer>) {
                         width,
                         height,
                         seconds: 0.0,
+                        frame_rate: 0,
                     }),
                 );
             }
@@ -361,7 +365,8 @@ mod tests {
             Part::Media(Media {
                 width: 1,
                 height: 1,
-                seconds: 0.0
+                seconds: 0.0,
+                frame_rate: 0
             })
         );
         let _ = std::fs::remove_dir_all(&dir);

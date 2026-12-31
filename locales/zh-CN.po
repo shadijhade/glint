@@ -11213,6 +11213,7 @@ msgid "{n} bytes"
 msgstr "{n} 字节"
 
 #: crates/glint-views/src/components/disk_usage/words.rs
+#: crates/glint-views/src/components/status_bar/sentence.rs
 msgid "Modified {when}"
 msgstr "修改于 {when}"
 
@@ -13350,6 +13351,11 @@ msgstr "将它们移入文件"
 msgid "{shown} of {count} shown"
 msgstr "已显示 {count} 个中的 {shown} 个"
 
+#. how many files lie in a folder, and how large they are together: "15 files (12.6 MB)".
+#: crates/glint-views/src/components/pane_head/head.rs
+msgid "{files} ({size})"
+msgstr "{files}（{size}）"
+
 #: crates/glint-views/src/components/pane_head/lenses.rs
 #: crates/glint-views/src/components/settings/general.rs
 #: crates/glint-views/src/components/settings/pages.rs
@@ -15351,6 +15357,22 @@ msgstr "状态栏末尾显示的文件夹、缩略图和搜索用时。单击该
 #: crates/glint-views/src/components/settings/appearance.rs
 msgid "More room for the files"
 msgstr "给文件更多空间"
+
+#: crates/glint-views/src/components/settings/appearance.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Dates of the selected item"
+msgstr "所选项目的日期"
+
+#: crates/glint-views/src/components/settings/appearance.rs
+msgid ""
+"When it was created and modified, after its size. They are left out where "
+"there is no room for them"
+msgstr "在大小之后显示其创建和修改时间。空间不足时会省略"
+
+#: crates/glint-views/src/components/settings/appearance.rs
+#: crates/glint-views/src/components/status_bar/mod.rs
+msgid "Status bar"
+msgstr "状态栏"
 
 #: crates/glint-views/src/components/settings/appearance.rs
 msgid "System"
@@ -19123,10 +19145,6 @@ msgstr "正在索引 {volume}…"
 msgid "Copied {paths}"
 msgstr "已复制 {paths}"
 
-#: crates/glint-views/src/components/status_bar/mod.rs
-msgid "Status bar"
-msgstr "状态栏"
-
 #. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
 #: crates/glint-views/src/components/status_bar/pieces.rs
 msgid "Copy selected paths ({0})"
@@ -19218,6 +19236,10 @@ msgid "Show everything again"
 msgstr "再次显示全部"
 
 #: crates/glint-views/src/components/status_bar/sentence.rs
+msgid "Created {when}"
+msgstr "创建于 {when}"
+
+#: crates/glint-views/src/components/status_bar/sentence.rs
 msgid "“{name}” is {size} bigger"
 msgstr "“{name}”大 {size}"
 
@@ -19267,6 +19289,11 @@ msgstr "{n} 个隐藏项目"
 #: crates/glint-views/src/components/status_bar/summary.rs
 msgid "{n} hidden items"
 msgstr "{n} 个隐藏项目"
+
+#. how large everything in the folder is together, in the status bar beside the size of what is selected: "25 items · 3.2 GB in all · 1 selected item · 14 MB".
+#: crates/glint-views/src/components/status_bar/summary.rs
+msgid "{size} in all"
+msgstr "共 {size}"
 
 #: crates/glint-views/src/components/status_bar/summary.rs
 msgid "searching… {found} found"

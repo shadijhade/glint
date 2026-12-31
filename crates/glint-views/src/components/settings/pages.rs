@@ -223,6 +223,7 @@ impl Page {
             Page::Layout => &[
                 "layout",
                 "hidden-parts",
+                "status-bar",
                 "folder-header",
                 "toolbar",
                 "corners",
@@ -650,6 +651,11 @@ pub const SEARCH: &[Entry] = &[
         Page::Layout,
         glint_model::english!("Hide the loading times"),
         "status bar bottom corner speed milliseconds ms seconds read in shown in found in time count remove off",
+    ),
+    entry(
+        Page::Layout,
+        glint_model::english!("Dates of the selected item"),
+        "status bar bottom created modified changed creation date time file selection",
     ),
     entry(Page::Layout, glint_model::english!("Corners"), "rounded square radius"),
     entry(

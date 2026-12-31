@@ -136,6 +136,7 @@ fn answers_add_dimensions_length_lines_and_pages_in_that_order_and_a_binary_file
             width: 1920,
             height: 1080,
             seconds: 151.0,
+            frame_rate: 0,
         }),
         text: Some(Text {
             lines: 1230,

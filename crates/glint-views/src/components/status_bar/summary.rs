@@ -4,12 +4,13 @@
 //! The view calls `Summary::of` when the explorer changes, not on every frame, and draws what it holds. Nothing
 //! here touches GPUI, so the text and the numbers are tested on their own.
 
+use super::sentence::Worth;
 use crate::components::file_grid::thumbnail::ThumbRun;
 use crate::explorer::{Engine, FindEngine, Rows, Selection, SizeRun, Tab, TabId};
 use crate::i18n::{self, Separator};
 use crate::t;
 use glint_model::english;
-use glint_model::entries::{FileEntry, is_recycled};
+use glint_model::entries::{FileEntry, is_link, is_recycled};
 use glint_model::file_types::{TYPE_GROUPS, TypeGroup, group_filter, type_group};
 use glint_model::format::{format_count, plural};
 
@@ -186,6 +187,9 @@ pub struct Summary {
     pub uncounted: bool,
     /// Items the "Show hidden items" setting left out.
     pub hidden: usize,
+    /// What the whole folder weighs with all that is below it, once every part of it is known ([`weight_of`]). None too while
+    /// the search box narrows it.
+    pub weight: Option<u64>,
     /// Rows selected. Their paths are read when a button needs them ([`Tab::selected_paths`]): with everything in a big
     /// folder selected, copying them for every change was felt.
     pub selected: usize,
@@ -262,6 +266,7 @@ impl Summary {
             shown: tab.rows.len(),
             uncounted: !tab.is_counted(),
             hidden: tab.rows.hidden,
+            weight: weight_of(tab, sizes).filter(|_| tab.filter.trim().is_empty()),
             selected,
             selected_files,
             selected_bytes,
@@ -348,8 +353,71 @@ const SPECTRA_KEPT: usize = 6;
 type SizedBy = Option<(std::sync::Weak<HashMap<String, u64>>, u64)>;
 /// Make-ups kept: keyed by `Weak` so old listings are freed off the UI thread by `let_go` rather than pinned here.
 type Spectra = Vec<(std::sync::Weak<[FileEntry]>, bool, SizedBy, Vec<Category>)>;
+/// The weights kept, by listing and folder sizes as the make-ups are.
+type Weights = Vec<(std::sync::Weak<[FileEntry]>, SizedBy, Option<u64>)>;
+
+/// Whether the sizes that something `kept` was worked out with are still the folder's `sizes`.
+fn is_sized_by(kept: &SizedBy, sizes: Option<&SizeRun>) -> bool {
+    match (kept, sizes) {
+        (Some((map, version)), Some(run)) => {
+            map.strong_count() > 0 && std::sync::Weak::as_ptr(map) == Arc::as_ptr(&run.sizes) && *version == run.version
+        }
+        (None, None) => true,
+        _ => false,
+    }
+}
+
+fn sized_by(sizes: Option<&SizeRun>) -> SizedBy {
+    sizes.map(|run| (Arc::downgrade(&run.sizes), run.version))
+}
+
+/// What the folder that `tab` shows weighs, with all that is below it. `None` while the size of a folder in it isn't known,
+/// and where the list is no folder: a sum of only some of it would look like all of it.
+pub(crate) fn weight_of(tab: &Tab, sizes: Option<&SizeRun>) -> Option<u64> {
+    if !(tab.location.is_folder_path() || tab.is_recycle_bin()) || tab.is_closed() {
+        return None;
+    }
+    let entries = &tab.listing.as_ref()?.entries;
+    let sizes = sizes.filter(|run| !run.running);
+    WEIGHTS.with(|kept| {
+        let mut kept = kept.borrow_mut();
+        kept.retain(|(listing, ..)| listing.strong_count() > 0);
+        let of_these =
+            |listing: &std::sync::Weak<[FileEntry]>| std::ptr::addr_eq(listing.as_ptr(), Arc::as_ptr(entries));
+        if let Some((.., weight)) = kept
+            .iter()
+            .find(|(listing, by, _)| of_these(listing) && is_sized_by(by, sizes))
+        {
+            return *weight;
+        }
+        let weight = weighed(entries, sizes);
+        kept.insert(0, (Arc::downgrade(entries), sized_by(sizes), weight));
+        kept.truncate(SPECTRA_KEPT);
+        weight
+    })
+}
+
+/// The size of all `entries` together, or `None` when one of the folders has none in `sizes`. What a link leads to is
+/// elsewhere, and no part of it.
+fn weighed(entries: &[FileEntry], sizes: Option<&SizeRun>) -> Option<u64> {
+    let mut sum = 0u64;
+    for entry in entries {
+        let bytes = if !entry.dir || is_recycled(entry) {
+            entry.size
+        } else if is_link(entry) {
+            0
+        } else {
+            sizes?.size_of(&entry.name)?
+        };
+        sum = sum.saturating_add(bytes);
+    }
+    Some(sum)
+}
 
 thread_local! {
+    /// The weights worked out last, newest first: a cache, as `SPECTRA` is.
+    static WEIGHTS: RefCell<Weights> = const { RefCell::new(Vec::new()) };
+
     /// The make-ups worked out last, newest first. A cache, not state: the bar and both panes' heads ask from the
     /// UI thread, and a miss only costs the work again.
     static SPECTRA: RefCell<Spectra> = const { RefCell::new(Vec::new()) };
@@ -368,17 +436,13 @@ pub(crate) fn spectrum_of_shown(
     skip_hidden: bool,
 ) -> Vec<Category> {
     let entries_ptr = Arc::as_ptr(entries);
-    let sized_ptr = sizes.map(|run| (Arc::as_ptr(&run.sizes), run.version));
-    let same_sizes = |kept: &SizedBy| match (kept, sized_ptr) {
-        (Some((a, v)), Some((b, w))) => a.strong_count() > 0 && std::sync::Weak::as_ptr(a) == b && *v == w,
-        (None, None) => true,
-        _ => false,
-    };
     SPECTRA.with(|kept| {
         let mut kept = kept.borrow_mut();
         kept.retain(|(listing, _, _, _)| listing.strong_count() > 0);
         if let Some(at) = kept.iter().position(|(listing, hidden, by, _)| {
-            *hidden == skip_hidden && std::ptr::addr_eq(std::sync::Weak::as_ptr(listing), entries_ptr) && same_sizes(by)
+            *hidden == skip_hidden
+                && std::ptr::addr_eq(std::sync::Weak::as_ptr(listing), entries_ptr)
+                && is_sized_by(by, sizes)
         }) {
             let hit = kept.remove(at);
             let spectrum = hit.3.clone();
@@ -386,8 +450,10 @@ pub(crate) fn spectrum_of_shown(
             return spectrum;
         }
         let spectrum = spectrum_sized_filtered(entries, sizes, skip_hidden);
-        let weak_sizes = sizes.map(|run| (Arc::downgrade(&run.sizes), run.version));
-        kept.insert(0, (Arc::downgrade(entries), skip_hidden, weak_sizes, spectrum.clone()));
+        kept.insert(
+            0,
+            (Arc::downgrade(entries), skip_hidden, sized_by(sizes), spectrum.clone()),
+        );
         kept.truncate(SPECTRA_KEPT);
         spectrum
     })
@@ -420,21 +486,32 @@ pub(crate) fn counts(s: &Summary) -> SharedString {
 }
 
 /// What [`counts`] says before the selection's size: the items (or "No access", or nothing while there is no count of
-/// them), how many are hidden, and how many are selected.
+/// them), how many are hidden, what the whole folder weighs, and how many are selected.
 pub(crate) fn count_parts(s: &Summary) -> Vec<String> {
-    let mut parts = Vec::new();
+    count_facts(s).into_iter().map(|(said, _)| said).collect()
+}
+
+/// [`count_parts`], and how much each of them matters.
+pub(super) fn count_facts(s: &Summary) -> Vec<(String, Worth)> {
+    let mut facts = Vec::new();
     if s.rights.no_access && !s.has_listing && s.find.is_none() {
-        parts.push(t!("No access").to_string());
+        facts.push((t!("No access").to_string(), Worth::Full));
     } else if !s.uncounted {
-        parts.push(items(s.shown).to_string());
+        facts.push((items(s.shown).to_string(), Worth::Full));
     }
     if s.hidden > 0 {
-        parts.push(plural(s.hidden, "hidden item"));
+        facts.push((plural(s.hidden, "hidden item"), Worth::Full));
+    }
+    if let Some(weight) = s.weight.filter(|&weight| weight > 0 && s.find.is_none()) {
+        // For translators: how large everything in the folder is together, in the status bar beside the size of what is
+        // selected: "25 items · 3.2 GB in all · 1 selected item · 14 MB".
+        let said = t!("{size} in all", size = format_size(weight));
+        facts.push((said.to_string(), Worth::Folder));
     }
     if s.selected > 0 {
-        parts.push(selected(s.selected).to_string());
+        facts.push((selected(s.selected).to_string(), Worth::Full));
     }
-    parts
+    facts
 }
 
 /// What the bar says about a search that is running or finished, set apart as the language sets apart facts on one
@@ -882,6 +959,54 @@ mod tests {
         assert_eq!(s.selected_files, 1, "folders don't add bytes");
         assert_eq!(s.selected_bytes, 100);
         assert_eq!(counts(&s), "3 items · 1 hidden item · 2 selected items · 100 B");
+    }
+
+    /// Issue #187: a sum of only some of a folder would look like all of it.
+    #[test]
+    fn the_whole_folders_size_is_said_only_once_every_part_of_it_is_known() {
+        let _guard = testing::lock();
+        let mut link = folder("C:\\a", "way");
+        link.attrs |= attr::LINK;
+        let mut tab = tab_with(vec![
+            folder("C:\\a", "one"),
+            folder("C:\\a", "two"),
+            link,
+            file("C:\\a", "a.txt", 100, 1),
+        ]);
+        let run = |sizes: &[(&str, u64)], version| {
+            let sizes = sizes.iter().map(|(name, bytes)| ((*name).to_owned(), *bytes));
+            SizeRun::measured(sizes.collect(), version)
+        };
+        assert_eq!(weight_of(&tab, None), None);
+        assert_eq!(
+            weight_of(&tab, Some(&run(&[("one", 1000)], 1))),
+            None,
+            "one isn't measured"
+        );
+        let mut both = run(&[("one", 1000), ("two", 2000)], 2);
+        assert_eq!(
+            weight_of(&tab, Some(&both)),
+            Some(3100),
+            "what the link leads to is elsewhere"
+        );
+        both.running = true;
+        assert_eq!(weight_of(&tab, Some(&both)), None, "still being measured");
+        both.running = false;
+        let summary = Summary::of_sized(Some(&tab), 0, Some(&both));
+        assert_eq!(counts(&summary), "4 items · 3.0 KB in all");
+        tab.filter = "a.txt".into();
+        assert_eq!(
+            Summary::of_sized(Some(&tab), 0, Some(&both)).weight,
+            None,
+            "the box shows only some of it"
+        );
+        // Files alone need no measuring.
+        assert_eq!(
+            weight_of(&tab_with(vec![file("C:\\a", "a.txt", 100, 1)]), None),
+            Some(100)
+        );
+        let empty = Summary::of(Some(&tab_with(Vec::new())), 0);
+        assert!(!counts(&empty).contains("in all"), "nothing in it, nothing to weigh");
     }
 
     #[test]

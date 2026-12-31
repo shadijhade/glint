@@ -148,6 +148,21 @@ impl SettingsView {
         ];
         widgets::section("hidden-parts", t!("More room for the files"), None, rows, t)
     }
+
+    /// What the bar under the files says.
+    pub(super) fn status_bar(s: &Settings, t: &theme::Tokens) -> AnyElement {
+        let rows = vec![Self::flag(
+            "status-dates",
+            t!("Dates of the selected item"),
+            Some(t!(
+                "When it was created and modified, after its size. They are left out where there is no room for them"
+            )),
+            s.status.dates,
+            |s, v| s.status.dates = v,
+            t,
+        )];
+        widgets::section("status-bar", t!("Status bar"), None, rows, t)
+    }
 }
 
 /// The switch that hides what the section `slot` is about, while it is on: there is nothing to choose about it then.

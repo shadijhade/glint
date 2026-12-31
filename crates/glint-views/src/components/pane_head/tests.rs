@@ -86,11 +86,44 @@ fn it_names_the_folder_and_counts_what_is_in_it(cx: &mut TestAppContext) {
     let said = visual.update(|_, cx| head.update(cx, |head, cx| head.head(cx).cloned()));
     let said = said.expect("a folder has a head");
     assert_eq!(said.title.as_ref(), "Work");
-    assert_eq!(said.facts.words.as_ref(), "2 folders · 3 files · 3.0 KB");
+    assert_eq!(said.facts.words.as_ref(), "2 folders · 3 files (3.0 KB)");
     // The kinds, commonest first; two of each of the first two, in the order they came.
     let names: Vec<&str> = said.kinds.iter().map(|kind| kind.group.name).collect();
     assert_eq!(names[..2], ["Folders", "Images"], "{names:?}");
     assert_eq!(said.kinds.iter().map(|kind| kind.count).sum::<usize>(), 5);
+}
+
+/// Issue #187: the size of the files alone stood where the folder's would be. Once each folder in it has a size, the whole is
+/// said, and until then whose size it is.
+#[gpui_kit::test]
+fn the_size_of_the_whole_folder_is_said_once_that_of_each_folder_in_it_is_known(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (head, mut visual) = open(cx);
+    let mut words = |sizes: Option<&[(&str, u64)]>| {
+        visual.update(|_, cx| {
+            head.update(cx, |head, cx| {
+                let explorer = explorer::explorer(cx);
+                let explorer = explorer.read(cx);
+                let tab = explorer.active_tab().expect("a tab");
+                let run = sizes.map(|sizes| {
+                    let sizes = sizes.iter().map(|(name, bytes)| ((*name).to_owned(), *bytes));
+                    explorer::SizeRun::measured(sizes.collect(), 1)
+                });
+                let whole = crate::components::status_bar::summary::weight_of(tab, run.as_ref());
+                let kinds = head.head.as_ref().expect("a head").kinds.clone();
+                head::facts(tab, &kinds, whole).words
+            })
+        })
+    };
+    assert_eq!(words(None).as_ref(), "2 folders · 3 files (3.0 KB)");
+    let one = [("src", 1024)];
+    assert_eq!(
+        words(Some(&one)).as_ref(),
+        "2 folders · 3 files (3.0 KB)",
+        "one isn't known"
+    );
+    let both = [("src", 1024), ("docs", 4096)];
+    assert_eq!(words(Some(&both)).as_ref(), "2 folders · 3 files · 8.0 KB");
 }
 
 #[gpui_kit::test]

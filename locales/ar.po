@@ -11760,6 +11760,7 @@ msgid "{n} bytes"
 msgstr "{n} بايتًا"
 
 #: crates/glint-views/src/components/disk_usage/words.rs
+#: crates/glint-views/src/components/status_bar/sentence.rs
 msgid "Modified {when}"
 msgstr "عُدّل {when}"
 
@@ -14413,6 +14414,11 @@ msgstr "نقلها إلى داخل الملفات"
 msgid "{shown} of {count} shown"
 msgstr "يُعرض {shown} من {count}"
 
+#. how many files lie in a folder, and how large they are together: "15 files (12.6 MB)".
+#: crates/glint-views/src/components/pane_head/head.rs
+msgid "{files} ({size})"
+msgstr "{files} ({size})"
+
 #: crates/glint-views/src/components/pane_head/lenses.rs
 #: crates/glint-views/src/components/settings/general.rs
 #: crates/glint-views/src/components/settings/pages.rs
@@ -16680,6 +16686,22 @@ msgstr ""
 #: crates/glint-views/src/components/settings/appearance.rs
 msgid "More room for the files"
 msgstr "مساحة أكبر للملفات"
+
+#: crates/glint-views/src/components/settings/appearance.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Dates of the selected item"
+msgstr "تواريخ العنصر المحدد"
+
+#: crates/glint-views/src/components/settings/appearance.rs
+msgid ""
+"When it was created and modified, after its size. They are left out where "
+"there is no room for them"
+msgstr "متى أُنشئ ومتى عُدّل، بعد حجمه. تُحذف التواريخ حيث لا يتسع لها المكان"
+
+#: crates/glint-views/src/components/settings/appearance.rs
+#: crates/glint-views/src/components/status_bar/mod.rs
+msgid "Status bar"
+msgstr "شريط الحالة"
 
 #: crates/glint-views/src/components/settings/appearance.rs
 msgid "System"
@@ -20981,10 +21003,6 @@ msgstr "جارٍ فهرسة {volume}…"
 msgid "Copied {paths}"
 msgstr "نُسخ {paths}"
 
-#: crates/glint-views/src/components/status_bar/mod.rs
-msgid "Status bar"
-msgstr "شريط الحالة"
-
 #. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
 #: crates/glint-views/src/components/status_bar/pieces.rs
 msgid "Copy selected paths ({0})"
@@ -21078,6 +21096,10 @@ msgid "Show everything again"
 msgstr "إظهار كل شيء مجددًا"
 
 #: crates/glint-views/src/components/status_bar/sentence.rs
+msgid "Created {when}"
+msgstr "أُنشئ {when}"
+
+#: crates/glint-views/src/components/status_bar/sentence.rs
 msgid "“{name}” is {size} bigger"
 msgstr "«{name}» أكبر بمقدار {size}"
 
@@ -21148,6 +21170,11 @@ msgstr "{n} عناصر مخفية"
 msgctxt "many"
 msgid "{n} hidden items"
 msgstr "{n} عنصرًا مخفيًا"
+
+#. how large everything in the folder is together, in the status bar beside the size of what is selected: "25 items · 3.2 GB in all · 1 selected item · 14 MB".
+#: crates/glint-views/src/components/status_bar/summary.rs
+msgid "{size} in all"
+msgstr "{size} إجمالاً"
 
 #: crates/glint-views/src/components/status_bar/summary.rs
 msgid "searching… {found} found"

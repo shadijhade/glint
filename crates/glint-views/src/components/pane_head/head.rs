@@ -1,7 +1,7 @@
 //! What a pane head says: the folder's title, facts and chips, worked out from the explorer.
 
 use crate::components::shortened::FactLine;
-use crate::components::status_bar::summary::{Category, FOLDERS, SAMPLE, items, spectrum_of_shown};
+use crate::components::status_bar::summary::{Category, FOLDERS, SAMPLE, items, spectrum_of_shown, weight_of};
 use crate::components::tab_strip::{Glyph, glyph_of, name_of};
 use crate::dialogs::tags;
 use crate::explorer::{Explorer, Tab, TabId};
@@ -25,7 +25,7 @@ pub struct Head {
     pub(super) glyph: Glyph,
     /// The place's name.
     pub title: SharedString,
-    /// "6 folders · 15 files · 12.6 MB".
+    /// "6 folders · 15 files · 3.2 GB".
     pub facts: FactLine,
     /// The kinds, commonest first.
     pub kinds: Vec<Category>,
@@ -87,9 +87,10 @@ pub(super) fn label_query(name: &str) -> String {
     format!("label:\"{}\"", name.replace('"', ""))
 }
 
-/// The line under the name: how many folders and files and how much they weigh; while the box narrows the list,
-/// how many of them are shown; for a folder too large to count by kind, how many items.
-pub(super) fn facts(tab: &Tab, kinds: &[Category]) -> FactLine {
+/// The line under the name: how many folders and files and how much they weigh, which is `whole` with all that is in the
+/// folders where that is known; while the box narrows the list, how many of them are shown; for a folder too large to count
+/// by kind, how many items.
+pub(super) fn facts(tab: &Tab, kinds: &[Category], whole: Option<u64>) -> FactLine {
     // What the list shows: the items "Show hidden items" leaves out aren't counted.
     let entries = tab.entries().len().saturating_sub(tab.rows.hidden);
     if tab.is_closed() && tab.listing.is_none() {
@@ -106,11 +107,22 @@ pub(super) fn facts(tab: &Tab, kinds: &[Category]) -> FactLine {
     if entries == 0 && tab.listing.is_none() {
         return FactLine::default();
     }
-    FactLine::of(if tab.is_recycle_bin() {
-        facts_with_size(entries, kinds, size_of_bin(tab))
-    } else {
-        facts_of(entries, kinds)
-    })
+    if tab.is_recycle_bin() {
+        return FactLine::of(facts_with_size(entries, kinds, Weight::Whole(size_of_bin(tab))));
+    }
+    if let Some(whole) = whole {
+        return FactLine::of(facts_with_size(entries, kinds, Weight::Whole(whole)));
+    }
+    line_of(entries, kinds)
+}
+
+/// How much a folder weighs, as far as that is known.
+#[derive(Clone, Copy, Debug)]
+enum Weight {
+    /// With all that is below it.
+    Whole(u64),
+    /// The files alone that lie in it.
+    Files(u64),
 }
 
 /// How much is in the list of the Recycle Bin. Windows keeps the size of a deleted folder as well, so it is that of all.
@@ -120,27 +132,42 @@ fn size_of_bin(tab: &Tab) -> u64 {
     shown.fold(0, |sum, entry| sum.saturating_add(entry.size))
 }
 
-/// What a folder of `entries` items holds, in words: "6 folders · 15 files · 12.6 MB", "Empty", or how many items
-/// when it is too large to count by kind (`kinds` is the breakdown of its first `SAMPLE` entries).
+/// What a folder of `entries` items holds, in words: "6 folders · 15 files (12.6 MB)", "15 files · 12.6 MB", "Empty", or how
+/// many items when it is too large to count by kind (`kinds` is the breakdown of its first `SAMPLE` entries).
 #[must_use]
 pub fn holds(entries: usize, kinds: &[Category]) -> SharedString {
     i18n::join(&facts_of(entries, kinds), Separator::Dot).into()
 }
 
-/// What [`holds`] says, one fact after another.
+/// What [`holds`] says, on a line that may have no room for all of it. The size that stands with the files is left out before
+/// their number is.
 #[must_use]
-pub fn facts_of(entries: usize, kinds: &[Category]) -> Vec<String> {
-    let files = kinds.iter().filter(|kind| kind.group.name != FOLDERS.name);
-    let bytes = files.map(|kind| kind.bytes).sum();
-    facts_with_size(entries, kinds, if entries > SAMPLE { 0 } else { bytes })
+pub fn line_of(entries: usize, kinds: &[Category]) -> FactLine {
+    let said = facts_of(entries, kinds);
+    let brief = facts_with_size(entries, kinds, Weight::Files(0));
+    if said.len() == brief.len() && said != brief {
+        FactLine::of(said).or_briefly(&brief)
+    } else {
+        FactLine::of(said)
+    }
 }
 
-/// [`facts_of`], with `bytes` for how much it all weighs. 0 isn't said.
-fn facts_with_size(entries: usize, kinds: &[Category], bytes: u64) -> Vec<String> {
+/// What [`holds`] says, one fact after another.
+fn facts_of(entries: usize, kinds: &[Category]) -> Vec<String> {
+    let files = kinds.iter().filter(|kind| kind.group.name != FOLDERS.name);
+    let bytes = files.map(|kind| kind.bytes).sum();
+    facts_with_size(entries, kinds, Weight::Files(if entries > SAMPLE { 0 } else { bytes }))
+}
+
+/// [`facts_of`], with how much of it weighs what. 0 isn't said. Beside folders whose size isn't known, the size of the files
+/// stands with them, as it would look like that of the whole folder at the end.
+fn facts_with_size(entries: usize, kinds: &[Category], weight: Weight) -> Vec<String> {
     if entries == 0 {
         return vec![t!("Empty").to_string()];
     }
     let mut parts: Vec<String> = Vec::new();
+    let mut unsaid = Some(weight);
+    let size = |bytes: u64| crate::kit::ltr_unit(format_size(bytes)).to_string();
     if entries > SAMPLE {
         parts.push(items(entries).to_string());
     } else {
@@ -154,11 +181,21 @@ fn facts_with_size(entries: usize, kinds: &[Category], bytes: u64) -> Vec<String
             parts.push(plural(folders, "folder"));
         }
         if files > 0 {
-            parts.push(plural(files, "file"));
+            let counted = plural(files, "file");
+            parts.push(match weight {
+                Weight::Files(bytes) if folders > 0 && bytes > 0 => {
+                    unsaid = None;
+                    // For translators: how many files lie in a folder, and how large they are together: "15 files (12.6 MB)".
+                    t!("{files} ({size})", files = counted, size = size(bytes)).to_string()
+                }
+                _ => counted,
+            });
         }
     }
-    if bytes > 0 {
-        parts.push(crate::kit::ltr_unit(format_size(bytes)).to_string());
+    if let Some(Weight::Whole(bytes) | Weight::Files(bytes)) = unsaid
+        && bytes > 0
+    {
+        parts.push(size(bytes));
     }
     parts
 }
@@ -173,20 +210,18 @@ impl Head {
         }
         // The folder's make-up: the breakdown the status bar's popover shows, of the items the list shows (a
         // repository's hidden `.git` is no "1 folder" while the list has none).
+        let sizes = explorer.size_run(&tab.location);
         let kinds = tab
             .listing
             .as_ref()
-            .map(|listing| {
-                let sizes = explorer.size_run(&tab.location);
-                spectrum_of_shown(&listing.entries, sizes, tab.rows.hidden > 0)
-            })
+            .map(|listing| spectrum_of_shown(&listing.entries, sizes, tab.rows.hidden > 0))
             .unwrap_or_default();
         Some(Head {
             tab: tab.id,
             location: tab.location.clone(),
             glyph: glyph_of(explorer, Some(tab)),
             title: name_of(explorer, Some(tab)).into(),
-            facts: facts(tab, &kinds),
+            facts: facts(tab, &kinds, weight_of(tab, sizes)),
             kinds,
             filter: tab.filter.clone(),
             is_folder: tab.location.is_folder_path(),

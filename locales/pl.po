@@ -11718,6 +11718,7 @@ msgid "{n} bytes"
 msgstr "{n} bajty"
 
 #: crates/glint-views/src/components/disk_usage/words.rs
+#: crates/glint-views/src/components/status_bar/sentence.rs
 msgid "Modified {when}"
 msgstr "Zmodyfikowano {when}"
 
@@ -14077,6 +14078,11 @@ msgstr "Przenieś do plików"
 msgid "{shown} of {count} shown"
 msgstr "Wyświetlono {shown} z {count}"
 
+#. how many files lie in a folder, and how large they are together: "15 files (12.6 MB)".
+#: crates/glint-views/src/components/pane_head/head.rs
+msgid "{files} ({size})"
+msgstr "{files} ({size})"
+
 #: crates/glint-views/src/components/pane_head/lenses.rs
 #: crates/glint-views/src/components/settings/general.rs
 #: crates/glint-views/src/components/settings/pages.rs
@@ -16194,6 +16200,24 @@ msgstr ""
 #: crates/glint-views/src/components/settings/appearance.rs
 msgid "More room for the files"
 msgstr "Więcej miejsca na pliki"
+
+#: crates/glint-views/src/components/settings/appearance.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Dates of the selected item"
+msgstr "Daty zaznaczonego elementu"
+
+#: crates/glint-views/src/components/settings/appearance.rs
+msgid ""
+"When it was created and modified, after its size. They are left out where "
+"there is no room for them"
+msgstr ""
+"Kiedy został utworzony i zmodyfikowany, po jego rozmiarze. Są pomijane tam, "
+"gdzie nie ma na nie miejsca"
+
+#: crates/glint-views/src/components/settings/appearance.rs
+#: crates/glint-views/src/components/status_bar/mod.rs
+msgid "Status bar"
+msgstr "Pasek stanu"
 
 #: crates/glint-views/src/components/settings/appearance.rs
 msgid "System"
@@ -20316,10 +20340,6 @@ msgstr "Indeksowanie {volume}…"
 msgid "Copied {paths}"
 msgstr "Skopiowano: {paths}"
 
-#: crates/glint-views/src/components/status_bar/mod.rs
-msgid "Status bar"
-msgstr "Pasek stanu"
-
 #. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
 #: crates/glint-views/src/components/status_bar/pieces.rs
 msgid "Copy selected paths ({0})"
@@ -20416,6 +20436,10 @@ msgid "Show everything again"
 msgstr "Pokaż ponownie wszystko"
 
 #: crates/glint-views/src/components/status_bar/sentence.rs
+msgid "Created {when}"
+msgstr "Utworzono {when}"
+
+#: crates/glint-views/src/components/status_bar/sentence.rs
 msgid "“{name}” is {size} bigger"
 msgstr "„{name}” jest większy o {size}"
 
@@ -20471,6 +20495,11 @@ msgstr "{n} ukrytych elementów"
 msgctxt "few"
 msgid "{n} hidden items"
 msgstr "{n} ukryte elementy"
+
+#. how large everything in the folder is together, in the status bar beside the size of what is selected: "25 items · 3.2 GB in all · 1 selected item · 14 MB".
+#: crates/glint-views/src/components/status_bar/summary.rs
+msgid "{size} in all"
+msgstr "{size} łącznie"
 
 #: crates/glint-views/src/components/status_bar/summary.rs
 msgid "searching… {found} found"

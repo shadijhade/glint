@@ -40,19 +40,37 @@ pub struct FactLine {
     /// All of them.
     pub words: SharedString,
     /// The words with fewer and fewer of the facts: "6 folders · 15 files…", "6 folders…".
-    shorter: Vec<SharedString>,
+    pub(crate) shorter: Vec<SharedString>,
 }
 
 impl FactLine {
-    pub(crate) fn of(mut facts: Vec<String>) -> FactLine {
-        let words = i18n::join(&facts, Separator::Dot).into();
+    pub(crate) fn of(facts: Vec<String>) -> FactLine {
+        Self::of_unequal(facts.into_iter().map(|fact| (fact, ())).collect())
+    }
+
+    /// [`Self::of`], where the fact that matters least is left out first, wherever it stands: the least of what is beside it,
+    /// and the last of those that matter as much.
+    pub(crate) fn of_unequal<W: Ord>(mut facts: Vec<(String, W)>) -> FactLine {
+        let line = |facts: &[(String, W)]| {
+            let said: Vec<&str> = facts.iter().map(|(fact, _)| fact.as_str()).collect();
+            i18n::join(&said, Separator::Dot)
+        };
+        let words = line(&facts).into();
         let mut shorter = Vec::new();
         while facts.len() > 1 {
-            facts.pop();
-            let some = i18n::join(&facts, Separator::Dot);
-            shorter.push(rtl_line(format!("{some}…")));
+            let least = facts.iter().enumerate().rev().min_by(|(_, a), (_, b)| a.1.cmp(&b.1));
+            let Some((least, _)) = least else { break };
+            facts.remove(least);
+            shorter.push(rtl_line(format!("{}…", line(&facts))));
         }
         FactLine { words, shorter }
+    }
+
+    /// This line, which says `facts` first when it has no room for all: the same ones, some of them in fewer words.
+    pub(crate) fn or_briefly(mut self, facts: &[String]) -> FactLine {
+        let brief = rtl_line(format!("{}…", i18n::join(facts, Separator::Dot)));
+        self.shorter.insert(0, brief);
+        self
     }
 
     /// The line itself, for an element that keeps it on one line (`truncate`).

@@ -432,7 +432,7 @@ pub(crate) struct Frame {
 pub(crate) struct Peek {
     /// The folder, as it was read ahead.
     pub path: Location,
-    /// "6 folders · 15 files · 12.6 MB".
+    /// "6 folders · 15 files (12.6 MB)".
     pub facts: FactLine,
     /// Its make-up: each kind's color and share, commonest first (the head's band, small).
     pub band: Vec<(Hsla, f32)>,
@@ -441,7 +441,7 @@ pub(crate) struct Peek {
 impl Peek {
     /// What `listed` holds, in the head's words and colors.
     fn of(path: &Location, listed: &explorer::Listed) -> Peek {
-        use crate::components::pane_head::{facts_of, shares};
+        use crate::components::pane_head::{line_of, shares};
         use crate::components::status_bar::summary::spectrum_sized;
         let kinds = spectrum_sized(&listed.entries, None);
         let band = kinds
@@ -454,7 +454,7 @@ impl Peek {
             .collect();
         Peek {
             path: path.clone(),
-            facts: FactLine::of(facts_of(listed.entries.len(), &kinds)),
+            facts: line_of(listed.entries.len(), &kinds),
             band,
         }
     }

@@ -773,6 +773,8 @@ pub struct HiddenSettings {
 pub struct StatusSettings {
     /// Whether it leaves out how long things took, off by default.
     pub hide_times: bool,
+    /// Whether it says when the one selected item was made and changed, off by default.
+    pub dates: bool,
 }
 
 /// What the title bar has besides the address or the tabs.
@@ -1186,6 +1188,7 @@ impl Settings {
             self.hides.column_heads,
             self.hides.toolbar,
             self.status.hide_times,
+            self.status.dates,
             self.title_bar.mode_switch,
             self.windows_icons.on,
             is_chosen(&self.windows_icons.types),
@@ -1389,6 +1392,7 @@ impl Serialize for Settings {
         write_chosen(&mut out, "hideColumnHeads", &self.hides.column_heads)?;
         write_chosen(&mut out, "hideToolbar", &self.hides.toolbar)?;
         write_chosen(&mut out, "hideTimes", &self.status.hide_times)?;
+        write_chosen(&mut out, "statusDates", &self.status.dates)?;
         write_chosen(&mut out, "modeSwitch", &self.title_bar.mode_switch)?;
         write_chosen(&mut out, "windowsIcons", &self.windows_icons.on)?;
         write_chosen(&mut out, "windowsIconTypes", &self.windows_icons.types)?;
@@ -1586,6 +1590,7 @@ lenient_deserialize!(Settings {
     "hideColumnHeads" => hides.column_heads,
     "hideToolbar" => hides.toolbar,
     "hideTimes" => status.hide_times,
+    "statusDates" => status.dates,
     "modeSwitch" => title_bar.mode_switch,
     "windowsIcons" => windows_icons.on,
     "windowsIconTypes" => windows_icons.types,

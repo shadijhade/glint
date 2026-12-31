@@ -2,17 +2,18 @@
 //!
 //! The counts the bar says today (`counts`) gain what was found out about the selection: a folder's inside
 //! ("3.2 GB · 1,204 files inside"), and what fits the files ("1,230 lines", "12 min 31 s", "1920 × 1080",
-//! "48 pages"). Nothing is said that isn't known: an unknown part is left out, never a placeholder.
+//! "48 pages"). Nothing is said that isn't known: an unknown part is left out, never a placeholder. Where there is no room
+//! for all of it, what matters least goes first ([`Worth`]).
 //! Nothing here touches GPUI's windows, so the words are tested on their own.
 
-use super::summary::{self, Summary, count_parts, counts, format_size};
+use super::summary::{self, Summary, count_facts, counts, format_size};
 use crate::i18n::{self, Separator};
 use crate::kit::isolate_name;
 use crate::kit::prelude::*;
 use crate::t;
 use glint_model::aware::{CopiedHash, Media, Probed, Verdict, verdict};
 use glint_model::entries::{FileEntry, is_link, is_recycled};
-use glint_model::format::{format_dimensions, plural};
+use glint_model::format::{format_date, format_dimensions, format_frame_rate, plural};
 use glint_model::num::{nearest_f64, usize_from_u64};
 use glint_model::text::shortened;
 use std::borrow::Borrow;
@@ -24,10 +25,40 @@ pub struct Deep {
     pub bytes: Option<u64>,
     /// The files inside the selected folders; None when not known.
     pub inside: Option<u64>,
-    /// "1,230 lines", "12 min 31 s", "1920 × 1080", "48 pages", and how two files differ.
-    pub detail: Option<SharedString>,
+    /// "1,230 lines", "12 min 31 s", "1920 × 1080", "48 pages", how two files differ, and when one was made and changed.
+    pub facts: Vec<Fact>,
     /// Every folder's inside is finished (the numbers have stopped growing).
     pub done: bool,
+}
+
+/// How much one of the bar's facts matters, from least to most. The least goes first where there isn't room for all.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Worth {
+    /// When the selected item was made and changed: only whoever chose so in Settings is told.
+    Date,
+    /// How much the whole folder weighs, which its header says as well.
+    Folder,
+    /// How many pictures a second a video shows.
+    FrameRate,
+    /// Every other.
+    Full,
+}
+
+/// Something known of what is selected.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Fact {
+    pub said: SharedString,
+    pub worth: Worth,
+}
+
+impl Fact {
+    /// One that matters as much as any.
+    fn full(said: impl Into<SharedString>) -> Fact {
+        Fact {
+            said: said.into(),
+            worth: Worth::Full,
+        }
+    }
 }
 
 /// The most selected items looked into.
@@ -56,20 +87,38 @@ pub fn deep_with<P: Borrow<Probed>>(
     if selected.iter().any(|entry| entry.dir) {
         return folders_deep(selected, &answers);
     }
-    let detail = detail_of(&answers);
-    let said = match (selected, answers.as_slice(), copied) {
+    let mut facts = facts_of(&answers);
+    facts.extend(match (selected, answers.as_slice(), copied) {
         ([only], [Some(probed)], Some(copied)) if !only.dir => checksum_words(probed, copied),
-        ([one, other], ..) => difference(one, other),
+        ([one, other], ..) => difference(one, other).map(Fact::full),
         _ => None,
-    };
-    let detail = match (detail, said) {
-        (Some(detail), Some(said)) => Some(i18n::join(&[detail, said], Separator::Dot).into()),
-        (detail, said) => detail.or(said),
-    };
+    });
     Deep {
-        detail,
+        facts,
         ..Deep::default()
     }
+}
+
+/// When the only item that is selected was made and when it was changed, as far as that is known. In the Recycle Bin an
+/// item's date is when it was deleted.
+#[must_use]
+pub fn dates(selected: &[FileEntry], probed: Option<&Probed>) -> Vec<Fact> {
+    let [only] = selected else { return Vec::new() };
+    if is_recycled(only) {
+        return Vec::new();
+    }
+    let when = |at: i64| (at > 0).then(|| format_date(at, None, i18n::language()));
+    let created = probed.and_then(|probed| probed.created).and_then(when);
+    let modified = when(only.modified);
+    let said = [
+        created.map(|when| t!("Created {when}", when = when)),
+        modified.map(|when| t!("Modified {when}", when = when)),
+    ];
+    let fact = |said| Fact {
+        said,
+        worth: Worth::Date,
+    };
+    said.into_iter().flatten().map(fact).collect()
 }
 
 /// How two files differ in date and size, said of the newer one, or of the bigger one when their dates don't tell.
@@ -132,9 +181,9 @@ fn time_apart(ms: u64) -> SharedString {
 }
 
 /// What a file's checksums say about the one copied: None until they have been compared.
-fn checksum_words(probed: &Probed, copied: &CopiedHash) -> Option<SharedString> {
+fn checksum_words(probed: &Probed, copied: &CopiedHash) -> Option<Fact> {
     match verdict(probed.sums.as_ref()?, copied)? {
-        Verdict::Match(algo) => Some(t!("Matches copied {algo}", algo = algo.name())),
+        Verdict::Match(algo) => Some(Fact::full(t!("Matches copied {algo}", algo = algo.name()))),
         // A mismatch is said in the right-click menu only; here a checksum copied for something else would flag
         // every file selected.
         Verdict::Mismatch(_) => None,
@@ -166,18 +215,20 @@ fn folders_deep(selected: &[FileEntry], answers: &[Option<&Probed>]) -> Deep {
     Deep {
         bytes: Some(bytes),
         inside: (files > 0).then_some(files),
-        detail: None,
+        facts: Vec::new(),
         done,
     }
 }
 
 /// What fits the selected files, from the first of the four rules that holds for every one of them.
-fn detail_of(answers: &[Option<&Probed>]) -> Option<SharedString> {
-    let all: Vec<&Probed> = answers.iter().copied().collect::<Option<_>>()?;
+fn facts_of(answers: &[Option<&Probed>]) -> Vec<Fact> {
+    let Some(all) = answers.iter().copied().collect::<Option<Vec<&Probed>>>() else {
+        return Vec::new();
+    };
     if let [only] = all.as_slice()
         && let Some(media) = only.media.filter(|media| media.width > 0 && media.height > 0)
     {
-        return Some(size_of_picture(&media));
+        return size_of_picture(&media);
     }
     if all
         .iter()
@@ -188,34 +239,39 @@ fn detail_of(answers: &[Option<&Probed>]) -> Option<SharedString> {
             .filter_map(|probed| probed.media)
             .map(|media| media.seconds)
             .sum();
-        return Some(length(seconds));
+        return vec![Fact::full(length(seconds))];
     }
     if all.iter().all(|probed| probed.text.is_some_and(|text| !text.binary)) {
         let lines = all
             .iter()
             .filter_map(|probed| probed.text)
             .fold(0u64, |sum, text| sum.saturating_add(text.lines));
-        return Some(lines_words(lines));
+        return vec![Fact::full(lines_words(lines))];
     }
     if all.iter().all(|probed| probed.pages.is_some()) {
         let pages = all.iter().filter_map(|probed| probed.pages).map(u64::from).sum();
-        return Some(pages_words(pages));
+        return vec![Fact::full(pages_words(pages))];
     }
-    None
+    Vec::new()
 }
 
 fn has_length(media: &Media) -> bool {
     media.seconds.is_finite() && media.seconds > 0.
 }
 
-/// "1920 × 1080", and its length after it when it has one: "1920 × 1080 · 2 min 31 s".
-fn size_of_picture(media: &Media) -> SharedString {
-    let across = format_dimensions(media.width, media.height);
-    if has_length(media) {
-        i18n::join(&[across, length(media.seconds).to_string()], Separator::Dot).into()
-    } else {
-        across.into()
+/// "1920 × 1080", and of a video its frame rate and its length as well: "1920 × 1080 · 29.97 fps · 2 min 31 s".
+fn size_of_picture(media: &Media) -> Vec<Fact> {
+    let mut facts = vec![Fact::full(format_dimensions(media.width, media.height))];
+    if media.frame_rate > 0 {
+        facts.push(Fact {
+            said: format_frame_rate(media.frame_rate).into(),
+            worth: Worth::FrameRate,
+        });
     }
+    if has_length(media) {
+        facts.push(Fact::full(length(media.seconds)));
+    }
+    facts
 }
 
 /// A length of time as a person says it: "45 s", "12 min 31 s", "1 h 5 min".
@@ -265,6 +321,8 @@ pub enum Piece {
     Size(u64),
     /// The files inside the selected folders, said by [`inside_words`].
     Inside(u64),
+    /// What else is known of the selection.
+    Known(Fact),
 }
 
 /// The pieces of [`counts_deep`], in order; [`words`] sets them apart.
@@ -281,7 +339,8 @@ pub fn pieces_in(s: &Summary, deep: &Deep, brief: bool) -> Vec<Piece> {
     let head = if brief && s.selected > 0 {
         summary::selected(s.selected)
     } else {
-        i18n::join(&count_parts(s), Separator::Dot).into()
+        let counted: Vec<String> = count_facts(s).into_iter().map(|(said, _)| said).collect();
+        i18n::join(&counted, Separator::Dot).into()
     };
     let mut out = vec![Piece::Text(head)];
     if let Some(bytes) = deep.bytes {
@@ -292,32 +351,48 @@ pub fn pieces_in(s: &Summary, deep: &Deep, brief: bool) -> Vec<Piece> {
     if let Some(files) = deep.inside {
         out.push(Piece::Inside(files));
     }
-    if let Some(detail) = &deep.detail {
-        out.push(Piece::Text(detail.clone()));
-    }
+    out.extend(deep.facts.iter().cloned().map(Piece::Known));
     out
 }
 
 /// The pieces as one line, set apart as the language sets apart facts on one line.
 #[must_use]
 pub fn words(pieces: &[Piece]) -> SharedString {
-    i18n::join(&said(pieces), Separator::Dot).into()
+    let said: Vec<String> = said(pieces).into_iter().map(|(said, _)| said).collect();
+    i18n::join(&said, Separator::Dot).into()
 }
 
-/// What each of the pieces says.
-pub(super) fn said(pieces: &[Piece]) -> Vec<String> {
+/// What each of the pieces says, and how much it matters.
+pub(super) fn said(pieces: &[Piece]) -> Vec<(String, Worth)> {
     let said = pieces.iter().map(|piece| match piece {
-        Piece::Text(text) => text.to_string(),
-        Piece::Size(bytes) => format_size(*bytes),
-        Piece::Inside(files) => inside_words(*files).to_string(),
+        Piece::Text(text) => (text.to_string(), Worth::Full),
+        Piece::Size(bytes) => (format_size(*bytes), Worth::Full),
+        Piece::Inside(files) => (inside_words(*files).to_string(), Worth::Full),
+        Piece::Known(fact) => (fact.said.to_string(), fact.worth),
     });
     said.collect()
 }
 
-/// The facts of [`counts_deep`], one by one.
-pub(super) fn facts(s: &Summary, deep: &Deep) -> Vec<String> {
+/// The facts of [`counts_deep`], one by one, and how much each matters.
+pub(super) fn facts(s: &Summary, deep: &Deep) -> Vec<(String, Worth)> {
     let known = said(pieces(s, deep).get(1..).unwrap_or(&[]));
-    count_parts(s).into_iter().chain(known).collect()
+    count_facts(s).into_iter().chain(known).collect()
+}
+
+/// The facts on two lines, where there is little room beside the toolbar: what is selected, and under it what is known of
+/// it. Its dates take the first line, being as long as all the rest. With nothing selected it is how many items there are,
+/// and under it how much the folder weighs.
+pub(super) fn on_two_lines(s: &Summary, deep: &Deep) -> [Vec<(String, Worth)>; 2] {
+    if s.selected == 0 {
+        let (weight, counts) = count_facts(s)
+            .into_iter()
+            .partition(|(_, worth)| *worth == Worth::Folder);
+        return [counts, weight];
+    }
+    let mut first = said(&pieces_in(s, deep, true));
+    let known = first.split_off(first.len().min(1));
+    let (dates, rest): (Vec<_>, Vec<_>) = known.into_iter().partition(|(_, worth)| *worth == Worth::Date);
+    [if dates.is_empty() { first } else { dates }, rest]
 }
 
 /// The dock's start words: `counts`, with what `deep` knows.

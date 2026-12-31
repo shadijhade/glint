@@ -11535,6 +11535,7 @@ msgid "{n} bytes"
 msgstr "{n} bayt"
 
 #: crates/glint-views/src/components/disk_usage/words.rs
+#: crates/glint-views/src/components/status_bar/sentence.rs
 msgid "Modified {when}"
 msgstr "Değiştirilme: {when}"
 
@@ -13764,6 +13765,11 @@ msgstr "Dosyalara taşı"
 msgid "{shown} of {count} shown"
 msgstr "{count} öğeden {shown} tanesi gösteriliyor"
 
+#. how many files lie in a folder, and how large they are together: "15 files (12.6 MB)".
+#: crates/glint-views/src/components/pane_head/head.rs
+msgid "{files} ({size})"
+msgstr "{files} ({size})"
+
 #: crates/glint-views/src/components/pane_head/lenses.rs
 #: crates/glint-views/src/components/settings/general.rs
 #: crates/glint-views/src/components/settings/pages.rs
@@ -15813,6 +15819,24 @@ msgstr ""
 #: crates/glint-views/src/components/settings/appearance.rs
 msgid "More room for the files"
 msgstr "Dosyalara daha çok yer"
+
+#: crates/glint-views/src/components/settings/appearance.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Dates of the selected item"
+msgstr "Seçili öğenin tarihleri"
+
+#: crates/glint-views/src/components/settings/appearance.rs
+msgid ""
+"When it was created and modified, after its size. They are left out where "
+"there is no room for them"
+msgstr ""
+"Ne zaman oluşturulduğu ve değiştirildiği, boyutundan sonra. Yer olmadığında "
+"gösterilmezler"
+
+#: crates/glint-views/src/components/settings/appearance.rs
+#: crates/glint-views/src/components/status_bar/mod.rs
+msgid "Status bar"
+msgstr "Durum çubuğu"
 
 #: crates/glint-views/src/components/settings/appearance.rs
 msgid "System"
@@ -19842,10 +19866,6 @@ msgstr "{volume} dizine ekleniyor…"
 msgid "Copied {paths}"
 msgstr "{paths} kopyalandı"
 
-#: crates/glint-views/src/components/status_bar/mod.rs
-msgid "Status bar"
-msgstr "Durum çubuğu"
-
 #. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
 #: crates/glint-views/src/components/status_bar/pieces.rs
 msgid "Copy selected paths ({0})"
@@ -19939,6 +19959,10 @@ msgid "Show everything again"
 msgstr "Her şeyi tekrar göster"
 
 #: crates/glint-views/src/components/status_bar/sentence.rs
+msgid "Created {when}"
+msgstr "Oluşturulma: {when}"
+
+#: crates/glint-views/src/components/status_bar/sentence.rs
 msgid "“{name}” is {size} bigger"
 msgstr "“{name}” {size} daha büyük"
 
@@ -19988,6 +20012,11 @@ msgstr "{n} gizli öğe"
 #: crates/glint-views/src/components/status_bar/summary.rs
 msgid "{n} hidden items"
 msgstr "{n} gizli öğe"
+
+#. how large everything in the folder is together, in the status bar beside the size of what is selected: "25 items · 3.2 GB in all · 1 selected item · 14 MB".
+#: crates/glint-views/src/components/status_bar/summary.rs
+msgid "{size} in all"
+msgstr "toplam {size}"
 
 #: crates/glint-views/src/components/status_bar/summary.rs
 msgid "searching… {found} found"

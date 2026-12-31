@@ -11474,6 +11474,7 @@ msgid "{n} bytes"
 msgstr "{n} בתים"
 
 #: crates/glint-views/src/components/disk_usage/words.rs
+#: crates/glint-views/src/components/status_bar/sentence.rs
 msgid "Modified {when}"
 msgstr "השתנה ב-{when}"
 
@@ -13801,6 +13802,11 @@ msgstr "העבר אותם לתוך הקבצים"
 msgid "{shown} of {count} shown"
 msgstr "מוצגים {shown} מתוך {count}"
 
+#. how many files lie in a folder, and how large they are together: "15 files (12.6 MB)".
+#: crates/glint-views/src/components/pane_head/head.rs
+msgid "{files} ({size})"
+msgstr "{files} ({size})"
+
 #: crates/glint-views/src/components/pane_head/lenses.rs
 #: crates/glint-views/src/components/settings/general.rs
 #: crates/glint-views/src/components/settings/pages.rs
@@ -15897,6 +15903,22 @@ msgstr ""
 #: crates/glint-views/src/components/settings/appearance.rs
 msgid "More room for the files"
 msgstr "יותר מקום לקבצים"
+
+#: crates/glint-views/src/components/settings/appearance.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Dates of the selected item"
+msgstr "התאריכים של הפריט הנבחר"
+
+#: crates/glint-views/src/components/settings/appearance.rs
+msgid ""
+"When it was created and modified, after its size. They are left out where "
+"there is no room for them"
+msgstr "מתי הוא נוצר ומתי השתנה, אחרי הגודל שלו. הם מושמטים כשאין להם מקום"
+
+#: crates/glint-views/src/components/settings/appearance.rs
+#: crates/glint-views/src/components/status_bar/mod.rs
+msgid "Status bar"
+msgstr "שורת מצב"
 
 #: crates/glint-views/src/components/settings/appearance.rs
 msgid "System"
@@ -19920,10 +19942,6 @@ msgstr "מאנדקס את {volume}…"
 msgid "Copied {paths}"
 msgstr "הועתקו: {paths}"
 
-#: crates/glint-views/src/components/status_bar/mod.rs
-msgid "Status bar"
-msgstr "שורת מצב"
-
 #. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
 #: crates/glint-views/src/components/status_bar/pieces.rs
 msgid "Copy selected paths ({0})"
@@ -20015,6 +20033,10 @@ msgid "Show everything again"
 msgstr "הצג הכול שוב"
 
 #: crates/glint-views/src/components/status_bar/sentence.rs
+msgid "Created {when}"
+msgstr "נוצר ב-{when}"
+
+#: crates/glint-views/src/components/status_bar/sentence.rs
 msgid "“{name}” is {size} bigger"
 msgstr "\"{name}\" גדול יותר ב-{size}"
 
@@ -20070,6 +20092,11 @@ msgstr "{n} פריטים מוסתרים"
 msgctxt "two"
 msgid "{n} hidden items"
 msgstr "{n} פריטים מוסתרים"
+
+#. how large everything in the folder is together, in the status bar beside the size of what is selected: "25 items · 3.2 GB in all · 1 selected item · 14 MB".
+#: crates/glint-views/src/components/status_bar/summary.rs
+msgid "{size} in all"
+msgstr "{size} בסך הכול"
 
 #: crates/glint-views/src/components/status_bar/summary.rs
 msgid "searching… {found} found"

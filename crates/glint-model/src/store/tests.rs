@@ -491,17 +491,18 @@ fn files_stay_beside_their_archive_until_it_was_chosen_otherwise() {
 fn a_new_tab_opens_behind_and_the_bar_says_the_times_until_that_was_chosen() {
     let mut state = AppState::default();
     assert!(!state.settings.tabs.new_in_front);
-    assert!(!state.settings.status.hide_times);
+    assert!(!state.settings.status.hide_times && !state.settings.status.dates);
     let json = persisted_json(&state).unwrap();
     assert!(
-        !json.contains("newTabsInFront") && !json.contains("hideTimes"),
+        !json.contains("newTabsInFront") && !json.contains("hideTimes") && !json.contains("statusDates"),
         "{json}"
     );
     state.settings.tabs.new_in_front = true;
     state.settings.status.hide_times = true;
+    state.settings.status.dates = true;
     let json = persisted_json(&state).unwrap();
     assert!(json.contains(r#""newTabsInFront":true"#), "{json}");
-    assert!(json.contains(r#""hideTimes":true"#), "{json}");
+    assert!(json.contains(r#""hideTimes":true,"statusDates":true"#), "{json}");
     assert_eq!(load_persisted(&json), state);
 }
 

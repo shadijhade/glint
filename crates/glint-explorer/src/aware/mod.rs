@@ -17,6 +17,7 @@ mod tests;
 use crate::core_bridge::{self, CoreEvent};
 use crate::explorer::{self, DriveKind, ExplorerEvent};
 use crate::kit::prelude::*;
+use crate::state::{UiState, try_settings};
 pub use clip::clip_now;
 use glint_core::aware::{Answer, Ask, Lane};
 use glint_model::aware::{Clip, CopiedHash, HASH_CAP, Kind, Probed, SumsWant, Want};
@@ -111,6 +112,8 @@ pub struct Aware {
     /// The clipboard being read; replaced by the next change of it.
     clip_reading: Option<Task<()>>,
     pulses: Pulses,
+    /// Whether the status bar says when the selected item was made: that is asked only then.
+    says_dates: bool,
     /// The wait before the selection is looked at; replaced by the next change of selection.
     settle: Option<Task<()>>,
     /// The wait that tells the views "changing now" is over; replaced by the next change.
@@ -203,6 +206,7 @@ impl Aware {
             }));
         }
         subscriptions.extend(core_bridge::subscribe(cx, Aware::on_core));
+        subscriptions.push(cx.observe_global::<UiState>(Self::on_settings));
         Aware {
             sources,
             cache: Cache::default(),
@@ -212,12 +216,26 @@ impl Aware {
             clip_seen: None,
             clip_reading: None,
             pulses: Pulses::default(),
+            says_dates: Self::wants_dates(cx),
             settle: None,
             changing_ends: None,
             noticed_at: None,
             notice_owed: None,
             _clip_watch: Some(clip::watch(cx)),
             _subscriptions: subscriptions,
+        }
+    }
+
+    fn wants_dates(cx: &App) -> bool {
+        try_settings(cx).is_some_and(|settings| settings.status.dates)
+    }
+
+    /// The selection is looked at once more when more is to be said of it.
+    fn on_settings(&mut self, cx: &mut Context<Self>) {
+        let before = std::mem::replace(&mut self.says_dates, Self::wants_dates(cx));
+        if self.says_dates && !before {
+            let selection = Self::selection(cx);
+            self.look_ahead(&selection, cx);
         }
     }
 
@@ -296,10 +314,12 @@ impl Aware {
         if !self.settling(entry) {
             return true;
         }
-        // A file's checksums are a long read, made quietly: nothing waits for them.
+        // A file's checksums are a long read, made quietly: nothing waits for them. Nor does a menu for when it was made,
+        // which only the status bar says.
         let mut asked = self
             .pending(Lane::Quiet, &entry.path)
-            .and(self.pending(Lane::Now, &entry.path));
+            .and(self.pending(Lane::Now, &entry.path))
+            .set(Kind::Created, false);
         asked.sums = SumsWant::default();
         let asked = keep(asked, only);
         let counting = asked.has(Kind::Inside)
@@ -465,6 +485,7 @@ impl Aware {
             // looked for only when there is one item to say them about (a selected or hovered file), never for
             // each of a selection of two hundred.
             want = want.set(Kind::Twins, want.has(Kind::Twins) && one);
+            want = want.set(Kind::Created, want.has(Kind::Created) && one && self.says_dates);
             if lane == Lane::Now {
                 // What the quiet lane was asked and hasn't answered yet is wanted now: asked again here, it
                 // goes first. A run for now that is going on about the item has it all already.
@@ -597,7 +618,7 @@ impl Aware {
             any |= self.cache.take(&answer.path, answer.part);
         }
         if matched_sum {
-            let enabled = crate::state::try_settings(cx).is_none_or(|s| s.app.haptics);
+            let enabled = try_settings(cx).is_none_or(|s| s.app.haptics);
             crate::platform::haptics::trigger(crate::platform::haptics::HapticCue::ChecksumMatch, enabled);
         }
         if any {
