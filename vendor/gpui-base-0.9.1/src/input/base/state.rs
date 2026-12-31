@@ -2641,6 +2641,16 @@ impl<M: InputModeKind> InputBaseState<M> {
         cx.propagate();
     }
 
+    /// Glint: what the menu of a right-click at `offset` is for. A box of one line keeps what is selected wherever the
+    /// click lands, as Windows' own boxes do: beside the selected name of a file that is renamed, Copy and Cut are for it.
+    fn select_for_menu(&mut self, offset: usize, cx: &mut Context<Self>) {
+        let selection = self.active_selection();
+        let kept = self.is_single_line() && !selection.is_empty();
+        if !kept && !selection.contains(offset) {
+            self.move_to(offset, None, cx);
+        }
+    }
+
     /// Show the right-click context menu as a native OS menu.
     pub(crate) fn handle_right_click_menu(
         &mut self,
@@ -2656,9 +2666,7 @@ impl<M: InputModeKind> InputBaseState<M> {
             return;
         }
 
-        if !self.active_selection().contains(offset) {
-            self.move_to(offset, None, cx);
-        }
+        self.select_for_menu(offset, cx);
 
         if self.is_code_editor() {
             M::on_hover_definition(self, offset, window, cx);
@@ -2843,7 +2851,8 @@ impl<M: InputModeKind> InputBaseState<M> {
         (row, display_point.column + point.columns_past_line_end)
     }
 
-    pub(super) fn on_mouse_down(
+    /// Glint: public, as is its release, for a press on what is drawn around the text and belongs to it.
+    pub fn on_mouse_down(
         &mut self,
         event: &MouseDownEvent,
         window: &mut Window,
@@ -2924,9 +2933,7 @@ impl<M: InputModeKind> InputBaseState<M> {
         // Show Mouse context menu
         if event.button == MouseButton::Right {
             if self.enable_context_menu {
-                if !self.active_selection().contains(offset) {
-                    self.move_to(offset, None, cx);
-                }
+                self.select_for_menu(offset, cx);
                 self.pending_context_menu = Some((event.position, offset));
             }
             return;
@@ -2959,7 +2966,8 @@ impl<M: InputModeKind> InputBaseState<M> {
         }
     }
 
-    pub(super) fn on_mouse_up(
+    /// Glint: public, as [`InputBaseState::on_mouse_down`] is.
+    pub fn on_mouse_up(
         &mut self,
         event: &MouseUpEvent,
         window: &mut Window,

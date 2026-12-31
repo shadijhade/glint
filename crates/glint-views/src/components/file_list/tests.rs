@@ -806,6 +806,31 @@ fn the_row_being_renamed_shows_a_box_with_the_name_selected_and_enter_renames(cx
     assert_eq!(renames(&disk).len(), 1);
 }
 
+/// Issue #186: the press went on to the row, whose menu closed the box.
+#[gpui_kit::test]
+fn a_right_click_in_the_rename_box_is_the_boxs_own(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut ui = open(cx, &small_disk(), "C:\\x");
+    ui.begin_rename("C:\\x\\alpha.txt");
+    let name = ui.visual.update(|window, _| window.find_by_label("New name").bounds());
+    // Beside the name, which stays selected (Copy in the box's menu is for it), and on the box's edge.
+    for past in [px(-4.), px(6.)] {
+        let beside = point(name.right() + past, name.center().y);
+        for button in [MouseButton::Right, MouseButton::Middle] {
+            ui.visual.simulate_mouse_down(beside, button, Modifiers::default());
+            ui.visual.simulate_mouse_up(beside, button, Modifiers::default());
+            ui.frame();
+            assert_eq!(ui.role_of("New name"), Some(Role::TextInput), "{button:?}, {past:?}");
+            assert_eq!(ui.events(), [], "{button:?}, {past:?}");
+            let selected = ui.list.read_with(&ui.visual, |list, cx| {
+                let input = list.rename.as_ref()?.state.read(cx);
+                Some(input.selected_value())
+            });
+            assert_eq!(selected.as_deref(), Some("alpha"), "{button:?}, {past:?}");
+        }
+    }
+}
+
 #[gpui_kit::test]
 fn escape_cancels_the_rename_and_leaving_the_box_renames(cx: &mut TestAppContext) {
     let _guard = testing::lock();

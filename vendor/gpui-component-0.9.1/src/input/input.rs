@@ -3,8 +3,9 @@ use std::rc::Rc;
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
     AnyElement, App, DefiniteLength, Edges, ElementId, Entity, Global, Hsla,
-    InteractiveElement as _, IntoElement, MouseButton, ParentElement as _, Rems, RenderOnce, Role,
-    SharedString, StyleRefinement, Styled, TextAlign, TouchPhase, Window, div, px, relative,
+    InteractiveElement as _, IntoElement, MouseButton, MouseDownEvent, ParentElement as _, Rems,
+    RenderOnce, Role, SharedString, StyleRefinement, Styled, TextAlign, TouchPhase, Window, div, px,
+    relative,
 };
 
 use crate::button::{Button, ButtonRounded, ButtonVariants as _};
@@ -792,31 +793,42 @@ impl RenderOnce for Input {
         let id = self
             .id
             .unwrap_or_else(|| ("input", state.entity_id()).into());
+        // The padding around the text, or an icon beside it: the
+        // frame would take the focus itself, and what is typed then
+        // would go nowhere.
+        let beside_the_text = {
+            let state = state.clone();
+            move |_: &MouseDownEvent, window: &mut Window, cx: &mut App| {
+                if !window.default_prevented() {
+                    state.focus(window, cx);
+                    window.prevent_default();
+                }
+            }
+        };
         BaseInput::new(id)
             .semantic_owner(state.entity_id())
             .focused(focused)
             .disabled(disabled)
             .track_focus(&frame_focus_handle)
-            .on_mouse_down(MouseButton::Left, {
-                let state = state.clone();
-                move |_, window, cx| {
-                    // The padding around the text, or an icon beside it: the
-                    // frame would take the focus itself, and what is typed then
-                    // would go nowhere.
-                    if !window.default_prevented() {
-                        state.focus(window, cx);
-                        window.prevent_default();
-                    }
-                }
-            })
+            .on_mouse_down(MouseButton::Left, beside_the_text.clone())
+            .on_mouse_down(MouseButton::Middle, beside_the_text)
             .on_mouse_down(MouseButton::Right, {
                 let state = state.clone();
-                move |_, window, cx| {
+                move |event, window, cx| {
+                    // Beside the text it is a press on the text, whose menu opens.
+                    if !window.default_prevented() {
+                        state.on_mouse_down(event, window, cx);
+                        window.prevent_default();
+                    }
                     // The text element has already taken focus. Publish its state
                     // before an outer ContextMenu resolves the selection owner;
                     // render-time registration still names the previous input.
                     sync_focused_input_registry(&state, window, cx);
                 }
+            })
+            .on_mouse_up(MouseButton::Right, {
+                let state = state.clone();
+                move |event, window, cx| state.on_mouse_up(event, window, cx)
             })
             .when(disabled, |this| {
                 this.capture_any_mouse_down(|_, _, cx| cx.stop_propagation())

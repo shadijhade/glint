@@ -1,6 +1,7 @@
 use crate::root::WindowState;
 use gpui::{
-    App, Bounds, Entity, FocusHandle, Focusable as _, Pixels, SharedString, WeakEntity, Window,
+    App, Bounds, Entity, FocusHandle, Focusable as _, MouseDownEvent, MouseUpEvent, Pixels,
+    SharedString, WeakEntity, Window,
 };
 use gpui_base::OtpState;
 use ropey::Rope;
@@ -96,6 +97,18 @@ impl TextInputState {
     pub(crate) fn focus(&self, window: &mut Window, cx: &mut App) {
         dispatch!(self, |state| state
             .update(cx, |state, cx| state.focus(window, cx)))
+    }
+
+    /// Glint: a press on the frame, for the text in it.
+    pub(crate) fn on_mouse_down(&self, event: &MouseDownEvent, window: &mut Window, cx: &mut App) {
+        dispatch!(self, |state| state
+            .update(cx, |state, cx| state.on_mouse_down(event, window, cx)))
+    }
+
+    /// Glint: the button is let go over the frame.
+    pub(crate) fn on_mouse_up(&self, event: &MouseUpEvent, window: &mut Window, cx: &mut App) {
+        dispatch!(self, |state| state
+            .update(cx, |state, cx| state.on_mouse_up(event, window, cx)))
     }
 
     pub(crate) fn clean(&self, window: &mut Window, cx: &mut App) {
