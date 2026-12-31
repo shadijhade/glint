@@ -1,6 +1,6 @@
 //! A theme taken apart: only its colors, or all of it but where the toolbar is, and the rest as it was.
 
-use super::{Drawings, Emitter, Mote, Motif, Palette, Sticker, Style, ThemeFile, choice};
+use super::{Drawings, Motif, Palette, Sticker, Style, ThemeFile, choice};
 use crate::english;
 use crate::store::Settings;
 use serde::{Deserialize, Serialize};
@@ -156,25 +156,9 @@ impl Style {
         });
         let stickers = stickers.collect();
         // What falls can be one of the drawings too, and so can what a place has behind its head.
-        let shed = |drawings: &mut Drawings, emitter: &Emitter| {
-            let draw = match &emitter.draw {
-                Mote::Motif(motif) => Mote::Motif(drawings.take_in(motif, &behind.drawings)),
-                speck @ Mote::Speck(_) => speck.clone(),
-            };
-            Emitter {
-                draw,
-                ..emitter.clone()
-            }
-        };
-        let emitters = behind.emitters.iter().map(|emitter| shed(&mut drawings, emitter));
-        let emitters = emitters.collect();
-        let moods =
-            behind.moods.with_drawings(
-                |name| match drawings.take_in(&Motif::Own(name.into()), &behind.drawings) {
-                    Motif::Own(name) => name,
-                    _ => name.into(),
-                },
-            );
+        let mut shed = |sign: &Motif| drawings.take_in(sign, &behind.drawings);
+        let emitters = behind.emitters.with_signs(&mut shed);
+        let moods = behind.moods.with_signs(&mut shed);
         let apart = self.apart.over(&base.apart, parts);
         let apart = apart.with_signs(|sign, part| drawings.take_in(sign, &of(part).drawings));
         Self {

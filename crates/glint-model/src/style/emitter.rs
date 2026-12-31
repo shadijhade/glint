@@ -346,6 +346,18 @@ impl Emitters {
         change(&mut all);
         all.into_iter().collect()
     }
+
+    /// These with each sign that falls as `change` has it.
+    pub(super) fn with_signs(&self, mut change: impl FnMut(&Motif) -> Motif) -> Self {
+        let changed = self.iter().map(|emitter| Emitter {
+            draw: match &emitter.draw {
+                Mote::Motif(sign) => Mote::Motif(change(sign)),
+                speck @ Mote::Speck(_) => speck.clone(),
+            },
+            ..emitter.clone()
+        });
+        changed.collect()
+    }
 }
 
 impl FromIterator<Emitter> for Emitters {

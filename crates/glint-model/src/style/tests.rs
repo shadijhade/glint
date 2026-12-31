@@ -711,6 +711,36 @@ fn a_part_brings_its_drawings_along() {
     assert_eq!(worn.style.drawings.get("folder"), Some(&lamp()));
 }
 
+#[test]
+fn what_falls_brings_its_drawing_along_in_each_kind_of_place_too() {
+    let theme = |drawing: &Drawing| {
+        let said = serde_json::json!({
+            "emitters": [{"draw": "own:moon"}, {"draw": "ring"}],
+            "moods": {"music": {"headDrawing": "own:moon", "emitters": [{"draw": "own:moon"}]}},
+            "stickers": [{"draw": "own:moon"}]
+        });
+        let style: Style = serde_json::from_value(said).unwrap();
+        let drawings = style.drawings.with("moon", Some(drawing.clone()));
+        ThemeFile {
+            style: Style { drawings, ..style },
+            ..ThemeFile::default()
+        }
+    };
+    let (moon, other) = (square("@text"), lamp());
+    let worn = theme(&moon).over(&theme(&other), Parts::only(Part::Background)).style;
+    let drawn = |mote: &Mote| match mote {
+        Mote::Motif(Motif::Own(name)) => worn.drawings.get(name),
+        _ => None,
+    };
+    let music = worn.moods.of(PlaceKind::Music).unwrap();
+    assert_eq!(drawn(&worn.emitters[0].draw), Some(&moon));
+    assert_eq!(drawn(&music.emitters.as_ref().unwrap()[0].draw), Some(&moon));
+    assert_eq!(worn.drawings.get(music.head_drawing.as_deref().unwrap()), Some(&moon));
+    // The other theme has a moon too, and that is still the one stuck on the window.
+    assert_eq!(drawn(&Mote::Motif(worn.stickers[0].draw.clone())), Some(&other));
+    assert_eq!(worn.emitters[1].draw, theme(&moon).style.emitters[1].draw);
+}
+
 /// A square of the color `ink`.
 fn square(ink: &str) -> Drawing {
     let shape = format!(r#"<path d="M2 2h20v20H2z" fill="{ink}"/>"#);

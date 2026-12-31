@@ -5,7 +5,7 @@
 
 use super::emitter::Emitters;
 use super::shader::BackdropFx;
-use super::sticker::is_name;
+use super::sticker::{Motif, is_name};
 use super::{Drawings, Fill, GlowFrom, HeadCover, Scene, Style, Weather, choice};
 use crate::english;
 use crate::store::lenient_deserialize;
@@ -149,17 +149,23 @@ impl Moods {
         others.chain(mood.map(|mood| (kind, mood))).collect()
     }
 
-    /// These with each of their drawings called what `named` says.
-    pub(super) fn with_drawings(&self, mut named: impl FnMut(&str) -> Arc<str>) -> Self {
-        let renamed = self.0.iter().map(|(kind, mood)| {
-            let head_drawing = mood.head_drawing.as_deref().map(&mut named);
+    /// These with each sign in them, and each drawing behind a head, as `change` has it.
+    pub(super) fn with_signs(&self, mut change: impl FnMut(&Motif) -> Motif) -> Self {
+        let changed = self.0.iter().map(|(kind, mood)| {
+            let head_drawing = mood.head_drawing.clone();
+            let head_drawing = head_drawing.map(|name| match change(&Motif::Own(name.clone())) {
+                Motif::Own(name) => name,
+                _ => name,
+            });
+            let emitters = mood.emitters.as_ref();
             let mood = MoodOverride {
                 head_drawing,
+                emitters: emitters.map(|emitters| emitters.with_signs(&mut change)),
                 ..mood.clone()
             };
             (*kind, mood)
         });
-        renamed.collect()
+        changed.collect()
     }
 }
 
