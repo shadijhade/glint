@@ -837,6 +837,19 @@ fn notices_and_recent_tags_are_saved_and_loaded() {
 }
 
 #[test]
+fn the_widths_of_plugins_dialogs_are_written_only_once_there_are_any() {
+    let mut state = AppState::default();
+    assert!(!persisted_json(&state).unwrap().contains("pluginWidths"));
+    state.plugin_widths.insert("font-desk/Sort fonts".into(), 920.);
+    let json = persisted_json(&state).unwrap();
+    assert!(
+        json.contains(r#""pluginWidths":{"font-desk/Sort fonts":920.0}"#),
+        "{json}"
+    );
+    assert_eq!(load_persisted(&json), state);
+}
+
+#[test]
 fn allowed_plugins_are_written_only_once_there_are_any() {
     let mut state = AppState::default();
     assert!(!persisted_json(&state).unwrap().contains("allowedPlugins"));

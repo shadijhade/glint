@@ -9437,6 +9437,7 @@ msgstr "Größe des Bereichs ändern"
 
 #: crates/glint-ui/src/workspace/chrome/docked.rs
 #: crates/glint-ui/src/workspace/chrome/layout.rs
+#: crates/glint-views/src/dialogs/plugin/sides.rs
 msgid "Drag to resize · Double-click to reset"
 msgstr "Zum Ändern der Größe ziehen · Zum Zurücksetzen doppelklicken"
 
@@ -24956,6 +24957,10 @@ msgstr "Was es ausführt"
 #: crates/glint-views/src/dialogs/plugin/rights.rs
 msgid "What it may do"
 msgstr "Was es darf"
+
+#: crates/glint-views/src/dialogs/plugin/sides.rs
+msgid "Width of the dialog"
+msgstr "Breite des Dialogs"
 
 #: crates/glint-views/src/dialogs/remote.rs
 msgid "Connected: there's nothing there yet"

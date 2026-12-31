@@ -335,6 +335,8 @@ pub struct Dialog {
     pub(crate) header: Option<AnyElement>,
     pub(crate) footer: Option<AnyElement>,
     pub(crate) content_builder: Option<ContentBuilderFn>,
+    /// Glint: what lies over all of the dialog (see [`Dialog::over`]).
+    over: Vec<AnyElement>,
     pub(crate) props: DialogProps,
 
     pub(super) button_props: DialogButtonProps,
@@ -386,6 +388,7 @@ impl Dialog {
             header: None,
             footer: None,
             content_builder: None,
+            over: Vec::new(),
             props: DialogProps::default(),
             children: Vec::new(),
             layer_ix: 0,
@@ -600,6 +603,13 @@ impl Dialog {
     /// it within reach.
     pub fn moved_by(mut self, by: gpui::Point<Pixels>) -> Self {
         self.props.moved_by = by;
+        self
+    }
+
+    /// Glint: lays `elements` over all of the dialog, its title and its edges too. What is placed past an edge isn't
+    /// cut off there.
+    pub fn over(mut self, elements: Vec<AnyElement>) -> Self {
+        self.over = elements;
         self
     }
 
@@ -945,6 +955,7 @@ impl RenderOnce for Dialog {
                                                         .accessibility_label(close_name)
                                                 })
                                         }))
+                                        .children(self.over)
                                         .when(closing, |surface| {
                                             // The shield is painted after the content, so
                                             // descendant hitboxes cannot receive input.

@@ -9294,6 +9294,7 @@ msgstr "Paneli yeniden boyutlandır"
 
 #: crates/glint-ui/src/workspace/chrome/docked.rs
 #: crates/glint-ui/src/workspace/chrome/layout.rs
+#: crates/glint-views/src/dialogs/plugin/sides.rs
 msgid "Drag to resize · Double-click to reset"
 msgstr "Yeniden boyutlandırmak için sürükleyin · Sıfırlamak için çift tıklayın"
 
@@ -24701,6 +24702,10 @@ msgstr "Neleri çalıştırır"
 #: crates/glint-views/src/dialogs/plugin/rights.rs
 msgid "What it may do"
 msgstr "Neler yapabilir"
+
+#: crates/glint-views/src/dialogs/plugin/sides.rs
+msgid "Width of the dialog"
+msgstr "İletişim kutusunun genişliği"
 
 #: crates/glint-views/src/dialogs/remote.rs
 msgid "Connected: there's nothing there yet"

@@ -9037,6 +9037,7 @@ msgstr "调整面板大小"
 
 #: crates/glint-ui/src/workspace/chrome/docked.rs
 #: crates/glint-ui/src/workspace/chrome/layout.rs
+#: crates/glint-views/src/dialogs/plugin/sides.rs
 msgid "Drag to resize · Double-click to reset"
 msgstr "拖动调整大小 · 双击重置"
 
@@ -23803,6 +23804,10 @@ msgstr "它运行的内容"
 #: crates/glint-views/src/dialogs/plugin/rights.rs
 msgid "What it may do"
 msgstr "它可以做什么"
+
+#: crates/glint-views/src/dialogs/plugin/sides.rs
+msgid "Width of the dialog"
+msgstr "对话框宽度"
 
 #: crates/glint-views/src/dialogs/remote.rs
 msgid "Connected: there's nothing there yet"

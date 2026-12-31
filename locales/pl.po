@@ -9437,6 +9437,7 @@ msgstr "Zmień rozmiar panelu"
 
 #: crates/glint-ui/src/workspace/chrome/docked.rs
 #: crates/glint-ui/src/workspace/chrome/layout.rs
+#: crates/glint-views/src/dialogs/plugin/sides.rs
 msgid "Drag to resize · Double-click to reset"
 msgstr "Przeciągnij, aby zmienić rozmiar · Kliknij dwukrotnie, aby zresetować"
 
@@ -25377,6 +25378,10 @@ msgstr "Co uruchamia"
 #: crates/glint-views/src/dialogs/plugin/rights.rs
 msgid "What it may do"
 msgstr "Co może robić"
+
+#: crates/glint-views/src/dialogs/plugin/sides.rs
+msgid "Width of the dialog"
+msgstr "Szerokość okna dialogowego"
 
 #: crates/glint-views/src/dialogs/remote.rs
 msgid "Connected: there's nothing there yet"

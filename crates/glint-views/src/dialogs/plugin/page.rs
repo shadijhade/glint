@@ -1,7 +1,8 @@
-//! The dialog that the page of a command comes up in. It is as wide and as tall as the page needs, and closing it ends what
-//! the plugin's code does.
+//! The dialog that the page of a command comes up in. It is as wide and as tall as the page needs, or as wide as the person
+//! made it (`sides`), and closing it ends what the plugin's code does.
 
 use super::Chosen;
+use super::sides::{self, Sides};
 use crate::dialogs::{self, Live};
 use crate::kit::prelude::*;
 use crate::plugins::making::{Changed, making};
@@ -38,6 +39,7 @@ pub(super) struct PageDialog {
     had_keyboard: bool,
     /// Has the command begin once more.
     begins: Option<Task<()>>,
+    pub(super) sides: Sides,
     _changes: Subscription,
 }
 
@@ -54,6 +56,8 @@ impl PageDialog {
         cx: &mut Context<Self>,
     ) -> Self {
         let making = making(cx);
+        let key = chosen.as_ref().map(|chosen| sides::key(&plugin.id, &chosen.label));
+        let sides = Sides::of(key.as_deref(), cx);
         let page = cx.new(|cx| {
             let page = PluginPage::new(plugin, title, Room::Dialog, session, heard, window, cx);
             // What a search has found is gone with the code that found it.
@@ -65,6 +69,7 @@ impl PageDialog {
             is_up: false,
             had_keyboard: false,
             begins: None,
+            sides,
             _changes: cx.subscribe_in(&making, window, |dialog, _, Changed(id), window, cx| {
                 dialog.is_changed(id, window, cx);
             }),
@@ -142,6 +147,12 @@ impl PageDialog {
         &self.page
     }
 
+    /// What the width is known by that the person gave it, where it is of a command.
+    pub(super) fn key(&self, cx: &App) -> Option<String> {
+        let chosen = self.chosen.as_ref()?;
+        Some(sides::key(&self.page.read(cx).plugin().id, &chosen.label))
+    }
+
     /// Whether it is of what was `chosen` from the plugin in the folder called `plugin`.
     pub(super) fn is_of(&self, plugin: &str, chosen: &Chosen, cx: &App) -> bool {
         self.chosen.as_ref() == Some(chosen) && self.page.read(cx).plugin().id == plugin
@@ -187,11 +198,16 @@ impl Live for PageDialog {
     }
 
     fn width(&self, cx: &App) -> Pixels {
-        if self.page.read(cx).is_wide() { WIDER } else { WIDTH }
+        let by_itself = if self.page.read(cx).is_wide() { WIDER } else { WIDTH };
+        self.sides.own().unwrap_or(by_itself)
     }
 
     fn leave(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
         self.page.update(cx, |page, cx| page.leave(window, cx))
+    }
+
+    fn over(&mut self, _: &mut Window, cx: &mut Context<Self>) -> Vec<AnyElement> {
+        self.sides(cx)
     }
 }
 

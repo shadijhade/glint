@@ -253,16 +253,24 @@ pub trait Live: Render {
 
     /// Escape, the close button or a press beside the dialog. Whether it closes.
     fn leave(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool;
+
+    /// What lies over all of the dialog, and past its edges where it is placed there.
+    fn over(&mut self, _: &mut Window, _: &mut Context<Self>) -> Vec<AnyElement> {
+        Vec::new()
+    }
 }
 
 /// [`show`] for a view whose title and width aren't the same for as long as it is open, or that has something to do
 /// before it closes.
 pub fn show_live<V: Live>(window: &mut Window, cx: &mut App, view: Entity<V>) {
-    let (head, width, left) = (view.clone(), view.clone(), view.clone());
+    let (head, width, left, over) = (view.clone(), view.clone(), view.clone(), view.clone());
     let around = Around {
         title: Some(Box::new(move |cx| head.read(cx).head(cx))),
         width: Box::new(move |cx| width.read(cx).width(cx)),
         leave: std::rc::Rc::new(move |window, cx| left.update(cx, |view, cx| view.leave(window, cx))),
+        over: Some(Box::new(move |window, cx| {
+            over.update(cx, |view, cx| view.over(window, cx))
+        })),
         opens_from: None,
     };
     show_with(window, cx, view, around);
@@ -270,6 +278,9 @@ pub fn show_live<V: Live>(window: &mut Window, cx: &mut App, view: Entity<V>) {
 
 /// Something about a dialog that can be another at each frame.
 type Now<T> = Box<dyn Fn(&App) -> T>;
+
+/// What lies over all of a dialog ([`Live::over`]).
+type Over = Box<dyn Fn(&mut Window, &mut App) -> Vec<AnyElement>>;
 
 /// What a person's wish to leave a dialog comes to. Whether it closes.
 type Leaving = std::rc::Rc<dyn Fn(&mut Window, &mut App) -> bool>;
@@ -280,6 +291,7 @@ struct Around {
     title: Option<Now<AnyElement>>,
     width: Now<Pixels>,
     leave: Leaving,
+    over: Option<Over>,
     /// The path of the item it opens out of.
     opens_from: Option<String>,
 }
@@ -298,6 +310,7 @@ impl Around {
             title: None,
             width: Box::new(move |_| width),
             leave: std::rc::Rc::new(|_, _| true),
+            over: None,
             opens_from: None,
         }
     }
@@ -329,6 +342,10 @@ fn show_with<V: Render>(window: &mut Window, cx: &mut App, view: Entity<V>, arou
         let dialog = match &around.title {
             Some(title) => dialog.title(title(cx)),
             None => dialog.p_0(),
+        };
+        let dialog = match &around.over {
+            Some(over) => dialog.over(over(window, cx)),
+            None => dialog,
         };
         let leave = around.leave.clone();
         dialog

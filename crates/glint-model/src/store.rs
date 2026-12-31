@@ -185,6 +185,10 @@ pub struct AppState {
     /// never asked about. Not written while empty.
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
     pub allowed_plugins: BTreeMap<String, Agreed>,
+    /// How wide the person made the dialogs that plugins show, in pixels: each by the plugin's folder, a slash and the
+    /// command it comes from. Not written while empty.
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub plugin_widths: BTreeMap<String, f32>,
     /// The themes that are favorites, and those worn lately. Not written before there is one.
     #[serde(skip_serializing_if = "is_untouched")]
     pub theme_memory: ThemeMemory,
@@ -220,6 +224,7 @@ impl Default for AppState {
             notices: BTreeMap::new(),
             file_dialogs: DialogMemory::default(),
             allowed_plugins: BTreeMap::new(),
+            plugin_widths: BTreeMap::new(),
             theme_memory: ThemeMemory::default(),
         }
     }
@@ -257,6 +262,7 @@ lenient_deserialize!(AppState {
     "notices" => notices,
     "fileDialogs" => file_dialogs,
     "allowedPlugins" => allowed_plugins,
+    "pluginWidths" => plugin_widths,
     "themeMemory" => theme_memory,
 });
 

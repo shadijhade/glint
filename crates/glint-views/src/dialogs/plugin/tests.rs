@@ -23,6 +23,7 @@ mod menu;
 mod page;
 mod question;
 mod shown;
+mod sides;
 mod table;
 mod tiles;
 mod wishes;

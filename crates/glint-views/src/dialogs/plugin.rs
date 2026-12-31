@@ -31,6 +31,7 @@ pub mod market;
 mod page;
 mod question;
 mod rights;
+mod sides;
 
 #[cfg(test)]
 mod tests;

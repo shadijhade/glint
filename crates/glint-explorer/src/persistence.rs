@@ -419,6 +419,7 @@ fn followed(base: &AppState, mine: AppState, theirs: AppState) -> AppState {
         notices,
         file_dialogs,
         allowed_plugins,
+        plugin_widths,
         theme_memory,
     } = mine;
     AppState {
@@ -444,6 +445,7 @@ fn followed(base: &AppState, mine: AppState, theirs: AppState) -> AppState {
         notices: pick(&base.notices, notices, theirs.notices),
         file_dialogs: pick(&base.file_dialogs, file_dialogs, theirs.file_dialogs),
         allowed_plugins: followed_plugins(&base.allowed_plugins, allowed_plugins, theirs.allowed_plugins),
+        plugin_widths: pick(&base.plugin_widths, plugin_widths, theirs.plugin_widths),
         theme_memory: pick(&base.theme_memory, theme_memory, theirs.theme_memory),
     }
 }
@@ -624,7 +626,8 @@ pub(crate) fn knows(cx: &App, path: &Path, back: &Moves) -> bool {
 
 /// Whether `after` changes, past `before`, what the main window keeps for every window: all but a secondary window's
 /// own parts, which are its last search and the search switches, the views and visits of its folders, its tabs, its last
-/// folder and the plugins it was allowed to run. A secondary window keeps those as long as it is open.
+/// folder, the plugins it was allowed to run and how wide their dialogs are. A secondary window keeps those as long as it
+/// is open.
 fn changes_what_main_keeps(before: &AppState, after: &AppState) -> bool {
     // Every part is named, so a new one has to be placed.
     let AppState {
@@ -637,6 +640,7 @@ fn changes_what_main_keeps(before: &AppState, after: &AppState) -> bool {
         last_folder: _,
         session: _,
         allowed_plugins: _,
+        plugin_widths: _,
         history,
         settings,
         pinned,

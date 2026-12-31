@@ -9417,6 +9417,7 @@ msgstr "تغيير حجم اللوحة"
 
 #: crates/glint-ui/src/workspace/chrome/docked.rs
 #: crates/glint-ui/src/workspace/chrome/layout.rs
+#: crates/glint-views/src/dialogs/plugin/sides.rs
 msgid "Drag to resize · Double-click to reset"
 msgstr "اسحب لتغيير الحجم · انقر نقرًا مزدوجًا لإعادة التعيين"
 
@@ -26496,6 +26497,10 @@ msgstr "ما يشغّله المكون الإضافي"
 #: crates/glint-views/src/dialogs/plugin/rights.rs
 msgid "What it may do"
 msgstr "ما يُسمح له بفعله"
+
+#: crates/glint-views/src/dialogs/plugin/sides.rs
+msgid "Width of the dialog"
+msgstr "عرض مربع الحوار"
 
 #: crates/glint-views/src/dialogs/remote.rs
 msgid "Connected: there's nothing there yet"

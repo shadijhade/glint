@@ -33,6 +33,8 @@ use super::*;
 /// handle pads a hairline the same way, and by the same amount, see
 /// `crates/base/src/resizable/resize_handle.rs`.
 const HANDLE_PADDING: Pixels = px(4.);
+/// Glint: how tall the bar is that marks where a column ends.
+const HANDLE_BAR: Pixels = px(14.);
 
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 enum SelectionMode {
@@ -339,6 +341,9 @@ pub struct TableState<D: TableDelegate> {
     /// would move the fitted edge back under the pointer, so resize drags on
     /// this column are ignored until the next single press.
     fitted_col: Option<usize>,
+    /// Glint: the column at whose end the pointer is, and whether it is on the
+    /// half that lies in the next one.
+    edge_under: Option<(usize, bool)>,
 
     /// The insertion gap index (`0..=cols_count`) while dragging a column
     /// header: the dragged column will be inserted between the columns
@@ -377,6 +382,7 @@ where
             resizing_col: None,
             resize_origin: None,
             fitted_col: None,
+            edge_under: None,
             col_drag_gap: None,
             bounds: Bounds::default(),
             fixed_head_cols_bounds: Bounds::default(),
@@ -2076,7 +2082,7 @@ where
             return div().into_any_element();
         };
 
-        self.resize_handle_band(prev, ("resizable-handle-leading", ix).into(), cx)
+        self.resize_handle_band(prev, true, cx)
             .absolute()
             .top_0()
             .left_0()
@@ -2086,12 +2092,15 @@ where
     }
 
     /// The half of column `ix`'s resize handle that lies inside column `ix`,
-    /// along with the hairline that marks the boundary.
+    /// along with the bar that marks the boundary.
     ///
     /// It is [`HANDLE_PADDING`] wide, like the half on the far side, so the
     /// grab area is symmetric about the boundary. The negative margin keeps
     /// the band's net contribution to the header row zero, and `justify_end`
-    /// pins the hairline to the column edge.
+    /// pins the bar to the column edge.
+    ///
+    /// Glint: the bar is of the color of the headers' words, so that it is
+    /// seen before the pointer finds it.
     fn render_resize_handle(
         &self,
         ix: usize,
@@ -2102,23 +2111,15 @@ where
             return div().into_any_element();
         }
 
-        let group_id = SharedString::from(format!("resizable-handle:{}", ix));
+        let bar = cx.theme().table_head_foreground.opacity(0.5);
 
-        self.resize_handle_band(ix, ("resizable-handle", ix).into(), cx)
-            .group(group_id.clone())
+        self.resize_handle_band(ix, false, cx)
             .h_full()
             .w(HANDLE_PADDING)
             .ml(-HANDLE_PADDING)
             .justify_end()
             .items_center()
-            .child(
-                div()
-                    .h_full()
-                    .justify_center()
-                    .bg(cx.theme().table_row_border)
-                    .group_hover(&group_id, |this| this.bg(cx.theme().border).h_full())
-                    .w(px(1.)),
-            )
+            .child(div().h(HANDLE_BAR).w(px(1.)).bg(bar))
             .into_any_element()
     }
 
@@ -2132,24 +2133,44 @@ where
     }
 
     /// The interactive band that drags the boundary on the right of column
-    /// `ix`, carrying no styling that places or paints it.
+    /// `ix`, carrying no styling that places it.
     ///
     /// Paint order decides which element is offered a drag first: later
     /// siblings win, and a header cell starts a column reorder. So a single
     /// band straddling the boundary would lose its outer half to the next
     /// column's cell. Each boundary is covered by two bands instead, one in
     /// the `th` on either side, each rendered after that `th`'s own cell and
-    /// so above everything it overlaps.
+    /// so above everything it overlaps. `leading` is the one after it.
+    ///
+    /// Glint: both light up while the pointer is on either, and while the
+    /// boundary is dragged.
     fn resize_handle_band(
         &self,
         ix: usize,
-        id: ElementId,
+        leading: bool,
         cx: &mut Context<Self>,
     ) -> Stateful<Div> {
+        let id: ElementId = if leading {
+            ("resizable-handle-leading", ix + 1).into()
+        } else {
+            ("resizable-handle", ix).into()
+        };
+        let is_lit = self.resizing_col == Some(ix)
+            || self.edge_under.is_some_and(|(under, _)| under == ix);
         h_flex()
             .id(id)
             .occlude()
             .cursor_col_resize()
+            .when(is_lit, |band| band.bg(cx.theme().drag_border.opacity(0.4)))
+            .on_hover(cx.listener(move |view, is_under: &bool, _, cx| {
+                let this = Some((ix, leading));
+                if *is_under {
+                    view.edge_under = this;
+                } else if view.edge_under == this {
+                    view.edge_under = None;
+                }
+                cx.notify();
+            }))
             .on_drag_move(
                 cx.listener(move |view, e: &DragMoveEvent<ResizeColumn>, window, cx| {
                     match e.drag(cx) {
