@@ -165,6 +165,8 @@ impl StatusBar {
             .items_center()
             .gap(space(1.5))
             .whitespace_nowrap()
+            // The words leave the buttons after them their room in the end.
+            .when(wide.side > 0., |end| end.max_w(px(wide.side)))
             .child(
                 div()
                     .id("status-counts")

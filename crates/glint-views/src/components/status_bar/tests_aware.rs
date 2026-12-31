@@ -795,7 +795,7 @@ impl Render for Frame {
     }
 }
 
-fn a_quiet_index() -> Source {
+pub(super) fn a_quiet_index() -> Source {
     let answer = Index {
         state: IndexState::Off,
         version: None,
@@ -1225,6 +1225,34 @@ fn beside_the_island_the_words_fold_to_two_lines_then_to_none_and_the_chip_to_it
     let counts = bounds(&mut win, "status-counts");
     assert!(counts.is_none_or(|counts| counts.size.width == px(0.)), "{counts:?}");
     assert!(bounds(&mut win, "status-insight").is_none(), "no chip without room");
+}
+
+/// Issue #187: words as long as the room, as the dates are, went on past it with X-Ray after them, which cut them where
+/// they start in a window that reads from right to left.
+#[gpui_kit::test]
+fn beside_the_island_the_words_and_the_button_after_them_have_the_room_together(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut win = window(cx);
+    go(&mut win, "C:\\a");
+    win.visual
+        .update(|_, cx| crate::state::update(cx, |settings| settings.status.dates = true));
+    with_explorer(&mut win, |e, cx| e.select_only(Some(Path::new("C:\\a\\one.txt")), cx));
+    win.visual.run_until_parked();
+    let (mut most, mut seen) = (px(0.), false);
+    for side in [240., 270., 300., 330., 360.] {
+        beside(&mut win, side);
+        let words = bounds(&mut win, "status-counts").expect("the words");
+        most = most.max(words.size.width);
+        if let Some(button) = bounds(&mut win, "status-bar-xray") {
+            seen = true;
+            assert!(
+                button.right() - words.left() <= px(side + 0.5),
+                "{side}: {words:?} and {button:?}"
+            );
+        }
+    }
+    assert!(seen, "X-Ray is there");
+    assert!(most > px(200.), "the words are long: {most:?}");
 }
 
 /// Bug: "3.0 GB · 1,204 files inside" ended in "1,2…" where there was no room for all of it, which is another number.
