@@ -16,6 +16,7 @@ fn waiter(lane: &str, seq: u32, reply: u32) -> Waiter<u32> {
         lane: lane.into(),
         seq,
         ahead: false,
+        glances: false,
         reply,
     }
 }
@@ -23,6 +24,14 @@ fn waiter(lane: &str, seq: u32, reply: u32) -> Waiter<u32> {
 fn ahead_waiter(lane: &str, seq: u32, reply: u32) -> Waiter<u32> {
     Waiter {
         ahead: true,
+        ..waiter(lane, seq, reply)
+    }
+}
+
+/// One who is to see the small picture in a photo first.
+fn glancing_waiter(lane: &str, seq: u32, reply: u32) -> Waiter<u32> {
+    Waiter {
+        glances: true,
         ..waiter(lane, seq, reply)
     }
 }
@@ -151,7 +160,7 @@ fn prefetches_are_made_a_few_at_a_time() {
 #[test]
 fn a_few_videos_are_made_at_once_and_hold_up_no_picture() {
     let mut q: Queue<u32> = Queue::new(1 << 20);
-    (q.video_cap, q.ahead_cap) = (2, 4);
+    (q.video_turns[Place::Apart as usize].most, q.ahead_cap) = (2, 4);
     let look_up = |q: &mut Queue<u32>, name: &str, ahead: bool| {
         let waiter = if ahead { ahead_waiter } else { waiter };
         q.want(key(name), name.into(), false, waiter("t", 1, 1));
@@ -179,7 +188,116 @@ fn a_few_videos_are_made_at_once_and_hold_up_no_picture() {
     assert!(q.next(true).is_none());
     q.finish(&third.key, found());
     assert_eq!(q.next(true).unwrap().path, "f.mp4");
-    assert_eq!(q.videos_making, 2);
+    assert_eq!(q.video_turns[Place::Apart as usize].taken, 2);
+}
+
+#[test]
+fn videos_made_in_this_process_have_turns_of_their_own() {
+    let mut q: Queue<u32> = Queue::new(1 << 20);
+    q.video_turns[Place::Here as usize].most = 2;
+    let films = [
+        ("a.mp4", false),
+        ("b.mp4", false),
+        ("c.mkv", true),
+        ("d.mkv", true),
+        ("e.mkv", true),
+    ];
+    for (name, is_here) in films {
+        q.want(key(name), name.into(), false, waiter("t", 1, 1));
+        let task = q.next(false).unwrap();
+        assert!(task.is_video, "{name}");
+        if is_here {
+            q.is_made_here(&task.key);
+        }
+        assert!(q.finish(&task.key, Outcome::NotCached).is_none());
+    }
+    let making: Vec<Task> = std::iter::from_fn(|| q.next(true)).collect();
+    let names: Vec<&str> = making.iter().map(|task| task.path.as_str()).collect();
+    assert_eq!(names, ["a.mp4", "c.mkv", "d.mkv"]);
+    q.finish(&making[1].key, found());
+    assert_eq!(q.next(true).unwrap().path, "e.mkv");
+    assert!(q.next(true).is_none());
+    q.finish(&making[0].key, found());
+    assert_eq!(q.next(true).unwrap().path, "b.mp4");
+    let at_once = |cores| (videos_at_once(Place::Apart, cores), videos_at_once(Place::Here, cores));
+    assert_eq!(
+        [1, 4, 8, 16, 128].map(at_once),
+        [(1, 1), (1, 1), (1, 2), (2, 4), (2, 4)]
+    );
+}
+
+#[test]
+fn the_small_pictures_in_all_photos_are_read_before_the_first_one_is_made() {
+    let mut q: Queue<u32> = Queue::new(1 << 20);
+    for (n, name) in (1..).zip(["a", "b", "c"]) {
+        q.want(key(name), name.into(), false, glancing_waiter("t", n, n));
+    }
+    // Another pane shows one of them already.
+    q.want(key("c"), "c".into(), false, waiter("other", 4, 4));
+    for _ in 0..3 {
+        let lookup = q.next(true).unwrap();
+        assert!(q.finish(&lookup.key, Outcome::NotCached).is_none());
+    }
+    // A thread that only looks up reads them as well.
+    let glances: Vec<Task> = std::iter::from_fn(|| q.next(false)).collect();
+    let read: Vec<(&str, Phase)> = glances.iter().map(|task| (task.path.as_str(), task.phase)).collect();
+    assert_eq!(read, ["a", "b", "c"].map(|name| (name, Phase::Glance)));
+    assert!(
+        q.next(true).is_none(),
+        "a photo is made after its small picture was read"
+    );
+    let small = Arc::new(Thumb::found(px(&[7]), ThumbFrom::Made, 1.0));
+    assert_eq!(q.has_glanced(&glances[2].key, Some(&small)), [3]);
+    assert_eq!(q.has_glanced(&glances[0].key, None), [1]);
+    // When making it fails, the small one is what there is.
+    for (name, pixels, waiting) in [("c", &[7][..], vec![3, 4]), ("a", &[], vec![1])] {
+        let make = q.next(true).unwrap();
+        assert_eq!((make.path.as_str(), make.phase), (name, Phase::Make));
+        let (thumb, replies) = q.finish(&make.key, Outcome::Nothing { lasting: true }).unwrap();
+        assert_eq!((bgra(&thumb), replies), (pixels, waiting));
+    }
+    // One that scrolled away while it was read isn't made.
+    q.cancel("t", None, 9);
+    assert_eq!(q.has_glanced(&glances[1].key, Some(&small)), [0_u32; 0]);
+    assert!(q.jobs.is_empty() && q.next(true).is_none());
+}
+
+#[test]
+fn a_photo_asked_for_ahead_is_shown_by_its_small_picture_once_it_is_in_sight() {
+    let mut q: Queue<u32> = Queue::new(1 << 20);
+    q.want(key("p"), "P".into(), false, ahead_waiter("t", 1, 1));
+    let lookup = q.next(false).unwrap();
+    assert!(q.finish(&lookup.key, Outcome::NotCached).is_none());
+    q.want(key("p"), "P".into(), false, glancing_waiter("t", 2, 2));
+    let glance = q.next(true).unwrap();
+    assert_eq!(glance.phase, Phase::Glance);
+    assert_eq!(q.has_glanced(&glance.key, None), [2]);
+    let make = q.next(true).unwrap();
+    assert_eq!(make.phase, Phase::Make);
+    // Nothing is read of one that is being made already, and nothing of one that is online only.
+    q.want(key("p"), "P".into(), false, glancing_waiter("other", 3, 3));
+    assert!(q.next(true).is_none());
+    assert_eq!(q.finish(&make.key, found()).unwrap().1, [1, 2, 3]);
+    q.want(key("o"), "O".into(), true, glancing_waiter("t", 4, 4));
+    let lookup = q.next(true).unwrap();
+    let (thumb, replies) = q.finish(&lookup.key, Outcome::NotCached).unwrap();
+    assert_eq!((thumb.pixels.is_some(), replies), (false, vec![4]));
+}
+
+#[test]
+fn only_a_large_jpeg_that_is_shown_large_can_come_early() {
+    let can = |path, bytes, size| can_come_early(path, bytes, size);
+    assert!(can(r"C:\Photos\IMG_1.JPG", 9 << 20, 256) && can("a.jpeg", 1 << 20, 97) && can("a.jpg", 1 << 20, 640));
+    assert!(!can("a.jpg", 9 << 20, 96) && !can("a.jpg", 9 << 20, 641) && !can("a.jpg", 1 << 19, 256));
+    assert!(!can("a.png", 9 << 20, 256) && !can("jpg", 9 << 20, 256));
+}
+
+/// A shortcut's handler is one of Windows' own that asks for it.
+#[test]
+fn a_handler_that_runs_in_each_program_is_known_by_the_file_type() {
+    let is_here = |path: &str| win::makes_videos_here(Path::new(path));
+    assert!(is_here(r"C:\a.lnk") && is_here("B.LNK"));
+    assert!(!is_here("a.jpg") && !is_here("a.glint-no-such-type") && !is_here("lnk"));
 }
 
 #[test]

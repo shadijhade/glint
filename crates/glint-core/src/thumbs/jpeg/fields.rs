@@ -70,12 +70,18 @@ impl<'a> Fields<'a> {
         self.number(usize::try_from(more).ok()?, 0xA001)
     }
 
-    /// Whether another list is behind the one at `list`, as in an EXIF with a small picture.
-    pub(super) fn has_more(self, list: usize) -> bool {
-        let count = self.short(list).map(usize::from);
-        count
-            .and_then(|count| self.long(list + 2 + count * 12))
-            .is_some_and(|next| next != 0)
+    /// Where the list behind the one at `list` is, if there is one, as in an EXIF with a small picture.
+    pub(super) fn next(self, list: usize) -> Option<usize> {
+        let count = usize::from(self.short(list)?);
+        self.place(list + 2 + count * 12).filter(|next| *next != 0)
+    }
+
+    /// The small JPEG that the list behind the one at `list` leads to.
+    pub(super) fn small_picture(self, list: usize) -> Option<&'a [u8]> {
+        let next = self.next(list)?;
+        let number = |tag| usize::try_from(self.number(next, tag)?).ok();
+        let (place, length) = (number(0x0201)?, number(0x0202)?);
+        self.bytes.get(place..place.checked_add(length)?)
     }
 }
 

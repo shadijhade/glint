@@ -1,6 +1,7 @@
 //! Where the thumbnails come from: the source trait, the one that asks glint-core, and one that has none.
 
 use super::{CallError, Future, Pin, Result};
+use glint_core::host::ipc::Channel;
 
 /// A boxed future, as the explorer's `Fut`.
 pub(crate) type Fut<T> = Pin<Box<dyn Future<Output = T> + Send>>;
@@ -30,6 +31,12 @@ pub trait ThumbSource {
     /// [`ThumbSource::cancel`] dropped it.
     fn thumbnail(&self, ask: Ask) -> Fut<Result<Thumbnail, CallError>>;
 
+    /// The same for a photo, whose small picture goes to `early` before that, if it has one and the thumbnail has to be made.
+    fn thumbnail_after(&self, ask: Ask, early: Channel<Thumbnail>) -> Fut<Result<Thumbnail, CallError>> {
+        drop(early);
+        self.thumbnail(ask)
+    }
+
     /// Drops `lane`'s requests up to number `up_to`, for `paths` or (None) all of them. Never
     /// waits.
     fn cancel(&self, lane: &str, paths: Option<Vec<String>>, up_to: u32);
@@ -52,10 +59,8 @@ impl CoreThumbs {
     pub fn new(app: glint_core::host::AppHandle) -> Self {
         CoreThumbs { app }
     }
-}
 
-impl ThumbSource for CoreThumbs {
-    fn thumbnail(&self, ask: Ask) -> Fut<Result<Thumbnail, CallError>> {
+    fn answer(&self, ask: Ask, early: Option<Channel<Thumbnail>>) -> Fut<Result<Thumbnail, CallError>> {
         use glint_core::host::Manager as _;
         let app = self.app.clone();
         let running = glint_core::host::async_runtime::spawn(async move {
@@ -69,6 +74,7 @@ impl ThumbSource for CoreThumbs {
                 cached_only: ask.cached_only,
                 lane: ask.lane,
                 seq: ask.seq,
+                early,
             };
             if ahead {
                 glint_core::thumbs::thumbnail_ahead(state, ask).await
@@ -83,6 +89,16 @@ impl ThumbSource for CoreThumbs {
                 .map_err(CallError::from)
                 .and_then(|answer| answer.map_err(CallError::new))
         })
+    }
+}
+
+impl ThumbSource for CoreThumbs {
+    fn thumbnail(&self, ask: Ask) -> Fut<Result<Thumbnail, CallError>> {
+        self.answer(ask, None)
+    }
+
+    fn thumbnail_after(&self, ask: Ask, early: Channel<Thumbnail>) -> Fut<Result<Thumbnail, CallError>> {
+        self.answer(ask, Some(early))
     }
 
     fn cancel(&self, lane: &str, paths: Option<Vec<String>>, up_to: u32) {

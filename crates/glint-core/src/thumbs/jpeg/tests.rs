@@ -1,6 +1,9 @@
 use super::*;
+use crate::host::async_runtime::channel;
+use crate::host::ipc::Channel;
 use crate::testing::Scratch;
-use crate::thumbs::win;
+use crate::thumbs::{Key, Outcome, Phase, Reply, Thumbnail, Thumbs, Waiter, glance, settle, win};
+use std::sync::Arc;
 
 type Pixel = [u8; 4];
 
@@ -526,6 +529,130 @@ fn the_smallest_preview_that_is_enough_is_taken_if_it_shows_the_same() {
     });
     // Its first scans show it where they are enough.
     assert_eq!(widths([256, 151, 150, 20]), [None, None, Some(150), Some(20)]);
+}
+
+/// An EXIF with this `small` picture, of a photo that the camera was `held` for in this way.
+fn exif_with(small: &[u8], held: u32) -> Vec<u8> {
+    // A list of one field, the place of the next list, that list of two fields, and the picture.
+    let (next, picture) = (26_u32, 56_u32);
+    let mut whole = exif(&[(fields::ORIENTATION, 3, held)], false);
+    whole.truncate(whole.len() - 4);
+    whole.extend(next.to_be_bytes());
+    let length = u32::try_from(small.len()).unwrap();
+    whole.extend(&exif(&[(0x0201, 4, picture), (0x0202, 4, length)], false)[14..]);
+    whole.extend(small);
+    whole
+}
+
+/// The small picture of 160 x `height` pixels in a photo, whose colors are the photo's the other way round here, and black
+/// where `is_bar` says.
+fn small_picture(height: u16, is_bar: impl Fn(usize, usize) -> bool) -> Vec<u8> {
+    let made = Made {
+        width: 160,
+        height,
+        parts: vec![(1, 1); 3],
+        ..Made::new()
+    };
+    made.file(|part, x, y| {
+        if is_bar(x, y) {
+            [0, 128, 128][part]
+        } else {
+            quarters(part, 99_usize.saturating_sub(x), y)
+        }
+    })
+}
+
+/// Saves a photo with these sides and this EXIF.
+fn save_with(path: &Path, (width, height): (u16, u16), exif: Vec<u8>) {
+    let photo = Made {
+        width,
+        height,
+        segments: vec![(0xE1, exif)],
+        ..Made::new()
+    };
+    std::fs::write(path, photo.file(quarters)).unwrap();
+}
+
+#[test]
+fn a_photo_is_shown_at_once_by_the_small_picture_in_it() {
+    let folder = Scratch::new("thumbs-jpeg-glance");
+    let path = folder.path().join("photo.jpg");
+    let shown = |sides: (u16, u16), exif: Vec<u8>| {
+        save_with(&path, sides, exif);
+        let small = at_a_glance(&path, 256)?;
+        Some(((small.width, small.height), seen(&small)))
+    };
+    let of = |width, height, colors: &str| Some(((width, height), colors.to_owned()));
+    let none = |_, _| false;
+    // It is as large as the thumbnail, and turned like that.
+    assert_eq!(
+        shown((1200, 800), exif_with(&small_picture(107, none), 1)),
+        of(256, 171, "gryb")
+    );
+    assert_eq!(
+        shown((1200, 800), exif_with(&small_picture(107, none), 6)),
+        of(171, 256, "ygbr")
+    );
+    // Most cameras save one that is 4 by 3, with black bars where the photo is another shape.
+    let (above, beside) = (|_, y| !(6..93).contains(&y), |x, _| !(15..85).contains(&x));
+    assert_eq!(
+        shown((1200, 800), exif_with(&small_picture(120, above), 1)),
+        of(256, 171, "gryb")
+    );
+    assert_eq!(
+        shown((1200, 800), exif_with(&small_picture(120, above), 8)),
+        of(171, 256, "rbgy")
+    );
+    assert_eq!(
+        shown((800, 800), exif_with(&small_picture(120, beside), 1)),
+        of(256, 256, "gryb")
+    );
+    // One that was cut since still has the small picture of what it was.
+    assert_eq!(shown((1200, 800), exif_with(&small_picture(120, none), 1)), None);
+    assert_eq!(shown((800, 1200), exif_with(&small_picture(107, none), 1)), None);
+    // One that is a line would be made endlessly long for the photo to be in its middle.
+    assert_eq!(shown((1200, 800), exif_with(&small_picture(1, none), 1)), None);
+    // There is none, or it isn't where it is said to be.
+    assert_eq!(shown((1200, 800), exif(&[(fields::ORIENTATION, 3, 1)], false)), None);
+    let mut cut = exif_with(&small_picture(107, none), 1);
+    cut.truncate(cut.len() - 9);
+    assert_eq!(shown((1200, 800), cut), None);
+    std::fs::rename(&path, folder.path().join("photo.png")).unwrap();
+    assert!(at_a_glance(&folder.path().join("photo.png"), 256).is_none());
+}
+
+#[test]
+fn the_small_picture_is_sent_before_the_thumbnail_is_made() {
+    let folder = Scratch::new("thumbs-jpeg-early");
+    let path = folder.path().join("photo.jpg");
+    save_with(&path, (1200, 800), exif_with(&small_picture(107, |_, _| false), 1));
+    let path = path.to_str().unwrap();
+    let (sent, shown) = std::sync::mpsc::channel();
+    let early = Channel::new(move |small: Thumbnail| sent.send(small).map_err(|_| crate::host::Error::Gone));
+    let (thumb, mut answer) = channel(1);
+    let waiter = Waiter {
+        lane: "t".into(),
+        seq: 1,
+        ahead: false,
+        glances: true,
+        reply: Reply {
+            thumb,
+            early: Some(early),
+        },
+    };
+    // Its threads begin with the first request, and here there is none.
+    let Thumbs(shared) = Thumbs::default();
+    shared.lock().want(Key::of(path, 256, 1, 2), path.into(), false, waiter);
+    let next = || shared.lock().next(true).unwrap();
+    settle(&shared, &next().key, || Outcome::NotCached);
+    glance(&shared, &next());
+    let small = shown.try_recv().unwrap().pixels.unwrap();
+    assert_eq!((small.width, small.height), (256, 171));
+    assert!(answer.try_recv().is_err());
+    let make = next();
+    assert_eq!(make.phase, Phase::Make);
+    settle(&shared, &make.key, || Outcome::Nothing { lasting: false });
+    assert!(Arc::ptr_eq(answer.try_recv().unwrap().pixels.as_ref().unwrap(), &small));
 }
 
 #[test]

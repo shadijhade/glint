@@ -78,6 +78,15 @@ pub fn shell_extension(assoc: &OsStr, interface: &str) -> Option<String> {
     text(ASSOCSTR_SHELLEXTENSION, assoc, Some(interface), 64)
 }
 
+/// Whether the shell extension with this CLSID, in braces, asked Windows to run it in each program that uses it, and not in
+/// the process that Windows has for handlers of thumbnails and previews.
+#[must_use]
+pub fn runs_in_each_program(clsid: &str) -> bool {
+    let key = CLASSES_ROOT.open(format!(r"CLSID\{clsid}"));
+    let is_asked = key.and_then(|key| key.get_u32("DisableProcessIsolation"));
+    is_asked.is_ok_and(|asked| asked != 0)
+}
+
 /// [`named`] for a type that `assoc` names by its extension or its `ProgID`.
 fn text(what: ASSOCSTR, assoc: &OsStr, extra: Option<&str>, units: usize) -> Option<String> {
     named(ASSOCF(0), what, assoc, extra, units)
@@ -139,6 +148,14 @@ mod tests {
         assert!(executable(OsStr::new(".exe")).is_some_and(|program| !program.as_os_str().is_empty()));
         assert!(shell_extension(OsStr::new(".jpg"), thumbnails).is_some_and(|clsid| clsid.starts_with('{')));
         assert_eq!(shell_extension(OsStr::new(".glint-no-such-type"), thumbnails), None);
+    }
+
+    /// All of these are Windows' own.
+    #[test]
+    fn a_shortcuts_handler_runs_in_each_program_and_a_photos_does_not() {
+        assert!(runs_in_each_program("{00021401-0000-0000-C000-000000000046}"));
+        assert!(!runs_in_each_program("{C7657C4A-9F68-40fa-A4DF-96BC08EB3551}"));
+        assert!(!runs_in_each_program("{no such class}"));
     }
 
     #[test]

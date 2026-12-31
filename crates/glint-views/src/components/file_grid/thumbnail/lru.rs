@@ -36,6 +36,10 @@ impl<K: Hash + Eq + Clone, V> Lru<K, V> {
         self.map.get(key).map(|(value, _)| value)
     }
 
+    pub(crate) fn get_mut(&mut self, key: &K) -> Option<&mut V> {
+        self.map.get_mut(key).map(|(value, _)| value)
+    }
+
     pub(crate) fn contains(&self, key: &K) -> bool {
         self.map.contains_key(key)
     }

@@ -163,7 +163,7 @@ fn covered(from: u32, to: u32) -> Vec<Vec<(usize, u64)>> {
 }
 
 /// The sides of a picture made to fit in `size`. One that fits already stays as it is.
-fn scaled(width: u32, height: u32, size: u32) -> (u32, u32) {
+pub(super) fn scaled(width: u32, height: u32, size: u32) -> (u32, u32) {
     let long = width.max(height);
     if long <= size {
         return (width, height);

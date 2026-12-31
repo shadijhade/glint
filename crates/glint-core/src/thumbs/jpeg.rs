@@ -5,7 +5,10 @@
 //!   DC-007, the Multi-Picture Format).
 //! - A progressive JPEG begins with the photo at an eighth of its size ([`scans`]).
 //!
-//! Windows makes the thumbnail of either. It turns it as the camera was held and shows it in the colors of a usual
+//! Every camera saves a picture of 160 pixels at the photo's beginning as well, in its EXIF. That is shown until the
+//! thumbnail is there ([`at_a_glance`]).
+//!
+//! Windows makes the thumbnail of each of them. It turns it as the camera was held and shows it in the colors of a usual
 //! display, as it does with a whole photo.
 
 mod fields;
@@ -16,7 +19,7 @@ mod tests;
 use super::Pixels;
 use super::own::{self, Kind};
 use fields::Fields;
-use glint_model::num::usize_from_u64;
+use glint_model::num::{nearest_f64, saturating_u32, usize_from_u64};
 use scans::{Averages, Codes, Scan};
 use std::fs::File;
 use std::io::{BufRead, BufReader, Cursor, Read as _, Seek, SeekFrom};
@@ -28,14 +31,26 @@ const EXTENSIONS: [&str; 4] = ["jpg", "jpeg", "jpe", "jfif"];
 /// The largest thumbnail that Windows makes of the small picture in a photo's EXIF, which is as quick.
 const OF_EXIF: u32 = 96;
 
+/// Whether the file at `path` is called a JPEG.
+pub(super) fn is_called_one(path: &Path) -> bool {
+    let extension = path.extension().and_then(|extension| extension.to_str());
+    extension.is_some_and(|extension| EXTENSIONS.iter().any(|one| one.eq_ignore_ascii_case(extension)))
+}
+
+/// The JPEG at `path`, of which nothing is read yet.
+fn photo_at(path: &Path) -> Option<Photo<BufReader<File>>> {
+    let file = File::open(is_called_one(path).then_some(path)?).ok()?;
+    Photo::open(BufReader::with_capacity(64 << 10, file))
+}
+
+/// The small picture in the EXIF of the JPEG at `path`, as large as the thumbnail of this `size` that is still to be made.
+pub(super) fn at_a_glance(path: &Path, size: u32) -> Option<Pixels> {
+    photo_at(path)?.at_a_glance(size)
+}
+
 /// The thumbnail of the JPEG at `path`, at most `size` pixels on its long side, if a part of the file is enough for it.
 pub(super) fn of_a_part(path: &Path, size: u32) -> Option<Pixels> {
-    let extension = path.extension()?.to_str()?;
-    let is_one = EXTENSIONS
-        .iter()
-        .any(|of_jpegs| of_jpegs.eq_ignore_ascii_case(extension));
-    let file = File::open(is_one.then_some(path)?).ok()?;
-    let mut photo = Photo::open(BufReader::with_capacity(64 << 10, file))?;
+    let mut photo = photo_at(path)?;
     let first = photo.next_scan()?;
     if size <= OF_EXIF && photo.has_small_picture() {
         return None;
@@ -328,7 +343,48 @@ impl<R: BufRead + Seek> Photo<R> {
 
     /// Whether there is a small picture in its EXIF.
     fn has_small_picture(&self) -> bool {
-        self.fields().is_some_and(|(fields, first)| fields.has_more(first))
+        self.fields()
+            .is_some_and(|(fields, first)| fields.next(first).is_some())
+    }
+
+    /// The small picture in its EXIF, as large as a thumbnail of this `size`. Nothing of the photo was read yet. A photo with
+    /// other proportions is in the middle of that picture, and the rest is black. When the rest is something else, the
+    /// photo was cut since.
+    fn at_a_glance(&mut self, size: u32) -> Option<Pixels> {
+        /// The ways to hold a camera on its side, as EXIF has them.
+        const ON_ITS_SIDE: std::ops::RangeInclusive<u32> = 5..=8;
+        /// Most of them are 160 pixels wide, and none is that wide or high.
+        const TOO_LARGE: u32 = 1024;
+        self.next_scan()?;
+        let photo = self.frame.as_ref()?;
+        let (fields, first) = self.fields()?;
+        let picture = fields.small_picture(first)?;
+        let mut small = Photo::open(Cursor::new(picture))?;
+        small.next_scan()?;
+        let small = small.frame.filter(|small| small.width.max(small.height) < TOO_LARGE)?;
+        let shown = own::scaled(photo.width, photo.height, size);
+        let longer = |side: u32, from: u32, to: u32| {
+            saturating_u32((nearest_f64(side) * nearest_f64(to) / nearest_f64(from)).round())
+        };
+        let is_wider =
+            u64::from(small.width) * u64::from(photo.height) > u64::from(photo.width) * u64::from(small.height);
+        let whole = if small.is_shaped_as(photo) {
+            shown
+        } else if is_wider {
+            (longer(shown.1, small.height, small.width), shown.1)
+        } else {
+            (shown.0, longer(shown.0, small.width, small.height))
+        };
+        // No camera saves one of which more is cut away than is left.
+        if whole.0.max(whole.1) > shown.0.max(shown.1) * 2 {
+            return None;
+        }
+        let is_on_its_side = fields
+            .number(first, fields::ORIENTATION)
+            .is_some_and(|held| ON_ITS_SIDE.contains(&held));
+        let shown = if is_on_its_side { (shown.1, shown.0) } else { shown };
+        let whole = own::upright(&self.said_of(picture)?, Kind::Jpeg, whole, whole.0.max(whole.1));
+        without_bars(&whole.ok()?, shown)
     }
 
     /// The preview in the file that is just large enough for a thumbnail of this `size`, as a JPEG that says the same of
@@ -438,6 +494,38 @@ impl<R: BufRead + Seek> Photo<R> {
         parts.sort_by_key(|(number, _)| *number);
         Some(parts.into_iter().flat_map(|(_, part)| part).collect())
     }
+}
+
+/// The middle of a `picture`, so many pixels wide and high, if the rest is black.
+fn without_bars(picture: &Pixels, (width, height): (u32, u32)) -> Option<Pixels> {
+    /// The colors of black, as a small JPEG has it.
+    const DARK: std::ops::Range<u8> = 0..64;
+    let [wide, across, down] = [picture.width, width, height].map(|side| usize_from_u64(side.into()));
+    let left = usize_from_u64((picture.width.checked_sub(width)? / 2).into());
+    let top = usize_from_u64((picture.height.checked_sub(height)? / 2).into());
+    // The edge of the bars isn't sharp.
+    let edge = across.max(down) / 48;
+    let (columns, rows) = (
+        left.saturating_sub(edge)..left + across + edge,
+        top.saturating_sub(edge)..top + down + edge,
+    );
+    let mut middle = Vec::with_capacity(across * down * 4);
+    for (y, row) in picture.bgra.chunks_exact(wide * 4).enumerate() {
+        let pixels = row.as_chunks::<4>().0;
+        let is_dark = |[blue, green, red, _]: &[u8; 4]| [blue, green, red].iter().all(|color| DARK.contains(color));
+        let is_bar = |x: usize| !rows.contains(&y) || !columns.contains(&x);
+        if !pixels.iter().enumerate().all(|(x, pixel)| !is_bar(x) || is_dark(pixel)) {
+            return None;
+        }
+        if (top..top + down).contains(&y) {
+            middle.extend(row.get(left * 4..(left + across) * 4)?);
+        }
+    }
+    Some(Pixels {
+        width,
+        height,
+        bgra: middle,
+    })
 }
 
 /// The pixels that the averages of a photo's parts make, three bytes for each.

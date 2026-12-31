@@ -12,6 +12,7 @@ use glint_win::pdf::PageRenderer;
 use glint_win::shell::device::is_on_device;
 use glint_win::shell::{Making, PictureKind, ShellItem, ThumbnailCache, associations};
 use std::cell::{OnceCell, RefCell};
+use std::collections::BTreeMap;
 use std::ffi::OsStr;
 use std::fs::File;
 use std::io::Read as _;
@@ -407,6 +408,23 @@ pub(crate) fn photo_provider(path: &Path) -> bool {
             && user_choice(dot_ext)
                 .and_then(|prog_id| handler(&prog_id))
                 .is_none_or(|h| h.eq_ignore_ascii_case(PHOTO_PROVIDER))
+    })
+}
+
+/// Whether the thumbnails of videos like the one at `path` are made in this process, by a codec pack's handler that asked
+/// for that. Asked once per extension.
+pub(super) fn makes_videos_here(path: &Path) -> bool {
+    // Process-wide because the answer for an extension holds for the whole run.
+    static KNOWN: Mutex<BTreeMap<String, bool>> = Mutex::new(BTreeMap::new());
+    let Some(extension) = path.extension().and_then(OsStr::to_str) else {
+        return false;
+    };
+    let dot_ext = format!(".{}", extension.to_ascii_lowercase());
+    let mut known = KNOWN.lock().unwrap_or_else(PoisonError::into_inner);
+    *known.entry(dot_ext).or_insert_with_key(|dot_ext| {
+        let of_the_app = user_choice(dot_ext).and_then(|prog_id| handler(&prog_id));
+        let handler = of_the_app.or_else(|| handler(dot_ext));
+        handler.is_some_and(|clsid| associations::runs_in_each_program(&clsid))
     })
 }
 

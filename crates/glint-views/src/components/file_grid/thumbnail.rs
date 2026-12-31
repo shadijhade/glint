@@ -9,17 +9,19 @@
 //! (`Thumbnails::let_go_unshown`).
 //!
 //! Where a plugin draws the files of a type (`drawers`), its code is asked first, and glint-core once that has nothing. A
-//! picture that may be another by now (`Thumbnails::renew`) stays until the new one is there.
+//! picture that may be another by now (`Thumbnails::renew`) stays until the new one is there. So does the small picture that
+//! a camera saved in a photo, which is shown while the thumbnail is made (`Thumbnails::comes_early`).
 
 use crate::components::preview::picture::drawing;
 use crate::components::row_facts::on_this_disk;
-use crate::core_bridge::CallError;
+use crate::core_bridge::{self, CallError};
 use crate::explorer::{self, ExplorerEvent};
 use crate::kit::prelude::*;
 use crate::plugins::{self, agreed_to, backend, making};
 use crate::theme;
 use drawers::{Drawers, extension_of};
 use glint_core::plugins::Error;
+use glint_core::thumbs::can_come_early;
 use glint_model::entries::{FileEntry, is_locked, is_off_disk, is_online_only};
 use glint_model::file_types::{Kind, has_own_icon};
 use glint_model::grid::{icon_size, thumb_step};
@@ -321,7 +323,7 @@ struct Held {
     /// Whether there is no other one while the file is as it is. A plugin's can go by other files too, and where a plugin
     /// had nothing it may have something later on.
     lasts: bool,
-    /// Whether there may be another by now. A view that shows it asks again.
+    /// Whether there may be another by now, as for the small picture in a photo. A view that shows it asks again.
     is_old: bool,
     cost: usize,
 }
@@ -458,7 +460,7 @@ pub fn thumbnails(cx: &mut App) -> Entity<Thumbnails> {
     if let Some(handle) = cx.try_global::<ThumbnailsHandle>() {
         return handle.0.clone();
     }
-    let source: Rc<dyn ThumbSource> = match cx.try_global::<crate::core_bridge::Core>() {
+    let source: Rc<dyn ThumbSource> = match cx.try_global::<core_bridge::Core>() {
         Some(core) => Rc::new(CoreThumbs::new(core.app.clone())),
         None => Rc::new(NoThumbs),
     };
@@ -807,7 +809,8 @@ impl Thumbnails {
         let draws = if let Some(plugin) = self.drawer_of(want) {
             Some(Self::ask_plugin(plugin.to_owned(), key.clone(), ask, want.square, cx))
         } else {
-            self.ask_source(key.clone(), ask, want.square, cx);
+            let is_early = !ahead && self.comes_early(&key, want);
+            self.ask_source(key.clone(), ask, want.square, is_early, cx);
             None
         };
         self.wanted.insert(
@@ -824,10 +827,32 @@ impl Thumbnails {
         );
     }
 
-    fn ask_source(&self, key: Key, ask: Ask, square: f32, cx: &mut Context<Self>) {
+    /// Whether the small picture in what is wanted is shown until the thumbnail is there: that of a large photo of which no
+    /// picture is here to stand in.
+    fn comes_early(&self, key: &Key, want: &Want) -> bool {
+        want.is_here
+            && can_come_early(&want.path, want.bytes, want.step)
+            && matches!(self.stand_in(&key.path, want.square, 1.), Look::Icon)
+    }
+
+    /// Asks the source, also for the small picture in a photo if `is_early`.
+    fn ask_source(&self, key: Key, ask: Ask, square: f32, is_early: bool, cx: &mut Context<Self>) {
         let seq = ask.seq;
-        let running = self.source.thumbnail(ask);
+        let (running, small) = if is_early {
+            let (early, small) = core_bridge::stream();
+            (self.source.thumbnail_after(ask, early), Some(small))
+        } else {
+            (self.source.thumbnail(ask), None)
+        };
         cx.spawn(async move |this, cx| {
+            // Without one, that ends with the answer.
+            if let Some(small) = small
+                && let Ok(small) = small.recv().await
+            {
+                let small = decoded(Ok(small), cx).await;
+                this.update(cx, |this, cx| this.came_early(&key, seq, square, small, cx))
+                    .ok();
+            }
             let answer = decoded(running.await, cx).await;
             this.update(cx, |this, cx| this.answered(key, seq, square, answer, cx))
                 .ok();
@@ -877,7 +902,7 @@ impl Thumbnails {
                 self.take_back([&key]);
                 self.draw(key, &want, cx);
             }
-            _ => self.ask_source(key, ask, square, cx),
+            _ => self.ask_source(key, ask, square, false, cx),
         }
     }
 
@@ -903,6 +928,24 @@ impl Thumbnails {
             .ok();
         })
         .detach();
+    }
+
+    /// The `small` picture in a photo is there, which the request `seq` is still out for.
+    fn came_early(&mut self, key: &Key, seq: u32, square: f32, small: Answer, cx: &mut Context<Self>) {
+        let is_wanted = self.wanted.get(key).is_some_and(|request| request.seq == seq);
+        let Ok((header, Some(image))) = small else {
+            return;
+        };
+        if !is_wanted || self.held.contains(key) {
+            return;
+        }
+        self.hold(key.clone(), Some(image), header.shows, square, false);
+        if let Some(held) = self.held.get_mut(key) {
+            held.is_old = true;
+        }
+        self.evict();
+        self.rest_later(cx);
+        self.arrived(cx);
     }
 
     fn answered(&mut self, key: Key, seq: u32, square: f32, answer: Answer, cx: &mut Context<Self>) {
@@ -973,9 +1016,16 @@ impl Thumbnails {
         let is_sheet = image.as_deref().is_some_and(is_sheet);
         let bytes = (px.0 as usize).saturating_mul(px.1 as usize).saturating_mul(4);
         let cost = if bytes == 0 { NONE_COST } else { bytes };
-        // The file's first picture fades in over its icon; one that replaces another size's doesn't.
+        // The file's first picture fades in over its icon; one that replaces another size's doesn't. One that takes the place
+        // of a small one goes on with that.
         let pictured = image.is_some() || shows == Shows::Folder;
-        let since = (pictured && !self.latest.contains(&key.path)).then(Instant::now);
+        let before = self.held.get(&key).and_then(|small| small.since);
+        let since = if self.latest.contains(&key.path) {
+            before
+        } else {
+            Some(Instant::now())
+        };
+        let since = since.filter(|_| pictured);
         if pictured {
             self.latest.insert(key.path.clone(), Latest { key: key.clone() });
         }

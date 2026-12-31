@@ -330,6 +330,7 @@ impl Sources {
                         cached_only: false,
                         lane: "preview".to_string(),
                         seq: 0,
+                        early: None,
                     };
                     Ok::<_, ThumbnailError>(glint_core::thumbs::thumbnail(state, ask).await?)
                 }))

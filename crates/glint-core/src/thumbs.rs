@@ -6,7 +6,11 @@
 //! 2. Making: for those Windows hasn't seen yet (or has only at a smaller size), the file type's thumbnail handler
 //!    decodes the file (20–35 ms for a photo), on lower-priority threads; Windows caches the result for next time.
 //!
-//! Both run on worker threads of their own (each a COM apartment), never on the UI thread or the async runtime. An EPS
+//! All of a large photo has to be read for that, which takes a hard disk a tenth of a second. So the small picture that its
+//! camera saved at its beginning is shown between the two ([`Ask::early`]), and those of all photos on the screen are
+//! read before the first whole one.
+//!
+//! All of it runs on worker threads of their own (each a COM apartment), never on the UI thread or the async runtime. An EPS
 //! drawing without a picture in it is drawn by stet, if it is installed ([`crate::postscript`]): a few more threads wait
 //! for that, so that nothing else does.
 //!
@@ -16,13 +20,16 @@
 
 use crate::host::State;
 use crate::host::async_runtime::{JoinError, Sender, channel, spawn_blocking};
+use crate::host::ipc::Channel;
 use glint_model::file_types;
 use glint_model::grid::LARGEST_THUMB;
+use glint_model::num::nearest_f32;
 use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
 use std::ffi::OsStr;
 use std::num::NonZero;
 use std::path::Path;
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, Once, PoisonError};
+use std::time::Instant;
 
 /// Where a thumbnail came from: Glint's memory of it, Windows' cache, or made from the file just now.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -163,6 +170,8 @@ impl Thumb {
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 enum Phase {
     Lookup,
+    /// The small picture in a photo is read, for those who wait to see it until the thumbnail is made.
+    Glance,
     Make,
     /// Only stet can draw it.
     Draw,
@@ -184,7 +193,25 @@ struct Waiter<R> {
     seq: u32,
     /// A prefetch: asked for ahead of need, served last (see [`Queue::next`]).
     ahead: bool,
+    /// The small picture in the photo is still to be shown to it first. Never a prefetch.
+    glances: bool,
     reply: R,
+}
+
+/// Where the thumbnail of a video is made.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum Place {
+    /// In the process that Windows has for thumbnail handlers.
+    Apart,
+    /// In this one, by a codec pack's handler.
+    Here,
+}
+
+/// How many videos' thumbnails are being made in a [`Place`], and how many may be at once ([`videos_at_once`]).
+#[derive(Clone, Copy, Debug)]
+struct Turns {
+    taken: usize,
+    most: usize,
 }
 
 struct Job<R> {
@@ -198,11 +225,11 @@ struct Job<R> {
     /// Only prefetches wait for it: it is in a lane behind the real ones, until someone really asks.
     ahead: bool,
     waiters: Vec<Waiter<R>>,
-    /// The smaller one Windows has cached, while a thumbnail at the size asked is made: the answer if
+    /// The smaller one Windows has cached or the photo has in it, while a thumbnail at the size asked is made: the answer if
     /// that fails.
-    smaller: Option<Thumb>,
-    /// It is a video's, of which only `Queue::video_cap` are made at once.
-    is_video: bool,
+    smaller: Option<Arc<Thumb>>,
+    /// Where it is made, if it is a video's. Only a few of them are at once.
+    video: Option<Place>,
 }
 
 /// What a worker found.
@@ -245,6 +272,20 @@ struct Task {
     path: String,
     size: u32,
     phase: Phase,
+    is_video: bool,
+}
+
+impl Task {
+    /// The job of `key` for a worker.
+    fn of<R>(key: Key, job: &Job<R>) -> Self {
+        Task {
+            path: job.path.clone(),
+            size: job.size,
+            key,
+            phase: job.phase,
+            is_video: job.video.is_some(),
+        }
+    }
 }
 
 /// Thumbnails kept in memory, the least recently used dropped first once over budget.
@@ -320,6 +361,8 @@ impl Memory {
 struct Queue<R> {
     jobs: HashMap<Key, Job<R>>,
     lookups: VecDeque<Key>,
+    /// The photos in which the small picture is read next. Nothing is read of one ahead of need.
+    glances: VecDeque<Key>,
     makes: VecDeque<Key>,
     /// The prefetch lane: lookups, then makes, behind everything above.
     ahead_lookups: VecDeque<Key>,
@@ -329,9 +372,8 @@ struct Queue<R> {
     /// How many prefetches are being made at once at the most, so that real requests find a free thread.
     ahead_cap: usize,
     ahead_making: usize,
-    /// How many videos' are being made at once at the most ([`videos_at_once`]).
-    video_cap: usize,
-    videos_making: usize,
+    /// The videos' that are made apart, and here.
+    video_turns: [Turns; 2],
     memory: Memory,
 }
 
@@ -340,29 +382,36 @@ impl<R> Queue<R> {
         Queue {
             jobs: HashMap::new(),
             lookups: VecDeque::new(),
+            glances: VecDeque::new(),
             makes: VecDeque::new(),
             ahead_lookups: VecDeque::new(),
             ahead_makes: VecDeque::new(),
             draws: VecDeque::new(),
             ahead_cap: 1,
             ahead_making: 0,
-            video_cap: 1,
-            videos_making: 0,
+            video_turns: [Turns { taken: 0, most: 1 }; 2],
             memory: Memory::new(budget),
         }
     }
 
     /// Adds a waiter for `key`: to the job for it if there's one (several panes can show one
     /// folder), otherwise as a new lookup (in the prefetch lane for a prefetch). A real request for a
-    /// job that only prefetches wait for promotes it to the real lanes.
+    /// job that only prefetches wait for promotes it to the real lanes. One that is to see the small picture in a photo
+    /// has that read first, unless a worker has the photo already.
     fn want(&mut self, key: Key, path: String, cached_only: bool, waiter: Waiter<R>) {
         if let Some(job) = self.jobs.get_mut(&key) {
             job.cached_only &= cached_only;
-            if job.ahead && !waiter.ahead {
-                job.ahead = false;
-                if job.run == Run::Idle {
+            let is_promoted = job.ahead && !waiter.ahead;
+            job.ahead &= waiter.ahead;
+            if job.run == Run::Idle {
+                let glances = waiter.glances && job.phase == Phase::Make;
+                if glances {
+                    job.phase = Phase::Glance;
+                }
+                if glances || is_promoted {
                     match job.phase {
                         Phase::Lookup => self.lookups.push_back(key),
+                        Phase::Glance => self.glances.push_back(key),
                         Phase::Make => self.makes.push_back(key),
                         Phase::Draw => self.draws.push_back(key),
                     }
@@ -391,26 +440,34 @@ impl<R> Queue<R> {
                 ahead,
                 waiters: vec![waiter],
                 smaller: None,
-                is_video,
+                video: is_video.then_some(Place::Apart),
             },
         );
     }
 
-    /// Takes out the oldest thumbnail to make, or to make ahead of need. While `video_cap` videos' are being made, the
-    /// others' keep their places, and what comes after them goes first.
+    /// The video of `key` is one that a handler in this process makes the thumbnail of.
+    fn is_made_here(&mut self, key: &Key) {
+        if let Some(job) = self.jobs.get_mut(key) {
+            job.video = Some(Place::Here);
+        }
+    }
+
+    /// Takes out the oldest thumbnail to make, or to make ahead of need. While as many videos' are being made as may be at
+    /// once, the others' keep their places, and what comes after them goes first.
     fn take_one_to_make(&mut self, ahead: bool) -> Option<Key> {
         let lane = if ahead { &mut self.ahead_makes } else { &mut self.makes };
-        if self.videos_making < self.video_cap {
-            return lane.pop_front();
-        }
-        let is_video = |key| self.jobs.get(key).is_some_and(|job| job.is_video);
-        let at = lane.iter().position(|key| !is_video(key))?;
+        let has_a_turn = |key| {
+            let video = self.jobs.get(key).and_then(|job| job.video);
+            let turns = video.map(|place| self.video_turns[place as usize]);
+            turns.is_none_or(|turns| turns.taken < turns.most)
+        };
+        let at = lane.iter().position(has_a_turn)?;
         lane.remove(at)
     }
 
-    /// The oldest lookup, or for a thread that makes thumbnails (`makes`), the oldest one to make
-    /// once no lookup waits; prefetches come after all of those (lookups first), and no more than
-    /// `ahead_cap` of them are made at once. Requests dropped meanwhile are skipped.
+    /// The oldest lookup, or else the oldest photo with a small picture to read, or for a thread that makes thumbnails
+    /// (`makes`), the oldest one to make once none of these waits; prefetches come after all of those (lookups first),
+    /// and no more than `ahead_cap` of them are made at once. Requests dropped meanwhile are skipped.
     fn next(&mut self, makes: bool) -> Option<Task> {
         loop {
             let may_make_ahead = makes && self.ahead_making < self.ahead_cap;
@@ -418,6 +475,7 @@ impl<R> Queue<R> {
                 .lookups
                 .pop_front()
                 .map(|key| (key, Phase::Lookup, false))
+                .or_else(|| self.glances.pop_front().map(|key| (key, Phase::Glance, false)))
                 .or_else(|| {
                     makes
                         .then(|| self.take_one_to_make(false))
@@ -442,15 +500,10 @@ impl<R> Queue<R> {
                 } else {
                     Run::Running
                 };
-                if job.is_video && phase == Phase::Make {
-                    self.videos_making += 1;
+                if let Some(place) = job.video.filter(|_| phase == Phase::Make) {
+                    self.video_turns[place as usize].taken += 1;
                 }
-                return Some(Task {
-                    path: job.path.clone(),
-                    size: job.size,
-                    key,
-                    phase,
-                });
+                return Some(Task::of(key, job));
             }
         }
     }
@@ -465,12 +518,7 @@ impl<R> Queue<R> {
                 .filter(|job| job.run == Run::Idle && job.phase == Phase::Draw)
             {
                 job.run = Run::Running;
-                return Some(Task {
-                    path: job.path.clone(),
-                    size: job.size,
-                    key,
-                    phase: Phase::Draw,
-                });
+                return Some(Task::of(key, job));
             }
         }
     }
@@ -482,6 +530,30 @@ impl<R> Queue<R> {
             .is_some_and(|job| job.waiters.iter().any(|waiter| !waiter.ahead))
     }
 
+    /// Records that the `small` picture in the photo of `key` was read, or that there is none. The photo goes on to be made.
+    /// Returns who gets to see it.
+    fn has_glanced(&mut self, key: &Key, small: Option<&Arc<Thumb>>) -> Vec<R>
+    where
+        R: Clone,
+    {
+        let Some(job) = self.jobs.get_mut(key) else {
+            return Vec::new();
+        };
+        if job.waiters.is_empty() {
+            self.jobs.remove(key);
+            return Vec::new();
+        }
+        (job.run, job.phase) = (Run::Idle, Phase::Make);
+        job.smaller = job.smaller.take().or_else(|| small.cloned());
+        self.makes.push_back(key.clone());
+        let glancing = job.waiters.iter_mut().filter(|waiter| waiter.glances);
+        let shown = glancing.map(|waiter| {
+            waiter.glances = false;
+            waiter.reply.clone()
+        });
+        shown.collect()
+    }
+
     /// Records what a worker found for `key`. Returns the answer and who gets it, or None when the job
     /// goes on to be made or drawn (or nobody waits any more).
     fn finish(&mut self, key: &Key, outcome: Outcome) -> Option<(Arc<Thumb>, Vec<R>)> {
@@ -490,22 +562,26 @@ impl<R> Queue<R> {
         if std::mem::replace(&mut job.run, Run::Idle) == Run::MakingAhead {
             self.ahead_making = self.ahead_making.saturating_sub(1);
         }
-        if job.is_video && job.phase == Phase::Make {
-            self.videos_making = self.videos_making.saturating_sub(1);
+        if let Some(place) = job.video.filter(|_| job.phase == Phase::Make) {
+            let turns = &mut self.video_turns[place as usize];
+            turns.taken = turns.taken.saturating_sub(1);
         }
         if matches!(outcome, Outcome::NotCached | Outcome::Smaller { .. })
             && !job.cached_only
             && !job.waiters.is_empty()
         {
             if let Outcome::Smaller { pixels, ms } = outcome {
-                job.smaller = Some(Thumb::found(pixels, ThumbFrom::Cache, ms));
+                job.smaller = Some(Arc::new(Thumb::found(pixels, ThumbFrom::Cache, ms)));
             }
-            job.phase = Phase::Make;
-            if job.ahead {
-                self.ahead_makes.push_back(key.clone());
+            let lane;
+            (job.phase, lane) = if job.waiters.iter().any(|waiter| waiter.glances) {
+                (Phase::Glance, &mut self.glances)
+            } else if job.ahead {
+                (Phase::Make, &mut self.ahead_makes)
             } else {
-                self.makes.push_back(key.clone());
-            }
+                (Phase::Make, &mut self.makes)
+            };
+            lane.push_back(key.clone());
             return None;
         }
         // A drawing stopped for want of anyone waiting may be asked for again by now.
@@ -549,12 +625,12 @@ impl<R> Queue<R> {
             Outcome::Smaller { pixels, ms } => Arc::new(Thumb::found(pixels, ThumbFrom::Cache, ms)),
             Outcome::NotCached => Thumb::none(false),
             // Nothing is drawn for a prefetch: it is asked for again once it is shown.
-            Outcome::Undrawn | Outcome::Stopped => job.smaller.take().map_or_else(|| Thumb::none(false), Arc::new),
+            Outcome::Undrawn | Outcome::Stopped => job.smaller.take().unwrap_or_else(|| Thumb::none(false)),
             // That isn't remembered, for the file to be looked at again when stet is there.
-            Outcome::NeedsStet => job.smaller.take().map_or_else(|| Thumb::none(true), Arc::new),
-            // Making a bigger one failed: the smaller one Windows has will do (kept unless it may work later).
+            Outcome::NeedsStet => job.smaller.take().unwrap_or_else(|| Thumb::none(true)),
+            // Making a bigger one failed: the smaller one there is will do (kept unless it may work later).
             Outcome::Nothing { lasting } => {
-                let thumb = job.smaller.take().map_or_else(|| Thumb::none(lasting), Arc::new);
+                let thumb = job.smaller.take().unwrap_or_else(|| Thumb::none(lasting));
                 if lasting {
                     self.memory.put(key.clone(), thumb.clone());
                 }
@@ -611,7 +687,13 @@ impl<R> Queue<R> {
     }
 }
 
-type Reply = Sender<Arc<Thumb>>;
+/// Where the answer to a request goes.
+#[derive(Clone)]
+struct Reply {
+    thumb: Sender<Arc<Thumb>>,
+    /// Where the small picture in a photo goes before that.
+    early: Option<Channel<Thumbnail>>,
+}
 
 struct Shared {
     queue: Mutex<Queue<Reply>>,
@@ -638,7 +720,9 @@ impl Default for Thumbs {
         let mut queue = Queue::new(MEMORY_BUDGET);
         // Prefetches take half the threads that make thumbnails at the most.
         queue.ahead_cap = (workers().1 / 2).max(1);
-        queue.video_cap = videos_at_once();
+        for place in [Place::Apart, Place::Here] {
+            queue.video_turns[place as usize].most = videos_at_once(place, cores());
+        }
         Thumbs(Arc::new(Shared {
             queue: Mutex::new(queue),
             work: Condvar::new(),
@@ -674,11 +758,15 @@ fn workers() -> (usize, usize) {
     (2, (cores() / 2).clamp(2, 8))
 }
 
-/// How many videos' thumbnails are made at once. Windows makes them one after the other in a process of its own, and gives
-/// some up of more than three that wait there. A codec pack's handler can run in this process instead, with threads for
-/// all of the cores and some hundred megabytes for each video.
-fn videos_at_once() -> usize {
-    (cores() / 8).clamp(1, 2)
+/// How many videos' thumbnails are made at once in a `place`, on a PC with so many `cores`. Windows makes them one after the
+/// other in its process for them, and gives some up of more than three that wait there. A codec pack's handler has threads
+/// for all of the cores for each video and some hundred megabytes, but it waits for most of the time: four are made in two
+/// thirds of the time that two at once take, and more are hardly sooner.
+fn videos_at_once(place: Place, cores: usize) -> usize {
+    match place {
+        Place::Apart => (cores / 8).clamp(1, 2),
+        Place::Here => (cores / 4).clamp(1, 4),
+    }
 }
 
 /// How many threads this PC runs at once.
@@ -742,7 +830,7 @@ fn settle(shared: &Arc<Shared>, key: &Key, find: impl FnOnce() -> Outcome) {
     match answer {
         Some((thumb, replies)) => {
             for reply in replies {
-                let _ = reply.try_send(thumb.clone());
+                let _ = reply.thumb.try_send(thumb.clone());
             }
         }
         None if for_stet => {
@@ -751,6 +839,24 @@ fn settle(shared: &Arc<Shared>, key: &Key, find: impl FnOnce() -> Outcome) {
         }
         // On to a single thread that makes thumbnails (never waking lookup-only threads).
         None => shared.makers.notify_one(),
+    }
+}
+
+/// Reads the small picture in the photo of `task` for those who are to see it first, and leaves the photo to the threads that
+/// make thumbnails.
+fn glance(shared: &Shared, task: &Task) {
+    let started = Instant::now();
+    // As in `settle`, a bug here mustn't leave the job running for good.
+    let read = std::panic::catch_unwind(|| jpeg::at_a_glance(Path::new(&task.path), task.size));
+    let ms = nearest_f32(started.elapsed().as_secs_f64() * 1000.0);
+    let small = read.ok().flatten();
+    let small = small.map(|pixels| Arc::new(Thumb::found(pixels, ThumbFrom::Made, ms)));
+    let replies = shared.lock().has_glanced(&task.key, small.as_ref());
+    shared.makers.notify_one();
+    if let Some(small) = small {
+        for early in replies.into_iter().filter_map(|reply| reply.early) {
+            let _ = early.send(small.answer(small.source));
+        }
     }
 }
 
@@ -770,9 +876,16 @@ fn work(shared: &Arc<Shared>, makes: bool, warms: bool) -> ! {
                 queue = woken.wait(queue).unwrap_or_else(PoisonError::into_inner);
             }
         };
-        settle(shared, &task.key, || {
-            win::outcome(Path::new(&task.path), task.size, task.phase == Phase::Lookup)
-        });
+        let path = Path::new(&task.path);
+        let is_lookup = task.phase == Phase::Lookup;
+        if is_lookup && task.is_video && win::makes_videos_here(path) {
+            shared.lock().is_made_here(&task.key);
+        }
+        if task.phase == Phase::Glance {
+            glance(shared, &task);
+        } else {
+            settle(shared, &task.key, || win::outcome(path, task.size, is_lookup));
+        }
     }
 }
 
@@ -817,6 +930,21 @@ pub struct Ask {
     pub lane: String,
     /// The request's number within `lane`.
     pub seq: u32,
+    /// Where the small picture that a photo has in it goes, if the thumbnail has to be made: as large as that will be, to be
+    /// shown until it is there. It is for photos that [`can_come_early`] tells, and not read for a prefetch.
+    pub early: Option<Channel<Thumbnail>>,
+}
+
+/// Whether the file at `path`, with so many `bytes`, can be a photo whose small picture is worth showing while its thumbnail
+/// of this `size` is made ([`Ask::early`]).
+#[must_use]
+pub fn can_come_early(path: &str, bytes: u64, size: u32) -> bool {
+    /// A smaller photo is read as soon as its beginning.
+    const LEAST: u64 = 1 << 20;
+    /// Windows makes a smaller thumbnail of the same picture itself. In one that is more than four times as large as the
+    /// 160 pixels that the picture has, it can't be told any more what it shows.
+    const SIZES: std::ops::RangeInclusive<u32> = 97..=640;
+    bytes >= LEAST && SIZES.contains(&size) && jpeg::is_called_one(Path::new(path))
 }
 
 /// Queues a thumbnail request and waits for its answer.
@@ -834,6 +962,7 @@ async fn request(state: State<'_, Thumbs>, ask: Ask, ahead: bool) -> Result<Thum
         cached_only,
         lane,
         seq,
+        early,
     } = ask;
     let key = Key::of(&path, size, modified, bytes);
     // A file in an archive: the thumbnail is made of a temp copy of it (extracted once, within a
@@ -867,7 +996,7 @@ async fn request(state: State<'_, Thumbs>, ask: Ask, ahead: bool) -> Result<Thum
         if let Some(thumb) = queue.memory.get(&key) {
             return Ok(thumb.answer(ThumbFrom::Memory));
         }
-        let (reply, answer) = channel(1);
+        let (thumb, answer) = channel(1);
         queue.want(
             key,
             path,
@@ -876,7 +1005,8 @@ async fn request(state: State<'_, Thumbs>, ask: Ask, ahead: bool) -> Result<Thum
                 lane,
                 seq,
                 ahead,
-                reply,
+                glances: early.is_some() && !ahead,
+                reply: Reply { thumb, early },
             },
         );
         answer

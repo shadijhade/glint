@@ -2,6 +2,7 @@ use super::*;
 use crate::explorer::fake::{FakeDisk, file, folder};
 use crate::testing::pictures::gzip;
 use crate::testing::{self, Host, Scratch};
+use glint_core::host::ipc::Channel;
 use glint_model::store::WindowsIcons;
 use glint_model::style::{Color, Drawing, Drawings, Style};
 use std::cell::RefCell;
@@ -54,6 +55,10 @@ pub(crate) struct Fake {
     pub cancels_all: std::cell::Cell<bool>,
     /// Prefetches are never served (a service without the prefetch lane: the grid as it was).
     pub ignores_ahead: std::cell::Cell<bool>,
+    /// The small pictures in photos.
+    pub small: RefCell<HashMap<String, Thumbnail>>,
+    /// The files whose small picture was asked for.
+    pub asked_early: RefCell<Vec<String>>,
     /// The lanes whose prefetches were dropped.
     pub cancelled_ahead: RefCell<Vec<String>>,
     /// How many times it was told to let go of what nobody asked for.
@@ -76,6 +81,14 @@ impl ThumbSource for Rc<Fake> {
             }
             Ok(answer.unwrap_or_else(|| none(true)))
         })
+    }
+
+    fn thumbnail_after(&self, ask: Ask, early: Channel<Thumbnail>) -> Fut<Result<Thumbnail, CallError>> {
+        self.asked_early.borrow_mut().push(ask.path.clone());
+        if let Some(small) = self.small.borrow().get(&ask.path) {
+            early.send(small.clone()).expect("the service listens");
+        }
+        self.thumbnail(ask)
     }
 
     fn cancel(&self, lane: &str, paths: Option<Vec<String>>, up_to: u32) {
@@ -515,6 +528,83 @@ fn asked_once_answered_decoded_and_drawn_instead_of_the_icon(cx: &mut TestAppCon
     assert_eq!(fake.asked.borrow().len(), 1);
     assert_eq!(fake.asked.borrow()[0].lane, "tab1");
     assert_eq!(fake.asked.borrow()[0].size, 96);
+}
+
+/// Issue #163: all of a photo is read for its thumbnail, which takes a hard disk a while.
+#[gpui_kit::test]
+fn a_photo_is_shown_by_its_small_picture_until_its_thumbnail_is_there(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let fake = Rc::new(Fake::default());
+    let path = "C:\\x\\a.jpg";
+    let picture = |blue: u8| answer(96, 64, [blue, 2, 3, 255], true, Origin::Made);
+    fake.small.borrow_mut().insert(path.into(), picture(10));
+    fake.answers.borrow_mut().insert(path.into(), picture(20));
+    fake.held_back.borrow_mut().insert(path.into());
+    let (mut visual, service) = service(cx, &fake);
+    let entry = file("C:\\x", "a.jpg", 9 << 20, 1);
+    let photo = Want::for_entry(&entry, 128., 1.).expect("it can have a thumbnail");
+    let blue = |cx: &VisualTestContext| match service.read_with(cx, |t, _| t.look(&entry, 128., 1.)) {
+        Look::Picture(drawn) => drawn.image.as_bytes(0).map(|pixels| pixels[0]),
+        _ => None,
+    };
+    let show = |wants: Vec<Want>, cx: &mut VisualTestContext| {
+        service.update(cx, |t, cx| t.show(EntityId::from(3u64), "tab1", wants, cx));
+    };
+    service.update(&mut visual, |t, cx| t.time("tab1", "scope", cx));
+    show(vec![photo.clone()], &mut visual);
+    settle(&mut visual, |cx| blue(cx) == Some(10));
+    // It is no answer: the thumbnail is still to come.
+    let run = service
+        .read_with(&visual, |t, _| t.run("tab1").cloned())
+        .expect("it is timed");
+    assert_eq!((run.pending, run.found), (1, 0));
+    show(vec![photo.clone()], &mut visual);
+    assert_eq!(fake.asked.borrow().len(), 1);
+    // Scrolled away before it came, and back: only the thumbnail is missing.
+    show(Vec::new(), &mut visual);
+    fake.held_back.borrow_mut().clear();
+    show(vec![photo.clone()], &mut visual);
+    assert_eq!(blue(&visual), Some(10));
+    settle(&mut visual, |cx| blue(cx) == Some(20));
+    show(Vec::new(), &mut visual);
+    show(vec![photo], &mut visual);
+    assert_eq!((fake.asked.borrow().len(), fake.asked_early.borrow().len()), (2, 1));
+}
+
+#[gpui_kit::test]
+fn a_small_picture_is_only_asked_for_where_a_large_photo_has_none(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let fake = Rc::new(Fake::default());
+    let (mut visual, service) = service(cx, &fake);
+    let photo = |name: &str, bytes: u64, square: f32| {
+        Want::for_entry(&file("C:\\x", name, bytes, 1), square, 1.).expect("it can have a thumbnail")
+    };
+    let large = |square| photo("a.jpg", 9 << 20, square);
+    fake.answers
+        .borrow_mut()
+        .insert(large(128.).path, answer(96, 64, [1, 2, 3, 255], true, Origin::Cache));
+    let online = Want {
+        cached_only: true,
+        is_here: false,
+        ..photo("online.jpg", 9 << 20, 128.)
+    };
+    let others = [
+        photo("little.jpg", 9 << 10, 128.),
+        photo("drawn.png", 9 << 20, 128.),
+        online,
+    ];
+    let show = |wants: Vec<Want>, cx: &mut VisualTestContext| {
+        service.update(cx, |t, cx| t.show(EntityId::from(3u64), "tab1", wants, cx));
+        settle(cx, |cx| service.read_with(cx, |t, _| t.pending_count() == 0));
+    };
+    service.update(&mut visual, |t, cx| {
+        t.prefetch("tab1", vec![photo("ahead.jpg", 9 << 20, 128.)], cx);
+    });
+    show([vec![large(128.)], others.to_vec()].concat(), &mut visual);
+    // The picture of this size stands in for the larger one.
+    show(vec![large(256.)], &mut visual);
+    assert_eq!(fake.asked.borrow().len(), 6);
+    assert_eq!(*fake.asked_early.borrow(), ["C:\\x\\a.jpg"]);
 }
 
 /// The core makes them in the order they are asked for, so the top of the view has its pictures first, whatever the
