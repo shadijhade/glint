@@ -247,7 +247,7 @@ impl Page {
             Page::Preview => &["preview", "quick-look", "properties"],
             Page::Copying => &["copying", "deleting", "archives"],
             Page::Labels => &["labels", "label-signs", "marks"],
-            Page::Menu => &["context-menu", "plugins", "quick-names"],
+            Page::Menu => &["context-menu", "windows-menu", "plugins", "quick-names"],
             Page::Shortcuts => &["shortcuts"],
             Page::History => &["history"],
             Page::Cleanup => &["cleanup"],
@@ -1243,6 +1243,11 @@ pub const SEARCH: &[Entry] = &[
         Page::Menu,
         glint_model::english!("Right-click menu"),
         "context menu custom commands add a command program open with terminal prompt powershell",
+    ),
+    entry(
+        Page::Menu,
+        glint_model::english!("Open Windows' menu on a right-click"),
+        "context menu native classic default file explorer shift show more options 7-zip winrar shell",
     ),
     entry(
         Page::Menu,

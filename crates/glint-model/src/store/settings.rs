@@ -376,6 +376,8 @@ pub struct Settings {
     pub quick_look: QuickLookSettings,
     /// What Properties open.
     pub properties: PropertiesSettings,
+    /// Which menu a right-click opens.
+    pub right_click: RightClickSettings,
     /// What previews show of videos.
     pub videos: VideoSettings,
     /// How the two panes look side by side.
@@ -569,6 +571,14 @@ pub struct QuickLookSettings {
 pub struct PropertiesSettings {
     /// Whether it is Glint's own window, on by default. Otherwise it is Windows'.
     pub own_window: bool,
+}
+
+/// Which menu a right-click opens in the list and the grid.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct RightClickSettings {
+    /// Whether it is Windows' own, where Windows has one, and Glint's with Shift held; off by default, which is the other
+    /// way around.
+    pub windows_first: bool,
 }
 
 /// What previews show of videos.
@@ -912,6 +922,7 @@ const BY_NAME: Sort = Sort {
 };
 
 impl Default for Settings {
+    #[expect(clippy::too_many_lines, reason = "one line for each setting")]
     fn default() -> Self {
         let strings = |items: &[&str]| items.iter().map(|s| (*s).to_string()).collect::<Vec<String>>();
         Settings {
@@ -981,6 +992,7 @@ impl Default for Settings {
             archives: ArchiveSettings::default(),
             quick_look: QuickLookSettings { plays: true },
             properties: PropertiesSettings { own_window: true },
+            right_click: RightClickSettings::default(),
             videos: VideoSettings::default(),
             panes: PanesSettings::default(),
             tabs: TabSettings::default(),
@@ -1123,6 +1135,7 @@ impl Settings {
             self.list.stripes,
             !self.quick_look.plays,
             !self.properties.own_window,
+            self.right_click.windows_first,
             self.videos.covers,
             self.panes.paths,
             self.tabs.new_in_front,
@@ -1301,6 +1314,7 @@ impl Serialize for Settings {
         out.serialize_field("previewDetailsOpen", &self.strip.details_open)?;
         out.serialize_field("previewLabelsOpen", &self.strip.labels_open)?;
         write_chosen(&mut out, "customCommands", &self.custom_commands)?;
+        write_chosen(&mut out, "windowsMenuFirst", &self.right_click.windows_first)?;
         out.end()
     }
 }
@@ -1484,4 +1498,5 @@ lenient_deserialize!(Settings {
     "previewDetailsOpen" => strip.details_open,
     "previewLabelsOpen" => strip.labels_open,
     "customCommands" => custom_commands with read_commands,
+    "windowsMenuFirst" => right_click.windows_first,
 });

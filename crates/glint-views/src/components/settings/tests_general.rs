@@ -584,6 +584,19 @@ fn the_switch_for_glints_own_properties(cx: &mut TestAppContext) {
     assert!(!settings(&mut visual).properties.own_window);
 }
 
+#[gpui_kit::test]
+fn the_switch_for_windows_menu_on_a_right_click(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (mut visual, _) = open_settings(cx, &Arc::new(Fake::new()), None);
+    go_to(&mut visual, "windows-menu");
+    let switch = testing::by_id(&mut visual, "settings-switch-windows-menu-first");
+    let label = "Open Windows' menu on a right-click";
+    assert_eq!((switch.role(), switch.label()), (Some(Role::Switch), Some(label)));
+    assert!(!settings(&mut visual).right_click.windows_first);
+    click(&mut visual, "settings-switch-windows-menu-first");
+    assert!(settings(&mut visual).right_click.windows_first);
+}
+
 /// Bug: the error of a picker that failed was dropped, so a Browse button seemed to do nothing.
 #[gpui_kit::test]
 fn a_browse_whose_picker_fails_says_why_and_changes_nothing(cx: &mut TestAppContext) {

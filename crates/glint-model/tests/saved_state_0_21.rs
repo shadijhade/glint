@@ -17,10 +17,10 @@ use glint_model::store::{
     CompareSettings, FileOpSettings, FolderSettings, FolderView, FontSize, ForGoodSettings, GridSettings,
     HiddenSettings, HistoryItem, InterfaceSize, ListSettings, MarkSettings, MatchOptions, Mode, NamingSettings,
     OrderedMap, PanesSettings, PinnedSettings, PreviewPlace, PreviewSettings, PropertiesSettings, QuickLookSettings,
-    RailSettings, RecentSettings, RemoteConnection, SavedSearch, SearchOptions, Session, SessionPane, Settings,
-    SidebarSettings, StartFolder, StartupSettings, StatusSettings, StripSettings, TabScroll, TabSettings,
-    TextSearchSettings, TextWeight, Theme, ThisPcSettings, TitleBarSettings, TransferSettings, TraySettings,
-    TreeSettings, VideoSettings, ViewMode, WindowsIcons, Workspace, parse_persisted, persisted_json,
+    RailSettings, RecentSettings, RemoteConnection, RightClickSettings, SavedSearch, SearchOptions, Session,
+    SessionPane, Settings, SidebarSettings, StartFolder, StartupSettings, StatusSettings, StripSettings, TabScroll,
+    TabSettings, TextSearchSettings, TextWeight, Theme, ThisPcSettings, TitleBarSettings, TransferSettings,
+    TraySettings, TreeSettings, VideoSettings, ViewMode, WindowsIcons, Workspace, parse_persisted, persisted_json,
 };
 use glint_model::{Location, Place};
 use serde::{Deserialize, Serialize};
@@ -218,6 +218,7 @@ fn expected() -> AppState {
             quick_look: QuickLookSettings { plays: true },
             // Newer than the file.
             properties: PropertiesSettings { own_window: true },
+            right_click: RightClickSettings::default(),
             videos: VideoSettings::default(),
             panes: PanesSettings::default(),
             tabs: TabSettings::default(),

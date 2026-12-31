@@ -308,6 +308,17 @@ fn fast_moves_and_glints_own_progress_stay_out_of_the_file_until_they_are_switch
 }
 
 #[test]
+fn windows_menu_on_a_right_click_is_off_and_kept_once_it_was_chosen() {
+    let mut state = AppState::default();
+    assert!(!state.settings.right_click.windows_first);
+    assert!(!persisted_json(&state).unwrap().contains("windowsMenuFirst"));
+    state.settings.right_click.windows_first = true;
+    let json = persisted_json(&state).unwrap();
+    assert!(json.contains(r#""windowsMenuFirst":true"#), "{json}");
+    assert_eq!(load_persisted(&json), state);
+}
+
+#[test]
 fn a_double_click_that_goes_up_is_off_and_kept_once_it_was_chosen() {
     let mut state = AppState::default();
     assert!(!state.settings.list.double_click_up);

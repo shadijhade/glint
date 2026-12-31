@@ -16301,6 +16301,23 @@ msgstr "חיפוש מיידי"
 
 #: crates/glint-views/src/components/settings/general.rs
 #: crates/glint-views/src/components/settings/pages.rs
+msgid "Open Windows' menu on a right-click"
+msgstr "פתח את תפריט Windows בלחיצה ימנית"
+
+#: crates/glint-views/src/components/settings/general.rs
+msgid ""
+"In the list and the grid, with Glint's menu on Shift+right-click. Where "
+"Windows has no menu, as inside an archive, Glint's still opens"
+msgstr ""
+"ברשימה וברשת, והתפריט של Glint נפתח ב-Shift+לחיצה ימנית. במקום שבו ל-Windows "
+"אין תפריט, כמו בתוך ארכיון, עדיין נפתח התפריט של Glint"
+
+#: crates/glint-views/src/components/settings/general.rs
+msgid "Windows' menu"
+msgstr "תפריט Windows"
+
+#: crates/glint-views/src/components/settings/general.rs
+#: crates/glint-views/src/components/settings/pages.rs
 #: crates/glint-views/src/components/settings/pattern.rs
 msgid "Quick renames"
 msgstr "שינויי שם מהירים"

@@ -17105,6 +17105,24 @@ msgstr "البحث الفوري"
 
 #: crates/glint-views/src/components/settings/general.rs
 #: crates/glint-views/src/components/settings/pages.rs
+msgid "Open Windows' menu on a right-click"
+msgstr "فتح قائمة Windows عند النقر بالزر الأيمن"
+
+#: crates/glint-views/src/components/settings/general.rs
+msgid ""
+"In the list and the grid, with Glint's menu on Shift+right-click. Where "
+"Windows has no menu, as inside an archive, Glint's still opens"
+msgstr ""
+"في عرض القائمة وعرض الشبكة، وتظهر قائمة Glint عند النقر بالزر الأيمن مع "
+"Shift. وحيث لا توجد قائمة لدى Windows، كما في داخل أرشيف، تظل قائمة Glint هي "
+"التي تُفتح"
+
+#: crates/glint-views/src/components/settings/general.rs
+msgid "Windows' menu"
+msgstr "قائمة Windows"
+
+#: crates/glint-views/src/components/settings/general.rs
+#: crates/glint-views/src/components/settings/pages.rs
 #: crates/glint-views/src/components/settings/pattern.rs
 msgid "Quick renames"
 msgstr "إعادة التسمية السريعة"

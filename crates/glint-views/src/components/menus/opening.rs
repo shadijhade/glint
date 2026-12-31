@@ -28,13 +28,19 @@ impl MenuHost {
         })
     }
 
+    /// Whether a right-click asks for Windows' own menu: with Shift held, as in File Explorer, or without it once
+    /// that was chosen in Settings (`RightClickSettings::windows_first`), and Shift then asks for Glint's.
+    fn wants_windows_menu(shift: bool, cx: &App) -> bool {
+        shift != state::settings(cx).right_click.windows_first
+    }
+
     /// The right-click on a row or on the empty part of the list or grid, or the menu key or Shift+F10 (from
     /// `FileListEvent::ContextMenu`; the grid passes its tile and position).
     ///
     /// `target` is the item pressed (selected already) or the one the keyboard is on; `at` is the pointer, or None
     /// for the keyboard. What is selected gets its menu (the item pressed alone when it isn't part of the
     /// selection); with nothing selected the folder's own menu shows. `shift` is Shift+right-click: Windows' own
-    /// menu at once, as in File Explorer, when it has these items or this folder.
+    /// menu at once, as in File Explorer, when it has these items or this folder (`wants_windows_menu`).
     pub fn open_list_menu(
         &mut self,
         pane: usize,
@@ -49,8 +55,8 @@ impl MenuHost {
         if chosen.is_empty() {
             return self.open_background_menu(pane, Some(at), shift, window, cx);
         }
-        // Shift+right-click: Windows' own menu at once.
-        if shift && shell_menu_fits(&chosen) {
+        // Windows' own menu at once.
+        if Self::wants_windows_menu(shift, cx) && shell_menu_fits(&chosen) {
             let items = Subject::chosen(chosen.iter().map(|e| e.path.clone()).collect());
             return self.show_windows_menu(items, at, window, cx);
         }
@@ -233,7 +239,8 @@ impl MenuHost {
     }
 
     /// The folder's own menu: right-click on the empty part of the list, the grid, or a folder with nothing
-    /// selected for the keyboard. With `shift` it is Windows' own for the folder's empty space.
+    /// selected for the keyboard. With `shift` it is Windows' own for the folder's empty space
+    /// (`wants_windows_menu`).
     ///
     /// For a real folder on a drive, its date is read off the UI thread first
     /// ([`crate::explorer::Explorer::folder_date`]): with it, the folder's own menu and its row in the parent's list
@@ -251,7 +258,7 @@ impl MenuHost {
     ) {
         let at = Self::anchor(at, window);
         let space = || folder::space_shown(try_explorer(cx)?.read(cx).pane_tab(pane)?);
-        if let Some(space) = shift.then(space).flatten() {
+        if let Some(space) = Self::wants_windows_menu(shift, cx).then(space).flatten() {
             return self.show_windows_menu(space, at, window, cx);
         }
         let dates = aware::try_shared(cx)
