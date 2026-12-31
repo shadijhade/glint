@@ -7,6 +7,7 @@
 
 use super::header::{HeaderPick, ROOM, is_fixed};
 use super::pointer::DRAG_AFTER;
+use super::sideways::Across;
 use super::{FileList, TabView, Track, layout};
 use crate::components::menus::{Entry, Node};
 use crate::components::sidebar::chip;
@@ -18,9 +19,15 @@ use glint_model::columns::{ColumnId, moved_to};
 
 /// A column that is dragged by its head (GPUI's drag payload).
 struct DraggedColumn {
-    id: ColumnId,
     /// What its head says.
     name: SharedString,
+    is: Dragged,
+}
+
+/// Which column that is.
+#[derive(Clone, Copy)]
+pub(super) struct Dragged {
+    id: ColumnId,
     /// The list it is a column of: another pane's columns are that pane's own.
     list: EntityId,
     /// The tab that the list showed then.
@@ -57,12 +64,12 @@ impl FileList {
         if is_fixed(view) {
             return head;
         }
-        let dragged = DraggedColumn {
+        let is = Dragged {
             id,
-            name,
             list: cx.entity_id(),
             tab: view.id,
         };
+        let dragged = DraggedColumn { name, is };
         head.drag_after(px(DRAG_AFTER)).on_drag(dragged, |dragged, _, _, cx| {
             cx.new(|_| ColumnChip(dragged.name.clone()))
         })
@@ -75,21 +82,22 @@ impl FileList {
     {
         header
             .on_drag_move(cx.listener(|this, event: &DragMoveEvent<DraggedColumn>, window, cx| {
-                let dragged = event.drag(cx);
-                let lands = this
-                    .lands_at(dragged, event.event.position.x, window, cx)
-                    .filter(|_| event.is_hovered);
+                let (dragged, x) = (event.drag(cx).is, event.event.position.x);
+                let lands = this.lands_at(dragged, x, window, cx).filter(|_| event.is_hovered);
+                if event.is_hovered {
+                    this.bring_columns(dragged, x, window, cx);
+                }
                 if this.lands != lands {
                     this.lands = lands;
                     cx.notify();
                 }
             }))
-            .on_drop(cx.listener(|this, dragged: &DraggedColumn, window, cx| this.let_go_of(dragged, window, cx)))
+            .on_drop(cx.listener(|this, dragged: &DraggedColumn, window, cx| this.let_go_of(dragged.is, window, cx)))
             .children(self.landing_line(t, cx))
     }
 
     /// Where `dragged` would land, let go of at `x`. None where it stands already, and for another list's column.
-    fn lands_at(&self, dragged: &DraggedColumn, x: Pixels, window: &Window, cx: &Context<Self>) -> Option<Lands> {
+    pub(super) fn lands_at(&self, dragged: Dragged, x: Pixels, window: &Window, cx: &Context<Self>) -> Option<Lands> {
         if dragged.list != cx.entity_id() || dragged.tab != self.frame.tab {
             return None;
         }
@@ -116,12 +124,22 @@ impl FileList {
         } else {
             area.right() - x
         };
-        let to = standing.at(f32::from(from_end));
+        // Where not all have room, some are past the end, and some behind the names. What is dropped on the names is first.
+        let across = self.frame.across;
+        let past_the_end = across.map_or(px(0.), Across::to_come);
+        let to = match across {
+            Some(across) if from_end > across.shown + px(room) => 0,
+            _ => standing.at(f32::from(from_end + past_the_end)),
+        };
         // It comes to stand after the one whose place it takes when it was before it.
         let before = if to > from { to + 1 } else { to };
         Some(Lands {
             to: *columns.get(to).filter(|_| to != from)?,
-            line: px(standing.line(before)),
+            line: {
+                let line = px(standing.line(before)) - past_the_end;
+                let begin = across.map_or(line, |across| across.shown + px(room / 2.));
+                line.min(begin).max(px(1.))
+            },
         })
     }
 
@@ -144,7 +162,7 @@ impl FileList {
     }
 
     /// `dragged` was let go of on the header: it goes where the line is.
-    fn let_go_of(&mut self, dragged: &DraggedColumn, window: &mut Window, cx: &mut Context<Self>) {
+    fn let_go_of(&mut self, dragged: Dragged, window: &mut Window, cx: &mut Context<Self>) {
         self.lands = None;
         cx.notify();
         let lands = self.lands_at(dragged, window.mouse_position().x, window, cx);

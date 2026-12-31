@@ -383,6 +383,21 @@ fn downloads_by_date_is_off_and_kept_once_it_was_chosen() {
 }
 
 #[test]
+fn columns_that_do_not_fit_are_left_out_until_they_are_kept() {
+    let mut state = AppState::default();
+    assert!(!state.settings.list.keep_columns);
+    let json = persisted_json(&state).unwrap();
+    assert!(!json.contains("keepColumns"), "{json}");
+    // The names' width counts only in such a list.
+    assert_eq!(state.settings.columns.name, None);
+    state.settings.list.keep_columns = true;
+    state.settings.columns.name = Some(240.);
+    let json = persisted_json(&state).unwrap();
+    assert!(json.contains(r#""keepColumns":true"#), "{json}");
+    assert_eq!(load_persisted(&json), state);
+}
+
+#[test]
 fn sizes_on_disk_are_off_and_kept_with_their_column_once_they_were_chosen() {
     let mut state = AppState::default();
     assert!(!state.settings.list.on_disk);

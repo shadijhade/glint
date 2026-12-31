@@ -144,6 +144,7 @@ impl SettingsView {
                 |s, v| s.list.group_downloads = v,
                 t,
             ),
+            Self::keep_columns(s, t),
             Self::flag(
                 "double-click-up",
                 t!("Double-click an empty part to go up"),
@@ -166,6 +167,20 @@ impl SettingsView {
             t,
         ));
         widgets::section("listing", t!("The list"), None, rows, t)
+    }
+
+    /// Whether the list scrolls sideways where its columns don't fit.
+    fn keep_columns(s: &Settings, t: &theme::Tokens) -> AnyElement {
+        Self::flag(
+            "keep-columns",
+            t!("Keep all columns"),
+            Some(t!(
+                "Where they don't fit, the list scrolls sideways past the names, with Shift and the wheel, the arrow keys or the bar at its foot. Off, a narrow list leaves columns out"
+            )),
+            s.list.keep_columns,
+            |s, v| s.list.keep_columns = v,
+            t,
+        )
     }
 
     /// What the list's rows show besides the names.

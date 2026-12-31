@@ -1006,6 +1006,11 @@ pub const SEARCH: &[Entry] = &[
     ),
     entry(
         Page::Files,
+        glint_model::english!("Keep all columns"),
+        "scroll sideways horizontal width list header narrow more hidden",
+    ),
+    entry(
+        Page::Files,
         glint_model::english!("Group Downloads by date"),
         "today yesterday week month sections headers collapse folder",
     ),

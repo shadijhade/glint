@@ -2,7 +2,8 @@
 //! right-click. A column is put elsewhere by its button too (`order.rs`).
 
 use super::order::{Moves, OpenedOn};
-use super::{Added, FileList, FileListEvent, Frame, Resize, Source, TabView, Track, layout};
+use super::sideways::Across;
+use super::{Added, FileList, FileListEvent, Frame, Line, Resize, Source, TabView, Track, layout};
 use crate::components::menus::{Entry, Glyph, MenuViewEvent, Node, OpenMenu, Opens, visible_items};
 use crate::dialogs::plugin::allow;
 use crate::explorer::Explorer;
@@ -31,6 +32,9 @@ pub(super) const ROOM: f32 = 3.;
 const EDGE_WIDTH: f32 = 2.;
 const EDGE_OUTSET: f32 = 2.5;
 
+/// What the edge at the end of the last column is called, where the list scrolls sideways.
+const LAST_EDGE: &str = "end";
+
 /// How far from the column the middle is where there is twice that room ([`Track::Column`]'s `apart`).
 const EDGE_OUTSET_APART: f32 = 4.;
 
@@ -55,38 +59,21 @@ impl FileList {
     /// button for each column, in the widths the rows use.
     pub(super) fn header_row(&self, frame: &Frame, view: &TabView, t: &Tokens, cx: &mut Context<Self>) -> AnyElement {
         let sort = view.sort;
-        let held = self.resizing.as_ref().map(|resize| resize.after);
+        let held = self.resizing.as_ref().map(|resize| resize.line);
         let mut cells: Vec<AnyElement> = Vec::new();
-        // The column that ends where the next one starts.
-        let mut before = None;
+        // The column that ends where the next one starts, and what it is called.
+        let mut before: Option<(Column, SharedString)> = None;
         for track in &frame.tracks {
             match *track {
                 Track::Name => cells.push(
                     Self::sort_cell(SortKey::Name, &t!("Name"), sort, t, cx)
                         .flex_1()
                         .min_w_0()
+                        .when_some(frame.across, |cell, across| across.named(cell))
                         .test_support()
                         .into_any_element(),
                 ),
-                Track::Where => {
-                    let label = if view.source.recycled() {
-                        t!("Deleted from")
-                    } else {
-                        t!("Folder")
-                    };
-                    cells.push(
-                        super::cells::where_track(
-                            div()
-                                .id("file-list-where")
-                                .role(Role::ColumnHeader)
-                                .aria_label(label.clone()),
-                        )
-                        .truncate()
-                        .child(label)
-                        .test_support()
-                        .into_any_element(),
-                    );
-                }
+                Track::Where => cells.push(Self::where_head(view)),
                 Track::Column { id, width, apart } => {
                     if apart {
                         cells.push(super::cells::apart().into_any_element());
@@ -95,7 +82,14 @@ impl FileList {
                     let added = frame.added.iter().find(|added| ColumnId::Plugin(added.of) == id);
                     let label = head_label(id, view.source, added);
                     let outset = if apart { EDGE_OUTSET_APART } else { EDGE_OUTSET };
-                    let edge = Self::column_edge((id, before), outset, held == Some(def.width), &label, t, cx);
+                    let (line, name) = if frame.across.is_some() {
+                        Self::end_of(before.take())
+                    } else {
+                        let (before, after) = (before.take().map(|(column, _)| column), def.width);
+                        (Line::Between { before, after }, label.clone())
+                    };
+                    let edge = Self::column_edge(id.as_str(), line, (outset, held), &name, t, cx);
+                    let name = label.clone();
                     let cell = match added {
                         Some(added) => self.added_cell(frame, added, sort, t, cx),
                         None => Self::sort_cell(def.sort, &label, sort, t, cx),
@@ -117,12 +111,19 @@ impl FileList {
                             .test_support()
                             .into_any_element(),
                     );
-                    before = Some(def.width);
+                    before = Some((def.width, name));
                 }
             }
         }
+        if let Some(across) = frame.across {
+            // The last column has an edge at its end too, or it could be no wider.
+            let (line, name) = Self::end_of(before);
+            let edge = Self::column_edge(LAST_EDGE, line, (EDGE_WIDTH, held), &name, t, cx);
+            cells = Self::heads_across(across, cells, edge, cx);
+        }
         let header = row_start()
             .id("file-list-header")
+            .relative()
             .role(Role::Row)
             .aria_label(t!("Columns"))
             .aria_description(t!("Right-click for the columns to show and what to sort by"))
@@ -145,6 +146,53 @@ impl FileList {
                 }),
             );
         self.takes_columns(header, t, cx).into_any_element()
+    }
+
+    /// The head over where each item is.
+    fn where_head(view: &TabView) -> AnyElement {
+        let label = if view.source.recycled() {
+            t!("Deleted from")
+        } else {
+            t!("Folder")
+        };
+        let head = div()
+            .id("file-list-where")
+            .role(Role::ColumnHeader)
+            .aria_label(label.clone());
+        super::cells::where_track(head)
+            .truncate()
+            .child(label)
+            .test_support()
+            .into_any_element()
+    }
+
+    /// The line at the end of `column` where the list scrolls sideways, or of the names, and what ends there is called.
+    fn end_of(column: Option<(Column, SharedString)>) -> (Line, SharedString) {
+        match column {
+            Some((column, name)) => (Line::After(Some(column)), name),
+            None => (Line::After(None), t!("Name")),
+        }
+    }
+
+    /// The heads of a list that scrolls sideways, of `cells`: the names' stays, and the others go by with their columns,
+    /// `edge` after the last of them. The wheel does it over them too.
+    fn heads_across(
+        across: Across,
+        mut cells: Vec<AnyElement>,
+        edge: impl IntoElement,
+        cx: &Context<Self>,
+    ) -> Vec<AnyElement> {
+        let end = div().relative().flex_none().w(px(0.)).h_full().ms(-ROOM);
+        cells.push(end.child(edge).into_any_element());
+        let strip = across.strip("file-list-heads").children(cells.split_off(1));
+        cells.push(across.window(strip).into_any_element());
+        let list = cx.weak_entity();
+        let wheel = canvas(
+            |bounds, window, _| window.insert_hitbox(bounds, HitboxBehavior::Normal),
+            move |_, hitbox, window, _| Self::hears_sideways(list, hitbox.id, window),
+        );
+        cells.insert(0, wheel.absolute().size_full().into_any_element());
+        cells
     }
 
     /// A header cell: a button that sorts by `key`, with the arrow when it is the sort.
@@ -217,21 +265,20 @@ impl FileList {
         }
     }
 
-    /// The edge between a column and the one `before` it, or the name, `outset` from the column: dragged, it gives one the
-    /// room of the other, and the rest stay where they are. A double-click gives both columns their usual widths back. A
-    /// faint line shows where it is. All of it is lit under the pointer and while it is `held`, when the pointer may be
-    /// elsewhere.
+    /// The edge that is `line`, `outset` from the column after it, whose widths it changes as it is dragged ([`Line`]). A
+    /// double-click gives the columns their usual widths back. A faint line shows where it is. All of it is lit under the
+    /// pointer and while it is the one that is `held`, when the pointer may be elsewhere.
     fn column_edge(
-        (id, before): (ColumnId, Option<Column>),
-        outset: f32,
-        held: bool,
+        id: &str,
+        line: Line,
+        (outset, held): (f32, Option<Line>),
         label: &SharedString,
         t: &Tokens,
         cx: &mut Context<Self>,
     ) -> impl IntoElement + use<> {
-        let after = id.def().width;
+        let held = held == Some(line);
         let lit = t.primary.opacity(0.4);
-        let edge_id = SharedString::from(format!("file-list-edge-{}", id.as_str()));
+        let edge_id = SharedString::from(format!("file-list-edge-{id}"));
         let edge = div()
             .id(edge_id.clone())
             .role(Role::Splitter)
@@ -246,7 +293,10 @@ impl FileList {
             .flex()
             .items_center()
             .justify_center()
-            .child(div().w(px(1.)).h(rems(0.875)).bg(t.border))
+            // The last column ends where the list does.
+            .when(id != LAST_EDGE, |edge| {
+                edge.child(div().w(px(1.)).h(rems(0.875)).bg(t.border))
+            })
             .cursor_col_resize()
             .when(held, |edge| edge.bg(lit))
             .hover(|style| style.bg(lit));
@@ -261,37 +311,55 @@ impl FileList {
                 // Not a click on the button it sits on: that would sort.
                 cx.stop_propagation();
                 if window.clicks_on(edge_id.clone(), event.click_count) >= 2 {
+                    let (before, after) = line.columns();
                     state::update(cx, |settings| {
-                        for column in before.into_iter().chain([after]) {
+                        for column in before.into_iter().chain(after) {
                             layout::set_saved_width(&mut settings.columns, column, None);
+                        }
+                        if line == Line::After(None) {
+                            settings.columns.name = None;
                         }
                     });
                     return;
                 }
-                this.start_resize(before, after, event.position.x, window, cx);
+                this.start_resize(line, event.position.x, window, cx);
             }),
         )
         .test_support()
     }
 
-    /// A press on the edge: the drag starts from the widths now of the columns `before` and `after` it.
-    fn start_resize(
-        &mut self,
-        before: Option<Column>,
-        after: Column,
-        x: Pixels,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
+    /// A press on the edge `line`: the drag starts from the widths now of the columns beside it.
+    fn start_resize(&mut self, line: Line, x: Pixels, window: &mut Window, cx: &mut Context<Self>) {
         let width = |column| f32::from(self.column_width(column, window, cx));
+        let (before, after) = line.columns();
+        let before = if line == Line::After(None) {
+            // As wide as it is: a narrow pane has less for it than it asks for.
+            self.frame.across.map(|across| f32::from(across.name))
+        } else {
+            before.map(width)
+        };
         self.resizing = Some(Resize {
-            before,
-            after,
+            line,
             from: x,
-            start: (before.map(width), width(after)),
+            start: (before, after.map(width)),
             now: None,
         });
         cx.notify();
+    }
+
+    /// The least that the names' column takes where the list scrolls sideways: being dragged, else as dragged before, else
+    /// the room it keeps in any list.
+    pub(super) fn name_width(&self, window: &Window, cx: &App) -> Pixels {
+        let dragged = self
+            .resizing
+            .as_ref()
+            .filter(|resize| resize.line == Line::After(None))
+            .and_then(|resize| resize.now?.0);
+        let saved = || state::settings(cx).columns.name.map(nearest_f32);
+        match dragged.or_else(saved) {
+            Some(width) => px(layout::clamp_name(width)),
+            None => rems(layout::NAME_ROOM).to_pixels(window.rem_size()),
+        }
     }
 
     /// A column's width now: being dragged, else as dragged before, else the usual one.
@@ -299,10 +367,11 @@ impl FileList {
         if let Some(resize) = &self.resizing
             && let Some((before, after)) = resize.now
         {
-            if resize.after == name {
+            let columns = resize.line.columns();
+            if let Some(after) = after.filter(|_| columns.1 == Some(name)) {
                 return px(after);
             }
-            if let Some(before) = before.filter(|_| resize.before == Some(name)) {
+            if let Some(before) = before.filter(|_| columns.0 == Some(name)) {
                 return px(before);
             }
         }
@@ -328,8 +397,16 @@ impl FileList {
         } else {
             resize.from - x
         };
-        let (before, after) = resize.start;
-        resize.now = Some(layout::drag_line(before, after, f32::from(travelled)));
+        let travelled = f32::from(travelled);
+        resize.now = Some(match (resize.line, resize.start) {
+            (Line::After(None), (Some(name), _)) => (Some(layout::clamp_name(name - travelled)), None),
+            (_, (Some(before), None)) => (Some(layout::clamp_width(before - travelled)), None),
+            (_, (before, Some(after))) => {
+                let (before, after) = layout::drag_line(before, after, travelled);
+                (before, Some(after))
+            }
+            (_, (None, None)) => return,
+        });
         cx.notify();
     }
 
@@ -337,11 +414,16 @@ impl FileList {
     pub(super) fn end_resize(&mut self, cx: &mut Context<Self>) {
         let Some(resize) = self.resizing.take() else { return };
         if let Some((before, after)) = resize.now {
+            let columns = resize.line.columns();
             state::update(cx, |settings| {
-                if let Some(column) = resize.before {
-                    layout::set_saved_width(&mut settings.columns, column, before.map(f64::from));
+                for (column, width) in [(columns.0, before), (columns.1, after)] {
+                    if let Some(column) = column {
+                        layout::set_saved_width(&mut settings.columns, column, width.map(f64::from));
+                    }
                 }
-                layout::set_saved_width(&mut settings.columns, resize.after, Some(f64::from(after)));
+                if resize.line == Line::After(None) {
+                    settings.columns.name = before.map(f64::from);
+                }
             });
         }
         cx.notify();

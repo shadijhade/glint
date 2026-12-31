@@ -100,6 +100,15 @@ pub(super) fn clamp_width(width: f32) -> f32 {
     (width.clamp(MIN_WIDTH, MAX_WIDTH) + 0.5).floor()
 }
 
+/// The narrowest the names' column can be dragged where the list scrolls sideways, and the widest.
+const NAME_MIN: f32 = 120.;
+const NAME_MAX: f32 = 960.;
+
+/// A dragged width of the names' column kept between those.
+pub(super) fn clamp_name(width: f32) -> f32 {
+    (width.clamp(NAME_MIN, NAME_MAX) + 0.5).floor()
+}
+
 /// The widths of the columns `before` and `after` a line dragged `by` towards the start edge. What the one after it
 /// gains the one before it gives, so nothing else moves, and the line stops where either is as narrow or as wide as a
 /// column goes. With no column before it, it is the name that gives.

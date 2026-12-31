@@ -24,6 +24,7 @@ mod press;
 mod rename;
 mod rename_ideas;
 pub(crate) mod settle;
+mod sideways;
 mod states;
 #[cfg(test)]
 mod tests;
@@ -60,7 +61,7 @@ use crate::components::whereabouts::Thumb;
 use crate::components::{disk_usage, time_machine};
 use crate::explorer::{
     self, Comparison, Explorer, ExplorerEvent, FindError, FindRun, LoadState, NoAccess, NotSearched, Rows, Selection,
-    TabId, TakenUp,
+    TabId, TakenUp, ViewMode,
 };
 use crate::i18n;
 use crate::kit::prelude::*;
@@ -68,7 +69,7 @@ use crate::plugins::draw::is_at_its_end;
 use crate::plugins::{self, Columns, PluginMarks, Signs};
 use crate::theme::{self, Tokens};
 use crate::{state, t};
-use glint_model::columns::{ColumnId, FolderKind, GridTrack};
+use glint_model::columns::{ColumnId, FolderKind, GridTrack, grid_tracks};
 use glint_model::entries::{FileEntry, FoldersAt, Sort};
 use glint_model::groups::GroupBy;
 use glint_model::location::Location;
@@ -82,6 +83,7 @@ use incoming::DropAt;
 use name_click::NameClick;
 use pointer::{Marquee, layout_rows};
 use rename::RenameBox;
+use sideways::{Across, Sideways};
 use std::cell::Cell;
 use std::collections::{HashMap, HashSet};
 use std::ops::Range;
@@ -149,18 +151,36 @@ pub struct DragFromArchive {
 
 impl EventEmitter<DragFromArchive> for FileList {}
 
+/// A line between columns, which is dragged.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Line {
+    /// One of the two gives what the other gains, and the rest stay where they are. Before the first column it is the name
+    /// that gives, which takes what room the others leave.
+    Between { before: Option<Column>, after: Column },
+    /// The one that ends there is as wide as it is dragged, and what comes after it moves along, in a list that scrolls
+    /// sideways. None for the names.
+    After(Option<Column>),
+}
+
+impl Line {
+    /// The columns whose widths it changes: the one before it, and the one after it.
+    fn columns(self) -> (Option<Column>, Option<Column>) {
+        match self {
+            Line::Between { before, after } => (before, Some(after)),
+            Line::After(before) => (before, None),
+        }
+    }
+}
+
 /// The line between two columns being dragged.
 struct Resize {
-    /// The column that ends at the line. None where the name does: it takes what room the others leave.
-    before: Option<Column>,
-    /// The column that starts at the line.
-    after: Column,
+    line: Line,
     /// Where the pointer was when the drag began.
     from: Pixels,
-    /// The widths of the two then, in pixels.
-    start: (Option<f32>, f32),
+    /// The widths then of the column before the line and the one after it, in pixels, where these are the line's to change.
+    start: (Option<f32>, Option<f32>),
     /// Their widths now, once the pointer has moved.
-    now: Option<(Option<f32>, f32)>,
+    now: Option<(Option<f32>, Option<f32>)>,
 }
 
 /// A press on a row of a selection of several: they stay selected until the button is released, so all of them can be
@@ -333,6 +353,8 @@ pub(crate) struct Frame {
     pub focus_at: Option<usize>,
     pub renaming: Option<PathBuf>,
     pub tracks: Vec<Track>,
+    /// How they are laid out where they don't fit and are scrolled to.
+    pub across: Option<Across>,
     /// Those of them that are plugins' columns.
     pub added: Vec<Added>,
     /// How the dates in them are written.
@@ -534,6 +556,8 @@ pub struct FileList {
     /// And the width of the box the whole view was drawn in.
     box_width: f32,
     resizing: Option<Resize>,
+    /// How far the columns are scrolled that don't fit.
+    sideways: Sideways,
     /// Which rows were selected just now: their fill eases in.
     eased: calm::Eased,
     /// The header's right-click menu, while it is open.
@@ -645,6 +669,7 @@ impl FileList {
             width: Rc::new(Cell::new(0.)),
             box_width: 0.,
             resizing: None,
+            sideways: Sideways::default(),
             eased: calm::Eased::default(),
             header_menu: None,
             title_menu: None,
@@ -1132,7 +1157,11 @@ impl FileList {
             _ => true,
         };
         let columns: Vec<ColumnId> = view.columns.iter().copied().filter(is_there).collect();
-        let (tracks, dates) = layout::fit(&columns, view.source.located(), rems_wide, |id| width_of(id) / rem);
+        let (tracks, dates) = if self.keeps_columns(cx) {
+            (grid_tracks(&columns, view.source.located()).full, layout::Dates::Whole)
+        } else {
+            layout::fit(&columns, view.source.located(), rems_wide, |id| width_of(id) / rem)
+        };
         let is_at_the_end = |id: ColumnId| match id {
             ColumnId::Plugin(of) => is_at_its_end(known.about(of).1),
             _ => id.def().end,
@@ -1151,6 +1180,12 @@ impl FileList {
             }
         });
         (tracks.collect(), dates)
+    }
+
+    /// Whether the list keeps the columns that don't fit. The middle of the Columns view never does.
+    fn keeps_columns(&self, cx: &App) -> bool {
+        let tab = self.explorer.read(cx).pane_tab(self.pane);
+        state::settings(cx).list.keep_columns && tab.is_some_and(|tab| tab.view != ViewMode::Columns)
     }
 
     /// The plugins' columns among `tracks`.
@@ -1287,6 +1322,7 @@ impl Frame {
             focus_at: None,
             renaming: None,
             tracks: Vec::new(),
+            across: None,
             added: Vec::new(),
             dates: layout::Dates::default(),
             facts_key: String::new(),
@@ -1413,6 +1449,7 @@ impl FileList {
         cx: &mut Context<Self>,
     ) -> Rc<Frame> {
         let (tracks, dates) = self.tracks(view, window, cx);
+        let across = self.across(&tracks, window, cx);
         let added = self.added(&tracks, cx);
         let (fresh, fresh_turn) = self.eased.read(view.id, &view.selection, cx);
         let explorer = self.explorer.read(cx);
@@ -1459,6 +1496,7 @@ impl FileList {
                 Media::None
             },
             tracks,
+            across,
             added,
             dates,
             facts_key: view.facts_key.clone(),
@@ -1607,6 +1645,7 @@ impl FileList {
         let area_bounds = self.area.clone();
         let this = cx.weak_entity();
         let canvas_this = self.tracker();
+        let scrolled = this.clone();
         canvas(
             move |bounds, window, _| {
                 area_bounds.set(bounds);
@@ -1621,7 +1660,10 @@ impl FileList {
                 window.insert_hitbox(bounds, HitboxBehavior::Normal)
             },
             // A press or a marquee follows the pointer wherever it goes in the window; the zoom is the list's own.
-            move |_, hitbox, window, _| canvas_this.track(hitbox.id, window),
+            move |_, hitbox, window, _| {
+                Self::hears_sideways(scrolled, hitbox.id, window);
+                canvas_this.track(hitbox.id, window);
+            },
         )
         .absolute()
         .size_full()
@@ -1758,9 +1800,8 @@ impl FileList {
             // With nothing over them, the rows begin clear of the sheet's round corner.
             .when(!is_headed, |this| this.pt(space(1.)))
             .children(header)
-            .child(area)
-            .children(self.header_menu_layer())
-            .children(self.title_menu.as_ref().map(TitleMenu::layer))
+            .child(self.with_bar(area, &frame))
+            .children(self.over_rows(&frame, &t))
             // The folder shown takes the files: a dashed outline round the list.
             .when(folder_drop, |this| {
                 this.child(

@@ -11644,12 +11644,12 @@ msgid "{what}: {name}"
 msgstr ""
 
 #: crates/glint-views/src/components/file_list/header.rs
-#: crates/glint-views/src/components/preview/details.rs
-msgid "Deleted from"
+msgid "Right-click for the columns to show and what to sort by"
 msgstr ""
 
 #: crates/glint-views/src/components/file_list/header.rs
-msgid "Right-click for the columns to show and what to sort by"
+#: crates/glint-views/src/components/preview/details.rs
+msgid "Deleted from"
 msgstr ""
 
 #: crates/glint-views/src/components/file_list/header.rs
@@ -15752,6 +15752,18 @@ msgstr ""
 
 #: crates/glint-views/src/components/settings/files.rs
 msgid "The list"
+msgstr ""
+
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Keep all columns"
+msgstr ""
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid ""
+"Where they don't fit, the list scrolls sideways past the names, with Shift "
+"and the wheel, the arrow keys or the bar at its foot. Off, a narrow list "
+"leaves columns out"
 msgstr ""
 
 #: crates/glint-views/src/components/settings/files.rs

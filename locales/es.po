@@ -12079,14 +12079,14 @@ msgid "{what}: {name}"
 msgstr "{what}: {name}"
 
 #: crates/glint-views/src/components/file_list/header.rs
-#: crates/glint-views/src/components/preview/details.rs
-msgid "Deleted from"
-msgstr "Eliminado de"
-
-#: crates/glint-views/src/components/file_list/header.rs
 msgid "Right-click for the columns to show and what to sort by"
 msgstr ""
 "Haz clic derecho para elegir las columnas que se muestran y cómo ordenar"
+
+#: crates/glint-views/src/components/file_list/header.rs
+#: crates/glint-views/src/components/preview/details.rs
+msgid "Deleted from"
+msgstr "Eliminado de"
 
 #: crates/glint-views/src/components/file_list/header.rs
 #: crates/glint-views/src/components/plugin_pages.rs
@@ -16379,6 +16379,21 @@ msgstr "Su README.md, contraído en su título hasta que lo abras"
 #: crates/glint-views/src/components/settings/files.rs
 msgid "The list"
 msgstr "La lista"
+
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Keep all columns"
+msgstr "Mantener todas las columnas"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid ""
+"Where they don't fit, the list scrolls sideways past the names, with Shift "
+"and the wheel, the arrow keys or the bar at its foot. Off, a narrow list "
+"leaves columns out"
+msgstr ""
+"Cuando no caben, la lista se desplaza hacia los lados y los nombres se "
+"quedan en su sitio: con Mayús y la rueda, las teclas de flecha o la barra de "
+"abajo. Si está desactivado, una lista estrecha omite columnas"
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs

@@ -11996,14 +11996,14 @@ msgid "{what}: {name}"
 msgstr "{what}: {name}"
 
 #: crates/glint-views/src/components/file_list/header.rs
-#: crates/glint-views/src/components/preview/details.rs
-msgid "Deleted from"
-msgstr "Şuradan silindi:"
-
-#: crates/glint-views/src/components/file_list/header.rs
 msgid "Right-click for the columns to show and what to sort by"
 msgstr ""
 "Gösterilecek sütunları ve neye göre sıralanacağını görmek için sağ tıklayın"
+
+#: crates/glint-views/src/components/file_list/header.rs
+#: crates/glint-views/src/components/preview/details.rs
+msgid "Deleted from"
+msgstr "Şuradan silindi:"
 
 #: crates/glint-views/src/components/file_list/header.rs
 #: crates/glint-views/src/components/plugin_pages.rs
@@ -16282,6 +16282,21 @@ msgstr "README.md dosyasını genişletene kadar yalnızca başlığı görünü
 #: crates/glint-views/src/components/settings/files.rs
 msgid "The list"
 msgstr "Liste"
+
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Keep all columns"
+msgstr "Tüm sütunları koru"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid ""
+"Where they don't fit, the list scrolls sideways past the names, with Shift "
+"and the wheel, the arrow keys or the bar at its foot. Off, a narrow list "
+"leaves columns out"
+msgstr ""
+"Sığmadıklarında liste yana kayar, adlar yerinde kalır: Shift ve fare "
+"tekerleğiyle, ok tuşlarıyla ya da alttaki çubukla. Kapalıyken dar bir liste "
+"bazı sütunları göstermez"
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs

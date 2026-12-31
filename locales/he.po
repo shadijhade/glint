@@ -11943,13 +11943,13 @@ msgid "{what}: {name}"
 msgstr "{what}: {name}"
 
 #: crates/glint-views/src/components/file_list/header.rs
+msgid "Right-click for the columns to show and what to sort by"
+msgstr "לחץ לחיצה ימנית לבחירת העמודות להצגה ושדה המיון"
+
+#: crates/glint-views/src/components/file_list/header.rs
 #: crates/glint-views/src/components/preview/details.rs
 msgid "Deleted from"
 msgstr "נמחק מ-"
-
-#: crates/glint-views/src/components/file_list/header.rs
-msgid "Right-click for the columns to show and what to sort by"
-msgstr "לחץ לחיצה ימנית לבחירת העמודות להצגה ושדה המיון"
 
 #: crates/glint-views/src/components/file_list/header.rs
 #: crates/glint-views/src/components/plugin_pages.rs
@@ -16349,6 +16349,20 @@ msgstr "קובץ README.md שלה, מקופל לכותרת שלו עד שתפת�
 #: crates/glint-views/src/components/settings/files.rs
 msgid "The list"
 msgstr "הרשימה"
+
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Keep all columns"
+msgstr "להשאיר את כל העמודות"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid ""
+"Where they don't fit, the list scrolls sideways past the names, with Shift "
+"and the wheel, the arrow keys or the bar at its foot. Off, a narrow list "
+"leaves columns out"
+msgstr ""
+"כשאין להן מקום, הרשימה נגללת הצידה והשמות נשארים במקומם: עם Shift והגלגלת, "
+"עם מקשי החצים או עם הפס שבתחתית. כשהאפשרות כבויה, רשימה צרה משמיטה עמודות"
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs

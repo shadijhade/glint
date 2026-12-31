@@ -3162,6 +3162,7 @@ mod order;
 mod rename_ideas;
 mod rest;
 mod shown_name;
+mod sideways;
 mod sweep;
 mod titles;
 mod whereabouts;

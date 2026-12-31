@@ -11659,13 +11659,13 @@ msgid "{what}: {name}"
 msgstr "{what}：{name}"
 
 #: crates/glint-views/src/components/file_list/header.rs
+msgid "Right-click for the columns to show and what to sort by"
+msgstr "右键设置要显示的列和排序依据"
+
+#: crates/glint-views/src/components/file_list/header.rs
 #: crates/glint-views/src/components/preview/details.rs
 msgid "Deleted from"
 msgstr "删除自"
-
-#: crates/glint-views/src/components/file_list/header.rs
-msgid "Right-click for the columns to show and what to sort by"
-msgstr "右键设置要显示的列和排序依据"
 
 #: crates/glint-views/src/components/file_list/header.rs
 #: crates/glint-views/src/components/plugin_pages.rs
@@ -15782,6 +15782,18 @@ msgstr "其 README.md，折叠为标题，直到你打开"
 #: crates/glint-views/src/components/settings/files.rs
 msgid "The list"
 msgstr "列表"
+
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Keep all columns"
+msgstr "保留所有列"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid ""
+"Where they don't fit, the list scrolls sideways past the names, with Shift "
+"and the wheel, the arrow keys or the bar at its foot. Off, a narrow list "
+"leaves columns out"
+msgstr "放不下时，列表可以横向滚动，名称保持不动：按住 Shift 滚动滚轮、使用方向键或拖动底部的滚动条。关闭时，较窄的列表会省略部分列"
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs

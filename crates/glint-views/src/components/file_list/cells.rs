@@ -436,6 +436,10 @@ impl FileList {
         let text = RowText::of(frame, entry);
         let mut read = self.read_row(&row, cx);
         let name_cell = self.name_cell(&row, &mut read, cx);
+        let name_cell = match frame.across {
+            None => name_cell,
+            Some(across) => across.named(name_cell),
+        };
 
         // The row's highlight: a rounded fill inside the line (hover, selection, the folder files will drop into),
         // holding the cells. The line around it is what is clicked, named and measured.
@@ -468,7 +472,13 @@ impl FileList {
                 cx,
             ))
             .child(name_cell);
-        let fill = track_cells(fill, &row, &read, &text, cx);
+        let fill = match frame.across {
+            None => track_cells(fill, &row, &read, &text, cx),
+            Some(across) => {
+                let strip = across.strip(("file-row-columns", i));
+                fill.child(across.window(track_cells(strip, &row, &read, &text, cx)))
+            }
+        };
         let fill = Self::lego_badge(fill, &row, cx);
         let fill = row_state(fill, &row, cx);
         let fill =

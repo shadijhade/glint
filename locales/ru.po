@@ -12198,13 +12198,13 @@ msgid "{what}: {name}"
 msgstr "{what}: {name}"
 
 #: crates/glint-views/src/components/file_list/header.rs
+msgid "Right-click for the columns to show and what to sort by"
+msgstr "Правый клик — выбрать столбцы и сортировку"
+
+#: crates/glint-views/src/components/file_list/header.rs
 #: crates/glint-views/src/components/preview/details.rs
 msgid "Deleted from"
 msgstr "Удалено из"
-
-#: crates/glint-views/src/components/file_list/header.rs
-msgid "Right-click for the columns to show and what to sort by"
-msgstr "Правый клик — выбрать столбцы и сортировку"
 
 #: crates/glint-views/src/components/file_list/header.rs
 #: crates/glint-views/src/components/plugin_pages.rs
@@ -16809,6 +16809,21 @@ msgstr "Её README.md, свёрнутый до заголовка, пока в�
 #: crates/glint-views/src/components/settings/files.rs
 msgid "The list"
 msgstr "Список"
+
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Keep all columns"
+msgstr "Оставлять все столбцы"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid ""
+"Where they don't fit, the list scrolls sideways past the names, with Shift "
+"and the wheel, the arrow keys or the bar at its foot. Off, a narrow list "
+"leaves columns out"
+msgstr ""
+"Если они не помещаются, список прокручивается вбок, а имена остаются на "
+"месте: колесом с клавишей Shift, клавишами со стрелками или полосой внизу. "
+"Когда параметр выключен, узкий список скрывает часть столбцов"
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs

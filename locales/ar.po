@@ -12260,13 +12260,13 @@ msgid "{what}: {name}"
 msgstr "{what}: {name}"
 
 #: crates/glint-views/src/components/file_list/header.rs
+msgid "Right-click for the columns to show and what to sort by"
+msgstr "انقر بزر الماوس الأيمن لاختيار الأعمدة المعروضة وطريقة الفرز"
+
+#: crates/glint-views/src/components/file_list/header.rs
 #: crates/glint-views/src/components/preview/details.rs
 msgid "Deleted from"
 msgstr "حُذف من"
-
-#: crates/glint-views/src/components/file_list/header.rs
-msgid "Right-click for the columns to show and what to sort by"
-msgstr "انقر بزر الماوس الأيمن لاختيار الأعمدة المعروضة وطريقة الفرز"
 
 #: crates/glint-views/src/components/file_list/header.rs
 #: crates/glint-views/src/components/plugin_pages.rs
@@ -17131,6 +17131,21 @@ msgstr "ملف README.md الخاص به، مطويًا إلى عنوانه حت
 #: crates/glint-views/src/components/settings/files.rs
 msgid "The list"
 msgstr "القائمة"
+
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Keep all columns"
+msgstr "الاحتفاظ بكل الأعمدة"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid ""
+"Where they don't fit, the list scrolls sideways past the names, with Shift "
+"and the wheel, the arrow keys or the bar at its foot. Off, a narrow list "
+"leaves columns out"
+msgstr ""
+"إن لم تتسع لها القائمة، فإنها تُمرَّر أفقيًا وتبقى الأسماء في مكانها: بمفتاح "
+"Shift مع العجلة، أو بمفاتيح الأسهم، أو بالشريط أسفلها. وعند إيقاف الخيار "
+"تُخفي القائمة الضيقة بعض الأعمدة"
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs

@@ -209,6 +209,10 @@ pub enum Column {
 /// Widths dragged in the list's header, in pixels; unset: the default (`Partial<Record<Column, number>>`).
 #[derive(Debug, Clone, PartialEq, Serialize, Default)]
 pub struct ColumnWidths {
+    /// The width of the names' column, which counts only where the list scrolls sideways: elsewhere the names have the room
+    /// that the others leave.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub name: Option<f64>,
     /// The modified-date column's width.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub date: Option<f64>,
@@ -563,6 +567,9 @@ pub struct ListSettings {
     pub on_disk: bool,
     /// Whether Downloads is grouped by date where nothing else was chosen for it, off by default.
     pub group_downloads: bool,
+    /// Whether the list keeps all of its columns where they don't fit and scrolls sideways, off by default: columns are left
+    /// out.
+    pub keep_columns: bool,
 }
 
 /// How the lists show an item's name, and when the box for it opens without a command for it.
@@ -1213,6 +1220,7 @@ impl Settings {
             self.list.double_click_up,
             self.list.on_disk,
             self.list.group_downloads,
+            self.list.keep_columns,
             self.naming.hides_extensions,
             !self.naming.new_archives,
             !self.naming.slow_click,
@@ -1273,6 +1281,7 @@ impl Settings {
         write_chosen(out, "doubleClickUp", &self.list.double_click_up)?;
         write_chosen(out, "sizeOnDisk", &self.list.on_disk)?;
         write_chosen(out, "groupDownloads", &self.list.group_downloads)?;
+        write_chosen(out, "keepColumns", &self.list.keep_columns)?;
         write_chosen(out, "hideExtensions", &self.naming.hides_extensions)?;
         write_switched_off(out, "nameNewArchives", self.naming.new_archives)?;
         write_switched_off(out, "slowClickRenames", self.naming.slow_click)?;
@@ -1399,6 +1408,7 @@ impl Serialize for Settings {
 }
 
 lenient_deserialize!(ColumnWidths {
+    "name" => name,
     "date" => date,
     "type" => r#type,
     "size" => size,
@@ -1552,6 +1562,7 @@ lenient_deserialize!(Settings {
     "doubleClickUp" => list.double_click_up,
     "sizeOnDisk" => list.on_disk,
     "groupDownloads" => list.group_downloads,
+    "keepColumns" => list.keep_columns,
     "hideExtensions" => naming.hides_extensions,
     "nameNewArchives" => naming.new_archives,
     "slowClickRenames" => naming.slow_click,

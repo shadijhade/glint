@@ -111,11 +111,20 @@ impl FileList {
                 cx.stop_propagation();
                 return;
             }
-            if let Some(at) = at.filter(|_| rows.is_grouped()) {
-                self.fold_at(&rows, at, (key == "left") != crate::i18n::is_rtl(), cx);
+            if let Some(at) = at.filter(|_| rows.is_grouped())
+                && self.fold_at(&rows, at, (key == "left") != crate::i18n::is_rtl(), cx)
+            {
                 cx.stop_propagation();
                 return;
             }
+        }
+        // The columns that don't fit: Left and Right go to the next, with Ctrl past the groups' folding.
+        if matches!(key, "left" | "right")
+            && !modifiers.shift
+            && self.step_across((key == "right") != crate::i18n::is_rtl(), window, cx)
+        {
+            cx.stop_propagation();
+            return;
         }
         if ctrl {
             // Ctrl+Space adds the focused item to the selection, or takes it out: all of a folded group.
@@ -149,10 +158,11 @@ impl FileList {
         }
     }
 
-    /// Left folds the group of the row `at`, and Right unfolds it, as in a tree. In Arabic it is the other way round.
-    fn fold_at(&mut self, rows: &Rows, at: usize, folds: bool, cx: &mut Context<Self>) {
+    /// Left folds the group of the row `at`, and Right unfolds it, as in a tree. In Arabic it is the other way round. False
+    /// where the group is so already.
+    fn fold_at(&mut self, rows: &Rows, at: usize, folds: bool, cx: &mut Context<Self>) -> bool {
         let Some(header) = rows.header_of(at).filter(|header| header.folded != folds) else {
-            return;
+            return false;
         };
         self.explorer.update(cx, |explorer, cx| {
             if folds {
@@ -161,6 +171,7 @@ impl FileList {
                 explorer.open_folded(cx);
             }
         });
+        true
     }
 
     /// Type-ahead: `typed` jumps to the next name with what was typed.
