@@ -886,6 +886,10 @@ impl RenderOnce for Button {
         // `Ghost`, `Link` and `Text` are transparent, so an alpha on their
         // background changes nothing.
         .when(loading && !disabled, |this| this.opacity(0.8))
+        // Glint: no press moves the keyboard to a button, whichever button of
+        // the mouse it is with, and also where this one can't be pressed. A
+        // right-click for its menu would take it from the files.
+        .on_any_mouse_down(|_, window, _| window.prevent_default())
         .when(!disabled, |this| {
             this.on_mouse_down(MouseButton::Left, move |_, window, cx| {
                 if loading {
