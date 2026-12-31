@@ -57,5 +57,9 @@ export const looks = {
     wheel: (handles, { id, ...more } = {}) => ({ id, surface: { kind: "wheel", handles: [...handles], ...more } }),
     fill: (of) => ({ surface: { kind: "fill", of } }),
     readings: () => ({ surface: { kind: "contrast" } }),
+    blocks: () => ({ surface: { kind: "blocks" } }),
+    specks: () => ({ surface: { kind: "specks" } }),
+    day: () => ({ surface: { kind: "day" } }),
+    places: () => ({ surface: { kind: "places" } }),
     changed: (change) => ({ changed: change }),
 };

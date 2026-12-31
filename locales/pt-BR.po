@@ -3581,6 +3581,7 @@ msgid "Type"
 msgstr "Tipo"
 
 #: crates/glint-model/src/columns.rs crates/glint-model/src/groups.rs
+#: crates/glint-model/src/style/craft/blocks/kinds.rs
 #: crates/glint-views/src/components/disk_usage/view.rs
 #: crates/glint-views/src/components/file_grid/header.rs
 #: crates/glint-views/src/components/menus/folder.rs
@@ -3937,6 +3938,7 @@ msgid "Gigantic"
 msgstr "Colossal"
 
 #: crates/glint-model/src/groups.rs crates/glint-model/src/style.rs
+#: crates/glint-views/src/plugins/page/surface/places.rs
 msgid "Nothing"
 msgstr "Nenhum"
 
@@ -4327,6 +4329,361 @@ msgstr "Ao redor de um ponto"
 msgid "Between points"
 msgstr "Entre pontos"
 
+#: crates/glint-model/src/style/craft/blocks/kinds.rs
+#: crates/glint-views/src/components/style/stick.rs
+msgid "Strength"
+msgstr "Intensidade"
+
+#. the name of a slider: how soft the edges of the stripes in a drawing are.
+#: crates/glint-model/src/style/craft/blocks/kinds.rs
+msgid "Softness"
+msgstr "Suavidade"
+
+#: crates/glint-model/src/style/craft/blocks/kinds.rs
+msgid "What is there stays, and what comes is drawn over it"
+msgstr "O que existe fica, e o que vem é desenhado por cima"
+
+#: crates/glint-model/src/style/craft/blocks/kinds.rs
+msgid "On and on, as clouds do"
+msgstr "Sem parar, como as nuvens"
+
+#. the name of a slider: how fast something moves from left to right.
+#: crates/glint-model/src/style/craft/blocks/kinds.rs
+msgid "Speed across"
+msgstr "Velocidade na horizontal"
+
+#. the name of a slider: how fast something moves from the top to the bottom.
+#: crates/glint-model/src/style/craft/blocks/kinds.rs
+msgid "Speed down"
+msgstr "Velocidade na vertical"
+
+#. the name of a slider: how far something turns in a second.
+#: crates/glint-model/src/style/craft/blocks/kinds.rs
+#: crates/glint-views/src/plugins/page/surface/specks.rs
+msgid "Turn in a second"
+msgstr "Giro por segundo"
+
+#: crates/glint-model/src/style/craft/blocks/kinds.rs
+#: crates/glint-views/src/components/style/rows.rs
+#: crates/glint-views/src/plugins/page/surface/fill.rs
+msgid "Which way"
+msgstr "Em que direção"
+
+#. the name of a slider: how far something is moved to the right.
+#: crates/glint-model/src/style/craft/blocks/kinds.rs
+msgid "Across"
+msgstr "Na horizontal"
+
+#. the name of a slider: how far something is moved down.
+#: crates/glint-model/src/style/craft/blocks/kinds.rs
+msgid "Down"
+msgstr "Para baixo"
+
+#: crates/glint-model/src/style/craft/blocks/kinds.rs
+msgid "Folded into slices round the middle"
+msgstr "Dobrado em fatias em volta do centro"
+
+#. the name of a slider: how many slices a kaleidoscope has.
+#: crates/glint-model/src/style/craft/blocks/kinds.rs
+msgid "Slices"
+msgstr "Fatias"
+
+#: crates/glint-model/src/style/craft/blocks/kinds.rs
+msgid "Pulled about, as ink in water"
+msgstr "Puxado de um lado a outro, como tinta na água"
+
+#. the name of a slider: how strongly something is stirred.
+#: crates/glint-model/src/style/craft/blocks/kinds.rs
+msgid "How much"
+msgstr "Quanto"
+
+#: crates/glint-model/src/style/craft/blocks/kinds.rs
+msgid "Up and down on its way across"
+msgstr "Sobe e desce enquanto atravessa"
+
+#. the name of a slider: how many stripes, rings, dots or waves there are.
+#: crates/glint-model/src/style/craft/blocks/kinds.rs
+#: crates/glint-views/src/plugins/page/surface/specks.rs
+msgid "How many"
+msgstr "Quantos"
+
+#. the name of a slider: how high waves are.
+#: crates/glint-model/src/style/craft/blocks/kinds.rs
+msgid "How high"
+msgstr "Que altura"
+
+#. the name of a slider: how far something goes along with the pointer or with the files.
+#: crates/glint-model/src/style/craft/blocks/kinds.rs
+msgid "How far"
+msgstr "Até onde"
+
+#: crates/glint-model/src/style/craft/blocks/kinds.rs
+msgid "When they are scrolled"
+msgstr "Quando são rolados"
+
+#. the name of a slider: how fine a drawing is: at the end of it there are many small shapes.
+#: crates/glint-model/src/style/craft/blocks/kinds.rs
+msgid "How fine"
+msgstr "Quão fino"
+
+#. the name of a slider: how much there is to see in clouds, from smooth to rich.
+#: crates/glint-model/src/style/craft/blocks/kinds.rs
+msgid "Detail"
+msgstr "Detalhe"
+
+#. the name of a slider: how wide the lines of a drawing are.
+#: crates/glint-model/src/style/craft/blocks/kinds.rs
+msgid "Width of the lines"
+msgstr "Largura das linhas"
+
+#: crates/glint-model/src/style/craft/blocks/kinds.rs
+msgid "Most of it is where there was least"
+msgstr "Há mais onde havia menos"
+
+#: crates/glint-model/src/style/craft/blocks/kinds.rs
+msgid "As those that tell how high the land is"
+msgstr "Como as que mostram a altura do terreno"
+
+#: crates/glint-model/src/style/craft/blocks/kinds.rs
+msgid "As layers of cut paper"
+msgstr "Como camadas de papel recortado"
+
+#: crates/glint-model/src/style/craft/blocks/kinds.rs
+msgid "From where all of it is to where nothing is left"
+msgstr "De onde há tudo até onde não resta nada"
+
+#. the name of a slider: how far down the window nothing is left of a drawing.
+#: crates/glint-model/src/style/craft/blocks/kinds.rs
+msgid "Nothing at"
+msgstr "Nada em"
+
+#. the name of a slider: how far down the window all of a drawing is there.
+#: crates/glint-model/src/style/craft/blocks/kinds.rs
+msgid "All of it at"
+msgstr "Tudo em"
+
+#: crates/glint-model/src/style/craft/blocks/kinds.rs
+msgid "Speed"
+msgstr "Velocidade"
+
+#. the name of a slider: at which color a rainbow begins.
+#: crates/glint-model/src/style/craft/blocks/kinds.rs
+msgid "Begins at"
+msgstr "Começa em"
+
+#. the name of a slider: how often a rainbow goes through all its colors.
+#: crates/glint-model/src/style/craft/blocks/kinds.rs
+msgid "How often"
+msgstr "Quantas vezes"
+
+#. a group of blocks that a picture is made of: they move, turn and bend it.
+#: crates/glint-model/src/style/craft/blocks.rs
+msgid "Where it is"
+msgstr "Onde está"
+
+#. a group of blocks that a picture is made of: clouds, stripes, rings.
+#: crates/glint-model/src/style/craft/blocks.rs
+msgid "What is drawn"
+msgstr "O que é desenhado"
+
+#. a group of blocks that a picture is made of: they change what was drawn before them.
+#: crates/glint-model/src/style/craft/blocks.rs
+msgid "What is done to it"
+msgstr "O que é feito com ele"
+
+#. a group of blocks that a picture is made of: the colors that it is painted with.
+#: crates/glint-model/src/style/craft/blocks.rs
+msgid "Its colors"
+msgstr "As cores dele"
+
+#: crates/glint-model/src/style/craft/blocks.rs
+msgid "A new layer"
+msgstr "Uma camada nova"
+
+#. a block that a picture is made of: it moves on and on, as clouds do.
+#: crates/glint-model/src/style/craft/blocks.rs
+msgid "It drifts"
+msgstr "Ele flutua"
+
+#. a block that a picture is made of: it turns on and on, as a wheel does.
+#: crates/glint-model/src/style/craft/blocks.rs
+msgid "It turns round"
+msgstr "Ele gira"
+
+#. a block that a picture is made of: it stands at an angle.
+#: crates/glint-model/src/style/craft/blocks.rs
+msgid "Tilted"
+msgstr "Inclinado"
+
+#. a block that a picture is made of: all that comes after it is larger or smaller.
+#: crates/glint-model/src/style/craft/blocks.rs
+msgid "Larger or smaller"
+msgstr "Maior ou menor"
+
+#. a block that a picture is made of: all that comes after it is moved aside.
+#: crates/glint-model/src/style/craft/blocks.rs
+msgid "Moved aside"
+msgstr "Deslocado"
+
+#: crates/glint-model/src/style/craft/blocks.rs
+msgid "Kaleidoscope"
+msgstr "Caleidoscópio"
+
+#. a block that a picture is made of: it is pulled about, as ink is that somebody stirs.
+#: crates/glint-model/src/style/craft/blocks.rs
+msgid "Stirred"
+msgstr "Mexido"
+
+#. a block that a picture is made of: it goes up and down on its way across.
+#: crates/glint-model/src/style/craft/blocks.rs
+msgid "In waves"
+msgstr "Em ondas"
+
+#. a block that a picture is made of: it moves with the mouse pointer.
+#: crates/glint-model/src/style/craft/blocks.rs
+msgid "It follows the pointer"
+msgstr "Segue o ponteiro"
+
+#. a block that a picture is made of: it moves when the files are scrolled.
+#: crates/glint-model/src/style/craft/blocks.rs
+msgid "It goes with the files"
+msgstr "Acompanha os arquivos"
+
+#: crates/glint-model/src/style/craft/blocks.rs crates/glint-model/src/style.rs
+msgid "Clouds"
+msgstr "Nuvens"
+
+#. something that is drawn: cells side by side, as under a microscope.
+#: crates/glint-model/src/style/craft/blocks.rs
+msgid "Living cells"
+msgstr "Células vivas"
+
+#: crates/glint-model/src/style/craft/blocks.rs
+#: crates/glint-studio/src/making/drawn/weave.rs
+#: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/style/knobs.rs
+msgid "Stripes"
+msgstr "Listras"
+
+#: crates/glint-model/src/style/craft/blocks.rs
+#: crates/glint-model/src/style/emitter.rs
+msgid "Rings"
+msgstr "Anéis"
+
+#. something that is drawn: beams out of the middle, as round a sun.
+#: crates/glint-model/src/style/craft/blocks.rs
+msgid "Beams"
+msgstr "Feixes"
+
+#. something that is drawn: a round disk, as a sun or a moon.
+#: crates/glint-model/src/style/craft/blocks.rs
+msgid "Sun or moon"
+msgstr "Sol ou lua"
+
+#. something that is drawn: lines across and down, as on squared paper.
+#: crates/glint-model/src/style/craft/blocks.rs
+msgid "Squared paper"
+msgstr "Papel quadriculado"
+
+#. something that is drawn: round dots in rows.
+#: crates/glint-model/src/style/craft/blocks.rs
+msgid "Rows of dots"
+msgstr "Fileiras de pontos"
+
+#. something that is drawn: it goes from nothing at one side to all at the other.
+#: crates/glint-model/src/style/craft/blocks.rs
+msgid "From side to side"
+msgstr "De um lado ao outro"
+
+#. what is done to a drawing: the way from none of it to all of it is harder.
+#: crates/glint-model/src/style/craft/blocks.rs
+msgid "Harder edges"
+msgstr "Bordas mais duras"
+
+#. what is done to a drawing: there is most of it where there was least.
+#: crates/glint-model/src/style/craft/blocks.rs
+msgid "The other way round"
+msgstr "Ao contrário"
+
+#. what is done to a drawing: lines as those on a map that tell how high the land is.
+#: crates/glint-model/src/style/craft/blocks.rs
+msgid "Lines of a map"
+msgstr "Linhas de um mapa"
+
+#. what is done to a drawing: it has a few even steps, as cut paper in layers.
+#: crates/glint-model/src/style/craft/blocks.rs
+msgid "In steps"
+msgstr "Em degraus"
+
+#. what is done to a drawing: there is less and less of it down the window.
+#: crates/glint-model/src/style/craft/blocks.rs
+msgid "Less down the window"
+msgstr "Menos para baixo na janela"
+
+#. what is done to a drawing: it is only seen round the middle of the window.
+#: crates/glint-model/src/style/craft/blocks.rs
+msgid "Only in the middle"
+msgstr "Só no meio"
+
+#. what is done to a drawing: it comes and goes, slowly.
+#: crates/glint-model/src/style/craft/blocks.rs
+msgid "It comes and goes"
+msgstr "Vai e vem"
+
+#. a color is laid on, as with a brush.
+#: crates/glint-model/src/style/craft/blocks.rs
+msgid "Painted"
+msgstr "Pintado"
+
+#. a color is laid on as light, which makes what is under it brighter.
+#: crates/glint-model/src/style/craft/blocks.rs
+msgid "As light"
+msgstr "Como luz"
+
+#. a drawing goes from one color where there is none of it to another where all of it is.
+#: crates/glint-model/src/style/craft/blocks.rs
+msgid "From one color to another"
+msgstr "De uma cor a outra"
+
+#: crates/glint-model/src/style/craft/blocks.rs
+msgid "Rainbow"
+msgstr "Arco-íris"
+
+#: crates/glint-model/src/style/craft/blocks.rs
+#: crates/glint-views/src/components/style/paint.rs
+msgid "The light's own color"
+msgstr "A cor própria da luz"
+
+#. a picture to begin with, made of blocks: soft clouds of light that drift.
+#: crates/glint-model/src/style/craft/blocks.rs
+msgid "Clouds of light"
+msgstr "Nuvens de luz"
+
+#. a picture to begin with, made of blocks: a sun that goes down over the sea.
+#: crates/glint-model/src/style/craft/blocks.rs
+msgid "Sun over the sea"
+msgstr "Sol sobre o mar"
+
+#. a picture to begin with, made of blocks: beams of light out of the middle.
+#: crates/glint-model/src/style/craft/blocks.rs
+msgid "Beams of light"
+msgstr "Feixes de luz"
+
+#. a picture to begin with, made of blocks: lines as on a map of hills.
+#: crates/glint-model/src/style/craft/blocks.rs crates/glint-model/src/style.rs
+msgid "Map of hills"
+msgstr "Curvas de nível"
+
+#. a picture to begin with, made of blocks: curtains of light that hang from the top.
+#: crates/glint-model/src/style/craft/blocks.rs
+msgid "Curtains of light"
+msgstr "Cortinas de luz"
+
+#. a picture to begin with, made of blocks: nothing yet.
+#: crates/glint-model/src/style/craft/blocks.rs
+msgid "Nothing yet"
+msgstr "Nada ainda"
+
 #. a way to look at colors: with eyes that see all of them.
 #: crates/glint-model/src/style/craft/sight.rs
 msgid "As most see it"
@@ -4362,14 +4719,50 @@ msgstr "Sem cor"
 msgid "In bright sun"
 msgstr "Sob sol forte"
 
+#: crates/glint-model/src/style/craft/specks.rs crates/glint-model/src/style.rs
+msgid "Snow"
+msgstr "Neve"
+
+#. something that falls over the window: fine streaks of rain.
+#: crates/glint-model/src/style/craft/specks.rs crates/glint-model/src/style.rs
+msgid "Rain"
+msgstr "Chuva"
+
+#. something that falls over the window: the petals of a tree in blossom.
+#: crates/glint-model/src/style/craft/specks.rs crates/glint-model/src/style.rs
+msgid "Petals"
+msgstr "Pétalas"
+
+#. something that rises over the window: sparks of a fire.
+#: crates/glint-model/src/style/craft/specks.rs crates/glint-model/src/style.rs
+msgid "Embers"
+msgstr "Brasas"
+
+#. something that drifts over the window: fireflies in the night.
+#: crates/glint-model/src/style/craft/specks.rs crates/glint-model/src/style.rs
+#: crates/glint-studio/src/making/drawn/reeds.rs
+msgid "Fireflies"
+msgstr "Vaga-lumes"
+
+#. something that rises over the window: bubbles in water.
+#: crates/glint-model/src/style/craft/specks.rs crates/glint-model/src/style.rs
+msgid "Bubbles"
+msgstr "Bolhas"
+
+#. something that drifts over the window: fine dust in a beam of light.
+#: crates/glint-model/src/style/craft/specks.rs
+msgid "Dust in the light"
+msgstr "Poeira na luz"
+
+#. something that is seen over the window: stars that twinkle.
+#: crates/glint-model/src/style/craft/specks.rs crates/glint-model/src/style.rs
+msgid "Twinkling stars"
+msgstr "Estrelas cintilantes"
+
 #: crates/glint-model/src/style/emitter.rs crates/glint-model/src/style.rs
 #: crates/glint-model/src/wallpaper.rs
 msgid "Dots"
 msgstr "Pontos"
-
-#: crates/glint-model/src/style/emitter.rs
-msgid "Rings"
-msgstr "Anéis"
 
 #: crates/glint-model/src/style/emitter.rs
 msgid "Streaks"
@@ -4472,6 +4865,7 @@ msgstr "Menus e caixas de diálogo"
 #: crates/glint-studio/src/making/drawn/tiles.rs
 #: crates/glint-views/src/components/preview/picture/tools.rs
 #: crates/glint-views/src/components/settings/labels.rs
+#: crates/glint-views/src/plugins/page/surface/places.rs
 msgid "Colors"
 msgstr "Cores"
 
@@ -4848,6 +5242,9 @@ msgstr "Nome"
 
 #: crates/glint-model/src/style/shelf.rs
 #: crates/glint-views/src/dialogs/plugin/market/make.rs
+#: crates/glint-views/src/plugins/page/surface/blocks.rs
+#: crates/glint-views/src/plugins/page/surface/day.rs
+#: crates/glint-views/src/plugins/page/surface/places.rs
 msgid "Color"
 msgstr "Cor"
 
@@ -5193,10 +5590,6 @@ msgid "Honeycomb"
 msgstr "Favo de mel"
 
 #: crates/glint-model/src/style.rs
-msgid "Map of hills"
-msgstr "Curvas de nível"
-
-#: crates/glint-model/src/style.rs
 #: crates/glint-studio/src/making/drawn/stars.rs
 msgid "Stars"
 msgstr "Estrelas"
@@ -5242,10 +5635,6 @@ msgid "Reef"
 msgstr "Recife"
 
 #: crates/glint-model/src/style.rs
-msgid "Clouds"
-msgstr "Nuvens"
-
-#: crates/glint-model/src/style.rs
 msgid "Blossom"
 msgstr "Floração"
 
@@ -5275,37 +5664,8 @@ msgid "Circuit board"
 msgstr "Placa de circuito"
 
 #: crates/glint-model/src/style.rs
-msgid "Snow"
-msgstr "Neve"
-
-#: crates/glint-model/src/style.rs
-msgid "Rain"
-msgstr "Chuva"
-
-#: crates/glint-model/src/style.rs
-msgid "Petals"
-msgstr "Pétalas"
-
-#: crates/glint-model/src/style.rs
 msgid "Falling leaves"
 msgstr "Folhas caindo"
-
-#: crates/glint-model/src/style.rs
-#: crates/glint-studio/src/making/drawn/reeds.rs
-msgid "Fireflies"
-msgstr "Vaga-lumes"
-
-#: crates/glint-model/src/style.rs
-msgid "Bubbles"
-msgstr "Bolhas"
-
-#: crates/glint-model/src/style.rs
-msgid "Embers"
-msgstr "Brasas"
-
-#: crates/glint-model/src/style.rs
-msgid "Twinkling stars"
-msgstr "Estrelas cintilantes"
 
 #: crates/glint-model/src/style.rs
 msgid "Falling code"
@@ -6378,12 +6738,6 @@ msgstr "Largura dos fios"
 #: crates/glint-studio/src/making/drawn/weave.rs
 msgid "Threads that each one crosses"
 msgstr "Fios que cada um atravessa"
-
-#: crates/glint-studio/src/making/drawn/weave.rs
-#: crates/glint-views/src/components/settings/pages.rs
-#: crates/glint-views/src/components/style/knobs.rs
-msgid "Stripes"
-msgstr "Listras"
 
 #: crates/glint-studio/src/making/effects/light.rs
 msgid "At dusk"
@@ -13909,6 +14263,15 @@ msgid "Backdrop: {name}"
 msgstr "Fundo: {name}"
 
 #: crates/glint-views/src/components/preview/picture/tools.rs
+#: crates/glint-views/src/dialogs/compare_files/pictures.rs
+msgid "Actual size"
+msgstr "Tamanho real"
+
+#: crates/glint-views/src/components/preview/picture/tools.rs
+msgid "Fill the pane"
+msgstr "Preencher painel"
+
+#: crates/glint-views/src/components/preview/picture/tools.rs
 msgid ""
 "Turn it a quarter clockwise, in place (a photo keeps its quality: only its "
 "orientation changes)"
@@ -13935,15 +14298,6 @@ msgstr "Copiar o texto da imagem reconhecido pelo OCR do Windows"
 #: crates/glint-views/src/components/preview/picture/tools.rs
 msgid "What shows through a transparent picture: checks, dark or light"
 msgstr "Fundo para imagens transparentes: quadriculado, escuro ou claro"
-
-#: crates/glint-views/src/components/preview/picture/tools.rs
-#: crates/glint-views/src/dialogs/compare_files/pictures.rs
-msgid "Actual size"
-msgstr "Tamanho real"
-
-#: crates/glint-views/src/components/preview/picture/tools.rs
-msgid "Fill the pane"
-msgstr "Preencher painel"
 
 #: crates/glint-views/src/components/preview/picture/tools.rs
 msgid "{size} px"
@@ -14010,12 +14364,12 @@ msgid "Couldn't set the desktop background"
 msgstr "Não foi possível definir o plano de fundo da área de trabalho"
 
 #: crates/glint-views/src/components/preview/picture.rs
-msgid "Copied the picture"
-msgstr "Imagem copiada"
-
-#: crates/glint-views/src/components/preview/picture.rs
 msgid "Couldn't copy the picture"
 msgstr "Não foi possível copiar a imagem"
+
+#: crates/glint-views/src/components/preview/picture.rs
+msgid "Copied the picture"
+msgstr "Imagem copiada"
 
 #: crates/glint-views/src/components/preview/player/draw.rs
 msgid "Recording: {name}"
@@ -15012,12 +15366,14 @@ msgstr "Mostrar “{name}”"
 #: crates/glint-views/src/components/settings/custom_menu.rs
 #: crates/glint-views/src/components/settings/labels.rs
 #: crates/glint-views/src/components/sidebar/interact.rs
+#: crates/glint-views/src/plugins/page/surface/blocks.rs
 msgid "Move up"
 msgstr "Mover para cima"
 
 #: crates/glint-views/src/components/settings/custom_menu.rs
 #: crates/glint-views/src/components/settings/labels.rs
 #: crates/glint-views/src/components/sidebar/interact.rs
+#: crates/glint-views/src/plugins/page/surface/blocks.rs
 msgid "Move down"
 msgstr "Mover para baixo"
 
@@ -16583,6 +16939,8 @@ msgstr "Marrom"
 
 #: crates/glint-views/src/components/settings/labels.rs
 #: crates/glint-views/src/components/style/stick.rs
+#: crates/glint-views/src/plugins/page/surface/blocks.rs
+#: crates/glint-views/src/plugins/page/surface/specks.rs
 msgid "Another color"
 msgstr "Outra cor"
 
@@ -17099,6 +17457,7 @@ msgstr "Transparência sob os arquivos"
 
 #: crates/glint-views/src/components/settings/pages.rs
 #: crates/glint-views/src/components/style/knobs.rs
+#: crates/glint-views/src/plugins/page/surface/places.rs
 msgid "Scene"
 msgstr "Cenário"
 
@@ -17114,6 +17473,7 @@ msgstr "Estampa"
 
 #: crates/glint-views/src/components/settings/pages.rs
 #: crates/glint-views/src/components/style/knobs.rs
+#: crates/glint-views/src/plugins/page/surface/places.rs
 msgid "Weather"
 msgstr "Clima"
 
@@ -17124,6 +17484,7 @@ msgstr "Sobre tudo"
 
 #: crates/glint-views/src/components/settings/pages.rs
 #: crates/glint-views/src/components/style/knobs.rs
+#: crates/glint-views/src/plugins/page/surface/places.rs
 msgid "Living backdrop"
 msgstr "Fundo vivo"
 
@@ -19183,6 +19544,7 @@ msgid "Folders and kinds of files"
 msgstr "Pastas e tipos de arquivo"
 
 #: crates/glint-views/src/components/style/knobs.rs
+#: crates/glint-views/src/plugins/page/surface/day.rs
 msgid "Light behind the window"
 msgstr "Luz atrás da janela"
 
@@ -19472,10 +19834,6 @@ msgid "The pictures of folders that have no color of their own"
 msgstr "As imagens das pastas que não têm cor própria"
 
 #: crates/glint-views/src/components/style/paint.rs
-msgid "The light's own color"
-msgstr "A cor própria da luz"
-
-#: crates/glint-views/src/components/style/paint.rs
 msgid "Pattern color"
 msgstr "Cor da estampa"
 
@@ -19511,11 +19869,6 @@ msgstr "Cores deste tema"
 #: crates/glint-views/src/components/style/rows.rs
 msgid "One color, or from one to another"
 msgstr "Uma cor, ou de uma para outra"
-
-#: crates/glint-views/src/components/style/rows.rs
-#: crates/glint-views/src/plugins/page/surface/fill.rs
-msgid "Which way"
-msgstr "Em que direção"
 
 #: crates/glint-views/src/components/style/rows.rs
 msgid "The first color"
@@ -19592,10 +19945,6 @@ msgid "Turn"
 msgstr "Girar"
 
 #: crates/glint-views/src/components/style/stick.rs
-msgid "Strength"
-msgstr "Intensidade"
-
-#: crates/glint-views/src/components/style/stick.rs
 msgid "Color of the sticker"
 msgstr "Cor do adesivo"
 
@@ -19624,10 +19973,12 @@ msgid "On your window"
 msgstr "Na sua janela"
 
 #: crates/glint-views/src/components/style/stick.rs
+#: crates/glint-views/src/plugins/page/surface/specks.rs
 msgid "Where in the window"
 msgstr "Onde na janela"
 
 #: crates/glint-views/src/components/style/stick.rs
+#: crates/glint-views/src/plugins/page/surface/specks.rs
 msgid "Another picture"
 msgstr "Outra imagem"
 
@@ -20223,6 +20574,7 @@ msgid "{downloads}, {n} this week"
 msgstr "{downloads}, {n} nesta semana"
 
 #: crates/glint-views/src/components/theme_gallery/works.rs
+#: crates/glint-views/src/plugins/page/surface/day.rs
 msgid "As it is now"
 msgstr "Como está agora"
 
@@ -25435,6 +25787,47 @@ msgstr "{x}% da esquerda, {y}% do topo"
 msgid "This picture can't be shown."
 msgstr "Não é possível exibir esta imagem."
 
+#: crates/glint-views/src/plugins/page/surface/blocks.rs
+msgid "An arrow with Alt moves this block, and Delete takes it away."
+msgstr "Uma seta com Alt move este bloco, e Delete o remove."
+
+#: crates/glint-views/src/plugins/page/surface/blocks.rs
+msgid "Remove this block"
+msgstr "Remover este bloco"
+
+#. the titles of two colors: a drawing goes from the first of them to the second.
+#: crates/glint-views/src/plugins/page/surface/blocks.rs
+msgid "From this color"
+msgstr "Desta cor"
+
+#: crates/glint-views/src/plugins/page/surface/blocks.rs
+msgid "To this color"
+msgstr "Para esta cor"
+
+#: crates/glint-views/src/plugins/page/surface/blocks.rs
+msgid "There is no picture behind the window yet. Begin with one of these:"
+msgstr "Ainda não há imagem atrás da janela. Comece com uma destas:"
+
+#: crates/glint-views/src/plugins/page/surface/blocks.rs
+msgid ""
+"The picture behind the window isn't made of blocks. One of these takes its "
+"place:"
+msgstr ""
+"A imagem atrás da janela não é feita de blocos. Uma destas toma o lugar dela:"
+
+#: crates/glint-views/src/plugins/page/surface/blocks.rs
+msgid "Add a block"
+msgstr "Adicionar um bloco"
+
+#. how much of the room for blocks is used: each block needs a few steps of the 32 there are.
+#: crates/glint-views/src/plugins/page/surface/blocks.rs
+msgid "{n} of {all} steps are used"
+msgstr "{n} de {all} passos em uso"
+
+#: crates/glint-views/src/plugins/page/surface/blocks.rs
+msgid "Begin with another"
+msgstr "Começar com outra"
+
 #. the head of a row: the menus and the other small windows that open over the files.
 #: crates/glint-views/src/plugins/page/surface/contrast.rs
 msgid "Menus"
@@ -25475,6 +25868,61 @@ msgid ""
 msgstr ""
 "Um número diz quão bem algo é lido ali, de 1 a 21. O texto precisa de 4,5; o "
 "destaque, de 3."
+
+#. the name of a handle on a line that is a day: a time at which the look is another.
+#: crates/glint-views/src/plugins/page/surface/day.rs
+msgid "Time of day"
+msgstr "Hora do dia"
+
+#: crates/glint-views/src/plugins/page/surface/day.rs
+msgid "The arrow keys move this time, and Delete takes it away."
+msgstr "As setas movem esta hora, e Delete a remove."
+
+#. the name of a mark on a line that is a day: the time that the window is seen at.
+#: crates/glint-views/src/plugins/page/surface/day.rs
+msgid "The window is seen at"
+msgstr "A janela é vista às"
+
+#. a title over the colors that the window has at one time of the day.
+#: crates/glint-views/src/plugins/page/surface/day.rs
+msgid "Its colors then"
+msgstr "As cores dele então"
+
+#: crates/glint-views/src/plugins/page/surface/day.rs
+msgid "As it is all day"
+msgstr "Como no dia todo"
+
+#: crates/glint-views/src/plugins/page/surface/day.rs
+msgid ""
+"The look is the same all day. It can be another at dawn, at noon and at "
+"night."
+msgstr ""
+"O visual é o mesmo o dia todo. Ele pode ser outro ao amanhecer, ao meio-dia "
+"e à noite."
+
+#: crates/glint-views/src/plugins/page/surface/day.rs
+msgid "Go with the day"
+msgstr "Acompanhar o dia"
+
+#: crates/glint-views/src/plugins/page/surface/day.rs
+msgid "Stop the day"
+msgstr "Parar o dia"
+
+#: crates/glint-views/src/plugins/page/surface/day.rs
+msgid "Let a day go by"
+msgstr "Deixar passar um dia"
+
+#: crates/glint-views/src/plugins/page/surface/day.rs
+msgid "Add this time"
+msgstr "Adicionar esta hora"
+
+#: crates/glint-views/src/plugins/page/surface/day.rs
+msgid "Remove this time"
+msgstr "Remover esta hora"
+
+#: crates/glint-views/src/plugins/page/surface/day.rs
+msgid "The same all day"
+msgstr "Igual o dia todo"
 
 #. the name of a handle: one of the points of a grid that colors begin at.
 #: crates/glint-views/src/plugins/page/surface/fill.rs
@@ -25527,6 +25975,140 @@ msgstr "{rows} × {columns}"
 #: crates/glint-views/src/plugins/page/surface/fill.rs
 msgid "Points"
 msgstr "Pontos"
+
+#: crates/glint-views/src/plugins/page/surface/places.rs
+msgid "Kinds of places"
+msgstr "Tipos de lugares"
+
+#: crates/glint-views/src/plugins/page/surface/places.rs
+msgid "As everywhere"
+msgstr "Como em todo lugar"
+
+#. a title over choices: which drawing is behind the large name of the folder.
+#: crates/glint-views/src/plugins/page/surface/places.rs
+msgid "Drawing behind the header"
+msgstr "Desenho atrás do cabeçalho"
+
+#: crates/glint-views/src/plugins/page/surface/places.rs
+msgid "The same as everywhere"
+msgstr "O mesmo que em todo lugar"
+
+#. a choice for what drifts over the window in some places: what drifts everywhere now is kept for them, whatever drifts elsewhere later.
+#: crates/glint-views/src/plugins/page/surface/places.rs
+msgid "What drifts there now"
+msgstr "O que flutua ali agora"
+
+#: crates/glint-views/src/plugins/page/surface/places.rs
+#: crates/glint-views/src/plugins/page/surface/specks.rs
+msgid "What drifts over the window"
+msgstr "O que flutua sobre a janela"
+
+#: crates/glint-views/src/plugins/page/surface/places.rs
+msgid ""
+"The look can be another in each kind of place. Choose one to see the window "
+"as it is there."
+msgstr ""
+"O visual pode ser outro em cada tipo de lugar. Escolha um para ver a janela "
+"como ela é ali."
+
+#: crates/glint-views/src/plugins/page/surface/places.rs
+msgid "Give it a look of its own"
+msgstr "Dar a ele um visual próprio"
+
+#: crates/glint-views/src/plugins/page/surface/places.rs
+msgid "It looks there as it does everywhere."
+msgstr "Ali ele é como em todo lugar."
+
+#. the name of a slider: how large the smallest of the things is that fall over the window.
+#: crates/glint-views/src/plugins/page/surface/specks.rs
+msgid "The smallest"
+msgstr "O menor"
+
+#. the name of a slider: how large the largest of the things is that fall over the window.
+#: crates/glint-views/src/plugins/page/surface/specks.rs
+msgid "The largest"
+msgstr "O maior"
+
+#. the name of a slider: at how many distances from the eye the falling things are, 1 to 4.
+#: crates/glint-views/src/plugins/page/surface/specks.rs
+msgid "Depth"
+msgstr "Profundidade"
+
+#. the name of a slider: how much each of the falling things goes its own way.
+#: crates/glint-views/src/plugins/page/surface/specks.rs
+msgid "Each its own way"
+msgstr "Cada um do seu jeito"
+
+#. the name of a slider: how far falling things swing to either side of their way.
+#: crates/glint-views/src/plugins/page/surface/specks.rs
+msgid "How far they sway"
+msgstr "Quanto balançam"
+
+#. the name of a slider: how quickly falling things swing to either side of their way.
+#: crates/glint-views/src/plugins/page/surface/specks.rs
+msgid "How fast they sway"
+msgstr "Com que rapidez balançam"
+
+#. the name of a slider: how many pixels falling things go in a second.
+#: crates/glint-views/src/plugins/page/surface/specks.rs
+msgid "Speed in pixels a second"
+msgstr "Velocidade em pixels por segundo"
+
+#: crates/glint-views/src/plugins/page/surface/specks.rs
+msgid "Add to it"
+msgstr "Adicionar a isso"
+
+#: crates/glint-views/src/plugins/page/surface/specks.rs
+msgid "{across} across and {down} down, in pixels a second"
+msgstr "{across} na horizontal e {down} para baixo, em pixels por segundo"
+
+#. the name of a handle: the end of an arrow that says where falling things go and how fast.
+#: crates/glint-views/src/plugins/page/surface/specks.rs
+msgid "Where they go"
+msgstr "Para onde vão"
+
+#. a title over colors of which up to four can be chosen, for the things that fall over the window.
+#: crates/glint-views/src/plugins/page/surface/specks.rs
+msgid "Their colors, up to four"
+msgstr "As cores deles, até quatro"
+
+#. a title over choices: what the things are that fall over the window.
+#: crates/glint-views/src/plugins/page/surface/specks.rs
+msgid "What they are"
+msgstr "O que são"
+
+#. a title over choices: from which side of the window things fall or rise.
+#: crates/glint-views/src/plugins/page/surface/specks.rs
+msgid "Where they come from"
+msgstr "De onde vêm"
+
+#. a title over choices: how falling things come and go on their way.
+#: crates/glint-views/src/plugins/page/surface/specks.rs
+msgid "On their way"
+msgstr "Pelo caminho"
+
+#. a title over choices: whether something is there in the light, in the dark or in both.
+#: crates/glint-views/src/plugins/page/surface/specks.rs
+msgid "When they are there"
+msgstr "Quando estão lá"
+
+#. a button that is on or off: things that fall turn over on their way, as leaves do.
+#: crates/glint-views/src/plugins/page/surface/specks.rs
+msgid "They turn over"
+msgstr "Eles viram"
+
+#. a button that is on or off: things that drift have a soft light round them.
+#: crates/glint-views/src/plugins/page/surface/specks.rs
+msgid "They give light"
+msgstr "Dão luz"
+
+#: crates/glint-views/src/plugins/page/surface/specks.rs
+msgid "Take these away"
+msgstr "Tirar estes"
+
+#: crates/glint-views/src/plugins/page/surface/specks.rs
+msgid "Nothing drifts over the window yet."
+msgstr "Nada flutua sobre a janela ainda."
 
 #: crates/glint-views/src/plugins/page/surface/wheel.rs
 msgid "The arrow keys move this color."

@@ -78,6 +78,7 @@ impl Outfit {
             worn,
             place: None,
             minute,
+            tried: super::Tried::default(),
             backdrop: None,
             windows_accent,
         });

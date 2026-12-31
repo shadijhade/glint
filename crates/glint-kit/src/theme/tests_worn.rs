@@ -114,6 +114,18 @@ fn a_theme_that_goes_with_the_day_is_read_at_the_minute_it_is(cx: &mut TestAppCo
         let before = times_applied(cx);
         at_minute(cx, 18 * 60);
         assert_eq!(times_applied(cx), before, "the same minute is the same theme");
+        // Another time is tried, whatever the clock says, until none is.
+        let tried_at = |minute: u16| Tried {
+            minute: Some(minute),
+            ..Tried::default()
+        };
+        tries(cx, tried_at(6 * 60));
+        assert_eq!((as_color(window_fill(cx)), tried(cx).minute), (morning, Some(360)));
+        assert_eq!(as_color(dress_in(true, cx).sheet.chrome), as_color(tokens(cx).chrome));
+        tries(cx, tried_at(9 * 60));
+        assert_eq!(as_color(window_fill(cx)), window_at(9 * 60));
+        tries(cx, Tried::default());
+        assert_eq!(as_color(window_fill(cx)), window_at(18 * 60));
         wear(cx, ThemeSetting::Dark, Style::default());
         assert!(!cx.has_global::<DayWatch>(), "and no longer once it is off");
         let before = times_applied(cx);
@@ -158,5 +170,17 @@ fn a_theme_is_another_in_the_kind_of_place_that_is_open(cx: &mut TestAppContext)
         assert_eq!(tokens(cx).primary, there);
         set_place(cx, None);
         assert_eq!(tokens(cx).primary, everywhere);
+        // Whoever makes the look sees it there without being there, and what is open meanwhile is not forgotten.
+        let there_too = Tried {
+            place: Some(PlaceKind::Music),
+            ..Tried::default()
+        };
+        tries(cx, there_too);
+        assert_eq!((tokens(cx).primary, place(cx)), (there, None));
+        set_place(cx, Some(PlaceKind::Pictures));
+        assert_eq!(tokens(cx).primary, there);
+        tries(cx, Tried::default());
+        assert_eq!((tokens(cx).primary, place(cx)), (everywhere, Some(PlaceKind::Pictures)));
+        set_place(cx, None);
     });
 }

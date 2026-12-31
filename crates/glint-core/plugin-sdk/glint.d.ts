@@ -788,6 +788,26 @@ export const looks: {
      */
     readings(): Block;
     /**
+     * The picture behind the window, made of blocks: clouds, stripes and rings that are moved, turned, bent and
+     * painted, each with a small picture of what it does. The person changes the look with it.
+     */
+    blocks(): Block;
+    /**
+     * What falls, rises or drifts over the window: what it is, how much of it there is, in which colors, and the wind
+     * that it goes with.
+     */
+    specks(): Block;
+    /**
+     * The day of the look, from midnight to midnight: the times at which it has other colors, and the time that the
+     * window is seen at while this is on the page.
+     */
+    day(): Block;
+    /**
+     * The kinds of places that the look is another in, such as among music or pictures. The window is seen as it is in
+     * the one that is chosen, while this is on the page.
+     */
+    places(): Block;
+    /**
      * Nothing that is seen: what is called when the look has changed, by the options on the page or anywhere else. What
      * the plugin has worn itself is no change.
      */

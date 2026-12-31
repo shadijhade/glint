@@ -521,6 +521,8 @@ pub struct GlintTheme {
     place: Option<PlaceKind>,
     /// The minute of the day that a theme which goes with the day is read at ([`at_minute`]).
     minute: u16,
+    /// The time and the place that the theme is looked at in meanwhile ([`tries`]).
+    tried: Tried,
     backdrop: Option<WindowBackgroundAppearance>,
     windows_accent: Option<WindowsAccent>,
     /// Pixels in a rem: the text-size setting (14, 16 or 18).
@@ -531,7 +533,26 @@ pub struct GlintTheme {
     number_font: Option<SharedString>,
 }
 
+/// Another time of day and another kind of place than there are, for whoever makes a look to see what it is there.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Tried {
+    /// The minute after midnight.
+    pub minute: Option<u16>,
+    /// The kind of place.
+    pub place: Option<PlaceKind>,
+}
+
 impl GlintTheme {
+    /// The kind of place that the window is drawn for: the one that is open, or another one that is tried.
+    fn seen_place(&self) -> Option<PlaceKind> {
+        self.tried.place.or(self.place)
+    }
+
+    /// The minute of the day that the window is drawn for.
+    fn seen_minute(&self) -> u16 {
+        self.tried.minute.unwrap_or(self.minute)
+    }
+
     /// The theme until [`apply`] first runs: `looks`, with no material.
     fn unapplied(looks: Looks) -> Self {
         Self {
@@ -539,6 +560,7 @@ impl GlintTheme {
             worn: looks.style.clone(),
             place: None,
             minute: NOON,
+            tried: Tried::default(),
             looks,
             backdrop: None,
             windows_accent: None,
@@ -574,6 +596,9 @@ fn worn(style: &Style, dark: bool, minute: u16, place: Option<PlaceKind>) -> Sty
 /// The minute of the day it is, for a theme that goes with the day. In a test it is the one that the test says
 /// ([`at_minute`]): what is drawn there is the same at every hour.
 fn minute_now(cx: &App) -> u16 {
+    if let Some(minute) = tried(cx).minute {
+        return minute;
+    }
     if cfg!(any(test, feature = "test-support")) {
         cx.try_global::<GlintTheme>().map_or(NOON, |theme| theme.minute)
     } else {
@@ -613,7 +638,7 @@ fn watch_the_day(cx: &mut App) {
                 .timer(Duration::from_secs(DayCycle::STEP))
                 .await;
             cx.update(|cx| {
-                if a_window_is_seen(cx) {
+                if a_window_is_seen(cx) && tried(cx).minute.is_none() {
                     at_minute(cx, minute_now(cx));
                 }
             });
@@ -653,10 +678,40 @@ pub fn set_place(cx: &mut App, place: Option<PlaceKind>) {
         .into_iter()
         .flatten()
         .any(|kind| moods.of(kind).is_some());
-    cx.global_mut::<GlintTheme>().place = place;
-    if changes {
+    let theme = cx.global_mut::<GlintTheme>();
+    theme.place = place;
+    // While another one is tried, nothing is seen of the one that is open.
+    if changes && theme.tried.place.is_none() {
         apply_to(cx, true);
     }
+}
+
+/// Has the windows be drawn as they are at the time and in the kind of place that `tried` says, until it says neither.
+/// The colors are there at once: they follow the hand that goes through the day.
+pub fn tries(cx: &mut App, tried: Tried) {
+    let Some(theme) = cx.try_global::<GlintTheme>() else {
+        return;
+    };
+    if theme.tried == tried {
+        return;
+    }
+    let before = (theme.seen_minute(), theme.seen_place());
+    cx.global_mut::<GlintTheme>().tried = tried;
+    if tried.minute.is_none() {
+        // What the clock said last may be long ago.
+        let minute = minute_now(cx);
+        cx.global_mut::<GlintTheme>().minute = minute;
+    }
+    let theme = cx.global::<GlintTheme>();
+    if (theme.seen_minute(), theme.seen_place()) != before {
+        apply_to(cx, false);
+    }
+}
+
+/// The time and the place that the theme is tried in ([`tries`]).
+pub fn tried(cx: &App) -> Tried {
+    cx.try_global::<GlintTheme>()
+        .map_or_else(Tried::default, |theme| theme.tried)
 }
 
 /// The kind of place that the theme is drawn for now ([`set_place`]).
@@ -757,7 +812,8 @@ pub fn set_looks(cx: &mut App, looks: Looks) -> bool {
         return false;
     }
     // What asks for the style before [`apply`] has what was chosen now, as the window is going to wear it.
-    let worn = worn(&looks.style, is_dark_in(looks.theme, cx), minute_now(cx), theme.place);
+    let place = theme.seen_place();
+    let worn = worn(&looks.style, is_dark_in(looks.theme, cx), minute_now(cx), place);
     let theme = cx.global_mut::<GlintTheme>();
     theme.looks = looks;
     theme.worn = worn;
@@ -1107,7 +1163,7 @@ pub fn init(cx: &mut App) {
 /// Glint's colors in the `dark` or in the light, with the accent that is chosen: for a picture of the mode it isn't in.
 pub fn dress_in(dark: bool, cx: &App) -> Dress {
     let theme = cx.global::<GlintTheme>();
-    let style = worn(&theme.looks.style, dark, theme.minute, theme.place);
+    let style = worn(&theme.looks.style, dark, theme.seen_minute(), theme.seen_place());
     let (known, over_material) = (theme.windows_accent.as_ref(), theme.backdrop.is_some());
     dress_of(&style, theme.looks.accent, dark, known, over_material)
 }
@@ -1392,13 +1448,19 @@ const MATERIAL: Percent = Percent::new(50);
 fn apply_to(cx: &mut App, gently: bool) {
     #[cfg(any(test, feature = "test-support"))]
     cx.set_global(Applied(times_applied(cx) + 1));
-    let (looks, windows_accent, place) = {
+    let (looks, windows_accent, place, tried, kept) = {
         let theme = cx.global::<GlintTheme>();
-        (theme.looks.clone(), theme.windows_accent.clone(), theme.place)
+        (
+            theme.looks.clone(),
+            theme.windows_accent.clone(),
+            theme.place,
+            theme.tried,
+            theme.minute,
+        )
     };
     let dark = is_dark_in(looks.theme, cx);
     let minute = minute_now(cx);
-    let style = worn(&looks.style, dark, minute, place);
+    let style = worn(&looks.style, dark, minute, tried.place.or(place));
     // The menus that Windows draws for Glint go with it: the tray icon's, and Windows' own for files and folders.
     glint_win::menu::set_dark(dark);
     let backdrop = if looks.backdrop == Backdrop::Mica {
@@ -1425,7 +1487,9 @@ fn apply_to(cx: &mut App, gently: bool) {
         looks,
         worn: style,
         place,
-        minute,
+        // A time that is tried is not the one it is.
+        minute: if tried.minute.is_some() { kept } else { minute },
+        tried,
         backdrop,
         windows_accent,
     });

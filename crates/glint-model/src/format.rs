@@ -908,6 +908,18 @@ fn format_long_date(date: &DateTime<Local>, locale: Option<&str>) -> String {
         .unwrap_or_else(|_| format!("{}-{:02}-{:02}", date.year(), date.month(), date.day()))
 }
 
+/// The time of day so many minutes after midnight, as the person has times written: "6:30 PM".
+#[must_use]
+pub fn format_minute_of_day(minute: u16) -> String {
+    let (hour, minute) = (u32::from(minute / 60) % 24, u32::from(minute % 60));
+    // Of a day on which no clock is changed: no time of it is missing.
+    let date = Local.with_ymd_and_hms(2026, 1, 15, hour, minute, 0).earliest();
+    date.map_or_else(
+        || format!("{hour}:{minute:02}"),
+        |date| with_cache(|cache| time_cached(cache, &date).clone()),
+    )
+}
+
 /// The time of day, as Windows writes it: "9:31 PM", or with its seconds when they are shown.
 fn format_time(date: &DateTime<Local>, locale: Option<&str>, seconds: Seconds) -> String {
     Locale::new(locale)

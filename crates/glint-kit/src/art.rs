@@ -31,7 +31,7 @@ mod tiled;
 mod weather;
 mod windows_icon;
 
-pub use backdrop::{backdrop, post_effects};
+pub use backdrop::{backdrop, backdrop_color, backdrop_sample, post_effects};
 pub(crate) use blend::fill_over_all;
 pub use blend::{blend, blend_over_all};
 pub use emblem::{Emblem, drive_letter, is_system_drive};

@@ -119,6 +119,14 @@ test("what a look is made with by hand says what the person did with it", async 
     assert.throws(made, /9 handles on a wheel: there can be 8/);
 });
 
+test("the scenery of a look is made with blocks that Glint draws", () => {
+    const { json } = new Shown([looks.blocks(), looks.specks(), looks.day(), looks.places()]);
+    assert.deepEqual(
+        JSON.parse(json).map(({ surface }) => surface),
+        [{ kind: "blocks" }, { kind: "specks" }, { kind: "day" }, { kind: "places" }],
+    );
+});
+
 test("a page has tabs, a wheel with handles, a pad to draw on, and hears of another look", async () => {
     let [tab, wheel, line, changes] = ["colors", "", "", 0];
     const { glint, page } = await shown(() => () => [

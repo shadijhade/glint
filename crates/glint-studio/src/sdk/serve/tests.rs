@@ -226,6 +226,10 @@ fn everything(has: &Rc<RefCell<Has>>, given: &Stay) -> View {
                 colors(has, given),
                 looks::fill("window"),
                 looks::readings(),
+                looks::blocks(),
+                looks::specks(),
+                looks::day(),
+                looks::places(),
             ],
         )
     })
@@ -274,7 +278,11 @@ fn a_page_with_everything_is_one_that_glint_reads() {
             "rows",
             "colors",
             "surface",
-            "surface 2"
+            "surface 2",
+            "surface 3",
+            "surface 4",
+            "surface 5",
+            "surface 6"
         ]
     );
     assert_eq!(
@@ -323,6 +331,8 @@ fn a_page_with_everything_is_one_that_glint_reads() {
             json!({"id": "surface 2", "surface": {"kind": "contrast"}})
         )
     );
+    let kinds = [3, 4, 5, 6].map(|nth| glint.block(page, &format!("surface {nth}"))["surface"]["kind"].clone());
+    assert_eq!(json!(kinds), json!(["blocks", "specks", "day", "places"]));
     assert_eq!(glint.texts(page)[2], "````rust\nfn main() {}\n```\n````");
     assert!(glint.logged.borrow().is_empty());
 }

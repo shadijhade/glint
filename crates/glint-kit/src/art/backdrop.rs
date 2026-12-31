@@ -11,7 +11,9 @@
 use super::{Held, MadeCache, Named, keep, looks, small, stickers, weather};
 use crate::theme::{self, Tokens};
 use glint_model::num::{saturating_i16, saturating_u16};
-use glint_model::style::{BackdropFx, Color, DitherKind, Inputs, PostFx, PrintKind, Role, ShaderProgram, Source};
+use glint_model::style::{
+    BackdropFx, BackdropSource, Color, DitherKind, Inputs, PostFx, PrintKind, Role, ShaderProgram, Source,
+};
 use gpui_kit::prelude::*;
 use gpui_kit::{
     AnyElement, App, BackdropInputs, BackdropProgram, Bounds, Corners, DispatchPhase, Hsla, MouseMoveEvent, Pixels,
@@ -38,8 +40,9 @@ const READS_QUIETLY: f64 = 3.;
 const CELLS: (f32, f32) = (2., 4.5);
 /// How far one ink lies beside the other where a print is out of register, in pixels.
 const BESIDE: f32 = 1.5;
-/// How many programs are kept as the graphics card runs them.
-const PROGRAMS: usize = 8;
+/// How many programs are kept as the graphics card runs them: the window's, and those of the samples that a backdrop is
+/// made with ([`backdrop_sample`]).
+const PROGRAMS: usize = 48;
 
 thread_local! {
     static STILLS: RefCell<MadeCache<Still>> = RefCell::new(MadeCache::within(KEPT));
@@ -150,6 +153,21 @@ fn colors(cx: &App) -> [Color; 5] {
     ]
 }
 
+/// The color that `source` is in the window's look. `None` where it is no color.
+#[must_use]
+pub fn backdrop_color(source: Source, cx: &App) -> Option<Color> {
+    let [window, accent, second, glow, folder] = colors(cx);
+    Some(match source {
+        Source::Window => window,
+        Source::Accent => accent,
+        Source::Second => second,
+        Source::Glow => glow,
+        Source::Folder => folder,
+        Source::Color(own) => own,
+        _ => return None,
+    })
+}
+
 /// How much of a backdrop there can be over the window, of `most`, for what is written there to be read whatever its
 /// steps make of it: at its worst it is the color that text has least of.
 fn as_much(t: &Tokens, most: f64) -> f64 {
@@ -178,10 +196,30 @@ pub fn backdrop(round: Corners<Pixels>, cx: &App) -> Option<AnyElement> {
     if much <= 0. {
         return None;
     }
+    #[expect(clippy::cast_possible_truncation, reason = "a share of 0 to 1")]
+    let layer = div().absolute().inset_0().opacity(much as f32);
+    Some(layer.child(painted(fx, round, true, cx)).into_any_element())
+}
+
+/// What `program` makes in the window's colors, over all of the box this is put in, whose corners are `round`: a small
+/// picture of what a backdrop is or can be, all of it and not as plain as one is behind text. It moves as the window's
+/// own does, and its shapes are as large.
+#[must_use]
+pub fn backdrop_sample(program: &ShaderProgram, round: Corners<Pixels>, cx: &App) -> AnyElement {
+    let what = BackdropSource::Custom(program.clone());
+    let fx = match looks::backdrop(cx) {
+        Some(worn) => BackdropFx { what, ..worn },
+        None => BackdropFx::new(what),
+    };
+    painted(fx, round, theme::glass::effects_are_on(), cx)
+}
+
+/// `fx` over all of the box this is put in, whose corners are `round`. It `can_move` where that is wanted.
+fn painted(fx: BackdropFx, round: Corners<Pixels>, can_move: bool, cx: &App) -> AnyElement {
     let colors = colors(cx);
     // A picture of a window is a still one, and so is one where nothing is to move.
     let still = small::clock().is_some();
-    let moves = !still && fx.moves() && !cx.reduce_motion();
+    let moves = !still && can_move && fx.moves() && !cx.reduce_motion();
     let (with_time, with_pointer) = (
         moves && fx.program().reads(Source::Time),
         moves && fx.program().reads(Source::Pointer),
@@ -237,9 +275,7 @@ pub fn backdrop(round: Corners<Pixels>, cx: &App) -> Option<AnyElement> {
         };
         window.paint_backdrop(bounds, program, inputs);
     };
-    #[expect(clippy::cast_possible_truncation, reason = "a share of 0 to 1")]
-    let layer = div().absolute().inset_0().opacity(much as f32);
-    Some(layer.child(canvas(|_, _, _| (), paint).size_full()).into_any_element())
+    canvas(|_, _, _| (), paint).size_full().into_any_element()
 }
 
 /// The red, green and blue of `color`, each 0 to 1, and all of it.
@@ -326,7 +362,7 @@ pub fn post_effects(cx: &App) -> Option<AnyElement> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use glint_model::style::{BackdropPreset, BackdropSource, Bloom, Crt, Dither, Print, Wash};
+    use glint_model::style::{BackdropPreset, Bloom, Crt, Dither, Print, Wash};
     use glint_model::wallpaper::Percent;
 
     fn preset(preset: BackdropPreset) -> BackdropFx {

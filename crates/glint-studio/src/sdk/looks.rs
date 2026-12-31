@@ -211,5 +211,38 @@ pub fn fill(of: &str) -> Block {
 /// seen with: what is on the wheel and on a color of the same page is seen with that eye too.
 #[must_use]
 pub fn readings() -> Block {
-    Block::Other(json!({ "surface": { "kind": "contrast" } }))
+    surface("contrast")
+}
+
+/// The picture behind the window, made of blocks: clouds, stripes and rings that are moved, turned, bent and painted,
+/// each with a small picture of what it does. The person changes the look with it.
+#[must_use]
+pub fn blocks() -> Block {
+    surface("blocks")
+}
+
+/// What falls, rises or drifts over the window: what it is, how much of it there is, in which colors, and the wind that
+/// it goes with.
+#[must_use]
+pub fn specks() -> Block {
+    surface("specks")
+}
+
+/// The day of the look, from midnight to midnight: the times at which it has other colors, and the time that the window
+/// is seen at while this is on the page.
+#[must_use]
+pub fn day() -> Block {
+    surface("day")
+}
+
+/// The kinds of places that the look is another in, such as among music or pictures. The window is seen as it is in the
+/// one that is chosen, while this is on the page.
+#[must_use]
+pub fn places() -> Block {
+    surface("places")
+}
+
+/// Something of this `kind` that the look is made with by hand, which has nothing more to say.
+fn surface(kind: &str) -> Block {
+    Block::Other(json!({ "surface": { "kind": kind } }))
 }

@@ -526,6 +526,30 @@
       }
     },
     {
+      "id": "surface 4",
+      "surface": {
+        "kind": "blocks"
+      }
+    },
+    {
+      "id": "surface 5",
+      "surface": {
+        "kind": "specks"
+      }
+    },
+    {
+      "id": "surface 6",
+      "surface": {
+        "kind": "day"
+      }
+    },
+    {
+      "id": "surface 7",
+      "surface": {
+        "kind": "places"
+      }
+    },
+    {
       "id": "changed",
       "changed": "changed"
     },

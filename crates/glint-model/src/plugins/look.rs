@@ -431,6 +431,15 @@ pub enum Surface {
     },
     /// How well all that is read in the look is read on what it stands on, and the eyes that it can be looked at with.
     Contrast,
+    /// The picture behind the window that is worked out, made of blocks: clouds, stripes and rings, moved, turned and
+    /// painted.
+    Blocks,
+    /// What falls, rises or drifts over the window, and the wind that it goes with.
+    Specks,
+    /// The day, from midnight to midnight, for a look that is another at each time of it.
+    Day,
+    /// The kinds of places that the look can be another in.
+    Places,
     /// One that this version of Glint doesn't know.
     #[serde(other)]
     Later,
@@ -464,7 +473,13 @@ impl Surface {
                 wheel.turns.retain(|turn| turn.is_finite());
             }
             Self::Fill { of } if !is_paint(of) => return Err(format!("`{of}` is no color of a look")),
-            Self::Fill { .. } | Self::Contrast | Self::Later => {}
+            Self::Fill { .. }
+            | Self::Contrast
+            | Self::Blocks
+            | Self::Specks
+            | Self::Day
+            | Self::Places
+            | Self::Later => {}
         }
         Ok(self)
     }
