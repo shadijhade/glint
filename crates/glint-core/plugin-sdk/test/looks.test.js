@@ -122,7 +122,7 @@ test("what a look is made with by hand says what the person did with it", async 
 test("the scenery of a look is made with blocks that Glint draws", () => {
     const { json } = new Shown([looks.blocks(), looks.specks(), looks.day(), looks.places()]);
     assert.deepEqual(
-        JSON.parse(json).map(({ surface }) => surface),
+        JSON.parse(json).blocks.map(({ surface }) => surface),
         [{ kind: "blocks" }, { kind: "specks" }, { kind: "day" }, { kind: "places" }],
     );
 });
