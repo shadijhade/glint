@@ -7,8 +7,12 @@
 
 pub mod chance;
 pub mod color;
+pub mod drawn;
 pub mod js;
 pub mod kept;
+pub mod letters;
 pub mod options;
 pub mod record;
+#[cfg(test)]
+pub(crate) mod seen;
 pub mod theme;

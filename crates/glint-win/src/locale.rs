@@ -12,7 +12,7 @@ use windows::Win32::Globalization::{
     GetUserPreferredUILanguages, LINGUISTIC_IGNORECASE, LINGUISTIC_IGNOREDIACRITIC, LOCALE_ICALENDARTYPE,
     LOCALE_SDECIMAL, LOCALE_SGROUPING, LOCALE_SLONGDATE, LOCALE_SNAME, LOCALE_STHOUSAND, LOCALE_STIMEFORMAT,
     MUI_LANGUAGE_NAME, MULTI_BYTE_TO_WIDE_CHAR_FLAGS, MultiByteToWideChar, NORM_FORM, NUMBERFMTW, NormalizationD,
-    NormalizationKC, NormalizeString, SORT_DIGITSASNUMBERS, SORT_STRINGSORT, TIME_FORMAT_FLAGS, TIME_NOSECONDS,
+    NormalizationKC, NormalizationKD, NormalizeString, SORT_DIGITSASNUMBERS, SORT_STRINGSORT, TIME_FORMAT_FLAGS, TIME_NOSECONDS,
 };
 use windows::core::{HSTRING, PCWSTR, PWSTR};
 
@@ -453,6 +453,26 @@ pub fn without_marks(text: &str) -> String {
 pub fn decomposed(text: &str) -> Option<String> {
     let apart = (!text.is_ascii()).then(|| normalized(text, NormalizationD))?;
     apart.ok().filter(|apart| apart != text)
+}
+
+/// `text` with each marked letter as the letter and then its marks, which is Unicode's form D: "é" as "e" and U+0301. One
+/// that Windows can't take apart is as it was.
+#[must_use]
+pub fn apart(text: &str) -> String {
+    if text.is_ascii() {
+        return text.to_owned();
+    }
+    normalized(text, NormalizationD).unwrap_or_else(|_| text.to_owned())
+}
+
+/// `text` with each letter taken apart as far as its meaning allows, which is Unicode's form KD: "é" as "e" and U+0301,
+/// and also "ﬁ" as "fi" and "①" as "1". One that Windows can't take apart is as it was.
+#[must_use]
+pub fn apart_by_meaning(text: &str) -> String {
+    if text.is_ascii() {
+        return text.to_owned();
+    }
+    normalized(text, NormalizationKD).unwrap_or_else(|_| text.to_owned())
 }
 
 /// `text` in one of Unicode's normalization forms.
