@@ -9,8 +9,10 @@ use crate::kit::prelude::{Notification, WindowExt as _};
 use crate::unheard::{Unheard, unheard};
 use crate::{core_bridge, t};
 use async_channel::RecvError;
+use glint_core::thumbs::folder_icon::Place;
 use glint_win::CallError;
 use glint_win::dialogs::{FileType, Pick, Picker};
+use glint_win::shell::choose_icon;
 use glint_win::window::Hwnd;
 use gpui_kit::AsyncWindowContext;
 use std::ffi::OsStr;
@@ -149,6 +151,8 @@ pub enum Kind {
         /// The name suggested for the file.
         file_name: String,
     },
+    /// An icon in a file, beginning with this one.
+    Icon(Place),
 }
 
 /// A picker as asked: what [`pick`] shows. (Public so a test can see what a view asked for.)
@@ -182,6 +186,25 @@ pub fn open_folder(options: Options) -> Fut<Result<Option<String>, PickerError>>
         kind: Kind::Folders { multiple: false },
         options,
     }))
+}
+
+/// An icon in a program, a library or an icon file, beginning with `now`, or `None` when cancelled: Windows' own window for
+/// it, which *Change Icon* in File Explorer shows.
+pub fn icon(owner: Option<Hwnd>, now: Place) -> Fut<Result<Option<Place>, PickerError>> {
+    let chosen = first(pick(Request {
+        kind: Kind::Icon(now),
+        options: Options::new().owner(owner),
+    }));
+    Box::pin(async move { Ok(chosen.await?.as_deref().and_then(place)) })
+}
+
+/// The icon that `text` tells of, as the registry has it: the file, a comma and which one it is there.
+fn place(text: &str) -> Option<Place> {
+    let (file, index) = text.rsplit_once(',')?;
+    Some(Place {
+        file: file.into(),
+        index: index.parse().ok()?,
+    })
 }
 
 /// Several folders, or none when cancelled.
@@ -262,6 +285,11 @@ fn show(request: &Request) -> Result<Vec<String>, PickerError> {
             types: &types,
             default_extension: default_extension(&options.filters),
         },
+        Kind::Icon(Place { file, index }) => {
+            let chosen = choose_icon(options.owner, file, *index)?;
+            let told = chosen.and_then(|(file, index)| Some(format!("{},{index}", file.to_str()?)));
+            return Ok(told.into_iter().collect());
+        }
     };
     let picker = Picker {
         pick,

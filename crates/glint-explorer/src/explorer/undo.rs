@@ -27,6 +27,7 @@ use glint_core::fsx::Fingerprint;
 use glint_core::host;
 use glint_core::marks::apply::TakenBack;
 use glint_core::shell::{self, Mover};
+use glint_core::thumbs::folder_icon;
 use glint_model::entries::child_path;
 use glint_model::format::now_ms;
 use glint_model::location::Moves;
@@ -70,6 +71,11 @@ impl UndoRunner for CoreRunner {
 
     fn put_marks(&self, items: Vec<(String, Marks)>) -> UndoFut<Result<Vec<Outcome>, UndoError>> {
         let call = host::async_runtime::spawn(glint_core::marks::marks_put(items));
+        Box::pin(async move { Ok(call.await??) })
+    }
+
+    fn take_back_icon(&self, change: folder_icon::Change) -> UndoFut<Result<folder_icon::Change, UndoError>> {
+        let call = host::async_runtime::spawn_blocking(move || folder_icon::take_back(change));
         Box::pin(async move { Ok(call.await??) })
     }
 
@@ -282,6 +288,13 @@ impl Running {
                 cx.update(|cx| marks_changed(cx, paths));
                 return put.map_or_else(Ran::from, marks_back);
             }
+            UndoRun::FolderIcon(change) => {
+                let taken_back = self.runner.take_back_icon(change).await;
+                self.explorer
+                    .update(cx, |explorer, cx| explorer.show_icons_anew(cx))
+                    .ok();
+                taken_back.map(|again| Some(UndoAction::FolderIcon(again)))
+            }
             UndoRun::Import(journal) => self.runner.take_back_import(journal).await.and_then(|taken| {
                 // As for `Marks`: every item it wrote to, whether or not its marks went back.
                 let paths = taken.touched().map(str::to_string).collect();
@@ -368,8 +381,10 @@ impl Running {
         let parts = async move {
             let runs = back.runs();
             let items = Needs::of(&runs).items;
-            // An item whose marks changed is where it was.
-            let went = !runs.iter().any(|run| matches!(run, UndoRun::Marks(_)));
+            // An item whose marks or icon changed is where it was.
+            let went = !runs
+                .iter()
+                .any(|run| matches!(run, UndoRun::Marks(_) | UndoRun::FolderIcon(_)));
             let is_here = |item: &&PathBuf| {
                 let folder = on_screen.as_deref().zip(item.parent());
                 went && folder.is_some_and(|(shown, folder)| same_item(shown, folder))
@@ -514,6 +529,7 @@ impl Needs {
                 // A batch renames all of its items or none, and looks at where they go itself.
                 UndoRun::RenameBatch(pairs) => needs.items.extend(pairs.iter().map(|pair| PathBuf::from(&pair.from))),
                 UndoRun::Marks(items) => needs.items.extend(items.iter().map(|(path, _)| PathBuf::from(path))),
+                UndoRun::FolderIcon(change) => needs.items.push(change.folder().to_path_buf()),
                 _ => {}
             }
             // One whose name changes only its case has its place itself, and a sequence recycles what stands where the
@@ -2920,6 +2936,42 @@ mod tests {
             (labels(cx), why_not(&told).as_deref()),
             (theirs, Some("“Labels” was changed or replaced since the undo"))
         );
+    }
+
+    /// Issue #91. The folder is a real one, as Windows writes the icon into it.
+    #[gpui_kit::test]
+    fn a_folders_icon_is_taken_back_and_given_again(cx: &mut TestAppContext) {
+        let _guard = testing::lock();
+        let (disk, explorer, _runner) = explorer_in_a(cx);
+        let scratch = std::env::temp_dir().join(format!("glint-undo-folder-icon-{}", std::process::id()));
+        let trip = scratch.join("Trip");
+        std::fs::create_dir_all(&trip).unwrap();
+        disk.folder(
+            scratch.to_str().unwrap(),
+            vec![folder(scratch.to_str().unwrap(), "Trip")],
+        );
+        let icon = || folder_icon::of(&trip).and_then(|folder| folder.icon);
+        let blue = folder_icon::Place {
+            file: "blue.ico".into(),
+            index: 0,
+        };
+        let change = folder_icon::give(&trip, Some(&blue)).unwrap().expect("it had none");
+        explorer.update(cx, |e, cx| e.remember_icon(change, cx));
+        let what = explorer.read_with(cx, |e, _| e.next_undo().map(|(_, what)| what.clone()));
+        assert_eq!(what, Some(UndoWhat::FolderIcon("Trip".into())));
+        for _ in 0..2 {
+            undo_now(cx, &explorer, None);
+            assert_eq!(icon(), None);
+            assert!(!trip.join("desktop.ini").exists());
+            redo_now(cx, &explorer);
+            assert_eq!(icon(), Some(blue.clone()));
+        }
+        // Another program gave it one since: that one stays.
+        let theirs = folder_icon::Place { index: 7, ..blue };
+        folder_icon::give(&trip, Some(&theirs)).unwrap();
+        undo_now(cx, &explorer, None);
+        assert_eq!(icon(), Some(theirs));
+        std::fs::remove_dir_all(&scratch).unwrap();
     }
 
     #[gpui_kit::test]

@@ -3,6 +3,7 @@
 
 use super::*;
 use crate::explorer::fake::{file, folder};
+use crate::platform::pickers::fake;
 use crate::testing::{self, Scratch, by_id, click, has, has_id, notices, settle};
 use glint_core::fsx::{Unreported, unreported};
 use glint_model::entries::FileEntry;
@@ -288,6 +289,38 @@ fn a_box_changes_the_file_at_once_and_escape_closes_the_window(cx: &mut TestAppC
     settle(&mut visual, "why it failed is said", |visual| notices(visual) > 0);
     testing::press(&mut visual, "escape");
     assert_eq!(cx.windows().len(), 0);
+}
+
+#[gpui_kit::test]
+fn a_folder_is_given_an_icon_and_is_a_plain_one_again(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    cx.update(testing::init);
+    let scratch = Scratch::new("properties-icon");
+    let trip = scratch.join("Trip");
+    fs::create_dir(&trip).expect("the folder is made");
+    let icon = || folder_icon::of(&trip).and_then(|folder| folder.icon);
+    let (mut visual, _) = open(cx, &[&trip]);
+    let can_remove = |visual: &mut VisualTestContext| by_id(visual, "properties-remove-icon").disabled() != Some(true);
+    settle(&mut visual, "the buttons are there", |visual| {
+        has_id(visual, "properties-change-icon")
+    });
+    assert!(!can_remove(&mut visual), "it has none");
+    // One that was cancelled changes nothing, and one in the folder is named from there.
+    let own = trip.join("own, blue.ico");
+    fake::answer_with(vec![Ok(Vec::new()), Ok(vec![format!("{},0", own.display())])]);
+    click(&mut visual, "properties-change-icon");
+    visual.run_until_parked();
+    assert_eq!(icon(), None);
+    click(&mut visual, "properties-change-icon");
+    settle(&mut visual, "it has an icon", can_remove);
+    let own = Place {
+        file: "own, blue.ico".into(),
+        index: 0,
+    };
+    assert_eq!(icon(), Some(own));
+    click(&mut visual, "properties-remove-icon");
+    settle(&mut visual, "it has none any more", |visual| !can_remove(visual));
+    assert_eq!(icon(), None);
 }
 
 #[gpui_kit::test]

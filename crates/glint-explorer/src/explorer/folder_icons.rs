@@ -3,10 +3,12 @@
 //! drive, or the folder's listing says that it changed. Until the answer is there, a folder keeps the look it has.
 
 use super::model::Explorer;
-use glint_core::thumbs::FolderIcon;
+use super::undo_types::{UndoAction, UndoWhat};
+use glint_core::thumbs::{FolderIcon, folder_icon};
 use glint_model::entries::{FileEntry, attr};
 use glint_model::location::Location;
-use gpui_kit::App;
+use glint_model::paths::{base_name, into_text};
+use gpui_kit::{App, Context};
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -101,6 +103,19 @@ impl FolderIcons {
 }
 
 impl Explorer {
+    /// Keeps `change`, which the person just made to a folder's icon, for Ctrl+Z, and shows it.
+    pub fn remember_icon(&mut self, change: folder_icon::Change, cx: &mut Context<Self>) {
+        let name = base_name(&into_text(change.folder())).to_owned();
+        self.remember_undo(UndoWhat::FolderIcon(name), UndoAction::FolderIcon(change), cx);
+        self.show_icons_anew(cx);
+    }
+
+    /// Has every folder on screen asked again for its icon.
+    pub(super) fn show_icons_anew(&self, cx: &mut App) {
+        self.folder_icons.look_again();
+        cx.refresh_windows();
+    }
+
     /// The icon that `folder`, an item of a listing, was given in Windows, as far as it is known. It is asked for when it
     /// isn't, or can be another by now, and the windows are drawn again if it is.
     #[must_use]

@@ -2245,6 +2245,14 @@ msgstr "Не удалось получить темы сообщества: {err
 msgid "The list of themes is bigger than expected"
 msgstr "Список тем больше, чем ожидалось"
 
+#: crates/glint-core/src/thumbs/icon/of_folder/giving.rs
+msgid "Windows couldn't write it into the folder"
+msgstr "Windows не удалось записать его в папку"
+
+#: crates/glint-core/src/thumbs/icon/of_folder/giving.rs
+msgid "The folder's look was changed since"
+msgstr "С тех пор вид папки был изменён"
+
 #: crates/glint-core/src/time_machine.rs
 msgid "This moment names no shadow copy to read from."
 msgstr "Этот момент не указывает теневую копию для чтения."
@@ -15992,6 +16000,11 @@ msgstr "Сведения об ошибке"
 msgid "Couldn't change the attributes"
 msgstr "Не удалось изменить атрибуты"
 
+#. the title of a notice, when a folder couldn't be given another icon.
+#: crates/glint-views/src/components/properties/mod.rs
+msgid "Couldn't change the icon"
+msgstr "Не удалось изменить значок"
+
 #. a box that some of the selected files have checked, as "Hidden (2 of 5)".
 #: crates/glint-views/src/components/properties/mod.rs
 msgid "{box} ({n} of {all})"
@@ -16001,6 +16014,16 @@ msgstr "{box} ({n} из {all})"
 #: crates/glint-views/src/components/properties/mod.rs
 msgid "Windows no longer warns before it opens"
 msgstr "Windows больше не предупреждает перед открытием"
+
+#. a button that opens Windows' own window to choose a folder's icon, where File Explorer has "Change Icon...".
+#: crates/glint-views/src/components/properties/mod.rs
+msgid "Change icon…"
+msgstr "Сменить значок…"
+
+#. a button that has a folder look like every other one again.
+#: crates/glint-views/src/components/properties/mod.rs
+msgid "Remove icon"
+msgstr "Убрать значок"
 
 #. how much of a folder one kind of file is, as "Images 2.9 KB".
 #: crates/glint-views/src/components/properties/mod.rs
@@ -26734,6 +26757,11 @@ msgctxt "few"
 msgid "Undid the marks of {n} items"
 msgstr "Отменены отметки {n} элементов"
 
+#. {name} is a folder's name, which was given another icon.
+#: crates/glint-views/src/notices/undo.rs
+msgid "Undid the icon of “{name}”"
+msgstr "Отменена смена значка «{name}»"
+
 #. a count of one: {n} is 1
 #: crates/glint-views/src/notices/undo.rs
 msgid "Undid the import of {n} item"
@@ -27046,6 +27074,11 @@ msgstr "Не удалось отменить отметки {n} элемента
 msgctxt "few"
 msgid "Couldn't undo the marks of {n} items"
 msgstr "Не удалось отменить отметки {n} элементов"
+
+#. the title of an error, when Undo (Ctrl+Z) couldn't take back what was done. {n} is a count of items or files, {name} a file's or folder's name.
+#: crates/glint-views/src/notices/undo.rs
+msgid "Couldn't undo the icon of “{name}”"
+msgstr "Не удалось отменить смену значка «{name}»"
 
 #. a count of one: {n} is 1
 #: crates/glint-views/src/notices/undo.rs
@@ -27360,6 +27393,11 @@ msgctxt "few"
 msgid "Undoing the marks of {n} items…"
 msgstr "Отмена отметок {n} элементов…"
 
+#. shown while Undo (Ctrl+Z) takes back what was done, when that takes a while. {n} is a count of items or files, {name} a file's or folder's name.
+#: crates/glint-views/src/notices/undo.rs
+msgid "Undoing the icon of “{name}”…"
+msgstr "Отмена смены значка «{name}»…"
+
 #. a count of one: {n} is 1
 #: crates/glint-views/src/notices/undo.rs
 msgid "Undoing the import of {n} item…"
@@ -27673,6 +27711,11 @@ msgctxt "few"
 msgid "Undo the marks of {n} items"
 msgstr "Отменить отметки {n} элементов"
 
+#. a command that takes back what was done (Ctrl+Z). {n} is a count of items or files, {name} a file's or folder's name.
+#: crates/glint-views/src/notices/undo.rs
+msgid "Undo the icon of “{name}”"
+msgstr "Отменить смену значка «{name}»"
+
 #. a count of one: {n} is 1
 #: crates/glint-views/src/notices/undo.rs
 msgid "Undo the import of {n} item"
@@ -27818,6 +27861,10 @@ msgstr "Изменён комментарий {n} элемента"
 msgctxt "few"
 msgid "Changed the comment of {n} items"
 msgstr "Изменён комментарий {n} элементов"
+
+#: crates/glint-views/src/notices/undo.rs
+msgid "Changed the icon of “{name}”"
+msgstr "Изменён значок «{name}»"
 
 #. a count of one: {n} is 1
 #: crates/glint-views/src/notices/undo.rs

@@ -2164,6 +2164,14 @@ msgstr "Topluluk temaları alınamadı: {error}"
 msgid "The list of themes is bigger than expected"
 msgstr "Tema listesi beklenenden büyük"
 
+#: crates/glint-core/src/thumbs/icon/of_folder/giving.rs
+msgid "Windows couldn't write it into the folder"
+msgstr "Windows bunu klasöre yazamadı"
+
+#: crates/glint-core/src/thumbs/icon/of_folder/giving.rs
+msgid "The folder's look was changed since"
+msgstr "Klasörün görünümü o zamandan beri değiştirildi"
+
 #: crates/glint-core/src/time_machine.rs
 msgid "This moment names no shadow copy to read from."
 msgstr "Şu anda okunacak gölge kopya yok."
@@ -15466,6 +15474,11 @@ msgstr "Hata ayrıntıları"
 msgid "Couldn't change the attributes"
 msgstr "Öznitelikler değiştirilemedi"
 
+#. the title of a notice, when a folder couldn't be given another icon.
+#: crates/glint-views/src/components/properties/mod.rs
+msgid "Couldn't change the icon"
+msgstr "Simge değiştirilemedi"
+
 #. a box that some of the selected files have checked, as "Hidden (2 of 5)".
 #: crates/glint-views/src/components/properties/mod.rs
 msgid "{box} ({n} of {all})"
@@ -15475,6 +15488,16 @@ msgstr "{box} ({n}/{all})"
 #: crates/glint-views/src/components/properties/mod.rs
 msgid "Windows no longer warns before it opens"
 msgstr "Windows artık açmadan önce uyarmaz"
+
+#. a button that opens Windows' own window to choose a folder's icon, where File Explorer has "Change Icon...".
+#: crates/glint-views/src/components/properties/mod.rs
+msgid "Change icon…"
+msgstr "Simge değiştir…"
+
+#. a button that has a folder look like every other one again.
+#: crates/glint-views/src/components/properties/mod.rs
+msgid "Remove icon"
+msgstr "Simgeyi kaldır"
 
 #. how much of a folder one kind of file is, as "Images 2.9 KB".
 #: crates/glint-views/src/components/properties/mod.rs
@@ -25530,6 +25553,11 @@ msgstr "{n} öğenin işaretleri geri alındı"
 msgid "Undid the marks of {n} items"
 msgstr "{n} öğenin işaretleri geri alındı"
 
+#. {name} is a folder's name, which was given another icon.
+#: crates/glint-views/src/notices/undo.rs
+msgid "Undid the icon of “{name}”"
+msgstr "“{name}” simgesi geri alındı"
+
 #. a count of one: {n} is 1
 #: crates/glint-views/src/notices/undo.rs
 msgid "Undid the import of {n} item"
@@ -25699,6 +25727,11 @@ msgstr "{n} öğenin işaretleri geri alınamadı"
 #: crates/glint-views/src/notices/undo.rs
 msgid "Couldn't undo the marks of {n} items"
 msgstr "{n} öğenin işaretleri geri alınamadı"
+
+#. the title of an error, when Undo (Ctrl+Z) couldn't take back what was done. {n} is a count of items or files, {name} a file's or folder's name.
+#: crates/glint-views/src/notices/undo.rs
+msgid "Couldn't undo the icon of “{name}”"
+msgstr "“{name}” simgesi geri alınamadı"
 
 #. a count of one: {n} is 1
 #: crates/glint-views/src/notices/undo.rs
@@ -25870,6 +25903,11 @@ msgstr "{n} öğenin işaretleri geri alınıyor…"
 msgid "Undoing the marks of {n} items…"
 msgstr "{n} öğenin işaretleri geri alınıyor…"
 
+#. shown while Undo (Ctrl+Z) takes back what was done, when that takes a while. {n} is a count of items or files, {name} a file's or folder's name.
+#: crates/glint-views/src/notices/undo.rs
+msgid "Undoing the icon of “{name}”…"
+msgstr "“{name}” simgesi geri alınıyor…"
+
 #. a count of one: {n} is 1
 #: crates/glint-views/src/notices/undo.rs
 msgid "Undoing the import of {n} item…"
@@ -26040,6 +26078,11 @@ msgstr "{n} öğenin işaretlerini geri al"
 msgid "Undo the marks of {n} items"
 msgstr "{n} öğenin işaretlerini geri al"
 
+#. a command that takes back what was done (Ctrl+Z). {n} is a count of items or files, {name} a file's or folder's name.
+#: crates/glint-views/src/notices/undo.rs
+msgid "Undo the icon of “{name}”"
+msgstr "“{name}” simgesini geri al"
+
 #. a count of one: {n} is 1
 #: crates/glint-views/src/notices/undo.rs
 msgid "Undo the import of {n} item"
@@ -26130,6 +26173,10 @@ msgstr "{n} öğenin yorumu değiştirildi"
 #: crates/glint-views/src/notices/undo.rs
 msgid "Changed the comment of {n} items"
 msgstr "{n} öğenin yorumu değiştirildi"
+
+#: crates/glint-views/src/notices/undo.rs
+msgid "Changed the icon of “{name}”"
+msgstr "“{name}” simgesi değiştirildi"
 
 #. a count of one: {n} is 1
 #: crates/glint-views/src/notices/undo.rs

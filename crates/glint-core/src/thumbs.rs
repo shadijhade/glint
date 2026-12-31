@@ -1098,7 +1098,7 @@ mod icon;
 mod jpeg;
 mod own;
 mod reading;
-pub use icon::of_folder::{FolderIcon, icon_of_folders};
+pub use icon::of_folder::{FolderIcon, giving as folder_icon, icon_of_folders};
 pub use icon::of_type::icon_of_type;
 pub use icon::{icon_of_program, pointer};
 pub(crate) use own::{decoded_png, postscript, smaller};

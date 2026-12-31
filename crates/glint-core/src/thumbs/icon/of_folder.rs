@@ -6,6 +6,8 @@
 //!
 //! All other folders have one icon in Windows, which a person can have in Glint too ([`icon_of_folders`]).
 
+pub mod giving;
+
 use super::file::Which;
 use super::{Pixels, ini_text, named, not_online, of_file, on_this_pc, place_in, said_in, windows_with};
 use crate::fsx::expand_vars_os;

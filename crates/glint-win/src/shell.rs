@@ -9,6 +9,7 @@ pub mod copy_engine;
 pub mod device;
 pub mod drag;
 mod explorer_command;
+mod folder_look;
 pub mod home;
 mod id_list;
 mod indirect_string;
@@ -28,6 +29,7 @@ pub use context_menu::{Chosen, ContextMenu, FilledMenu, MenuItems};
 #[cfg(any(test, feature = "test-support"))]
 pub use explorer_command::stage as command_stage;
 pub use explorer_command::{CommandClass, CommandFace, CommandItem, ExplorerCommand};
+pub use folder_look::{choose_icon, item_changed, set_folder_icon};
 pub(crate) use id_list::IdList;
 pub use indirect_string::indirect_string;
 pub use item::{PictureKind, ShellItem};

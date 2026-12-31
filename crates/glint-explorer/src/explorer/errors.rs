@@ -6,6 +6,7 @@ use glint_core::cancel::{CANCELLED, Cancellable as _};
 use glint_core::host::async_runtime::JoinError;
 use glint_core::marks::apply::TakeBackError;
 use glint_core::shell::WindowsError;
+use glint_core::thumbs::folder_icon;
 use glint_core::{access, archive, batch_rename, find, fsx, links, newmenu, queue, shell, sizes, versions};
 use std::io;
 use std::path::PathBuf;
@@ -51,6 +52,9 @@ pub enum UndoError {
     /// A folder that was made for others couldn't be removed.
     #[error(transparent)]
     Folders(#[from] fsx::Error),
+    /// A folder didn't get the look that it had.
+    #[error(transparent)]
+    FolderIcon(#[from] folder_icon::Error),
     /// One item couldn't be taken back or done again; `reason` is core's words.
     // For translators: an item that Undo or Redo couldn't change, then why, as in "a.jpg: Access is denied."
     #[error("{}", crate::t!("{name}: {reason}", name = .name, reason = .reason))]

@@ -2248,6 +2248,14 @@ msgstr "Die Designs der Community konnten nicht abgerufen werden: {error}"
 msgid "The list of themes is bigger than expected"
 msgstr "Die Liste der Designs ist größer als erwartet"
 
+#: crates/glint-core/src/thumbs/icon/of_folder/giving.rs
+msgid "Windows couldn't write it into the folder"
+msgstr "Windows konnte es nicht in den Ordner schreiben"
+
+#: crates/glint-core/src/thumbs/icon/of_folder/giving.rs
+msgid "The folder's look was changed since"
+msgstr "Das Aussehen des Ordners wurde seitdem geändert"
+
 #: crates/glint-core/src/time_machine.rs
 msgid "This moment names no shadow copy to read from."
 msgstr ""
@@ -15649,6 +15657,11 @@ msgstr "Fehlerdetails"
 msgid "Couldn't change the attributes"
 msgstr "Die Attribute konnten nicht geändert werden"
 
+#. the title of a notice, when a folder couldn't be given another icon.
+#: crates/glint-views/src/components/properties/mod.rs
+msgid "Couldn't change the icon"
+msgstr "Das Symbol konnte nicht geändert werden"
+
 #. a box that some of the selected files have checked, as "Hidden (2 of 5)".
 #: crates/glint-views/src/components/properties/mod.rs
 msgid "{box} ({n} of {all})"
@@ -15658,6 +15671,16 @@ msgstr "{box} ({n} von {all})"
 #: crates/glint-views/src/components/properties/mod.rs
 msgid "Windows no longer warns before it opens"
 msgstr "Windows warnt vor dem Öffnen nicht mehr"
+
+#. a button that opens Windows' own window to choose a folder's icon, where File Explorer has "Change Icon...".
+#: crates/glint-views/src/components/properties/mod.rs
+msgid "Change icon…"
+msgstr "Symbol ändern…"
+
+#. a button that has a folder look like every other one again.
+#: crates/glint-views/src/components/properties/mod.rs
+msgid "Remove icon"
+msgstr "Symbol entfernen"
 
 #. how much of a folder one kind of file is, as "Images 2.9 KB".
 #: crates/glint-views/src/components/properties/mod.rs
@@ -25798,6 +25821,11 @@ msgstr "Markierungsänderung rückgängig gemacht: {n} Element"
 msgid "Undid the marks of {n} items"
 msgstr "Markierungsänderung rückgängig gemacht: {n} Elemente"
 
+#. {name} is a folder's name, which was given another icon.
+#: crates/glint-views/src/notices/undo.rs
+msgid "Undid the icon of “{name}”"
+msgstr "Symbol von „{name}“ rückgängig gemacht"
+
 #. a count of one: {n} is 1
 #: crates/glint-views/src/notices/undo.rs
 msgid "Undid the import of {n} item"
@@ -25972,6 +26000,11 @@ msgid "Couldn't undo the marks of {n} items"
 msgstr ""
 "Markierungsänderung konnte nicht rückgängig gemacht werden: {n} Elemente"
 
+#. the title of an error, when Undo (Ctrl+Z) couldn't take back what was done. {n} is a count of items or files, {name} a file's or folder's name.
+#: crates/glint-views/src/notices/undo.rs
+msgid "Couldn't undo the icon of “{name}”"
+msgstr "Symbol von „{name}“ konnte nicht rückgängig gemacht werden"
+
 #. a count of one: {n} is 1
 #: crates/glint-views/src/notices/undo.rs
 msgid "Couldn't undo the import of {n} item"
@@ -26144,6 +26177,11 @@ msgstr "Markierungsänderung wird rückgängig gemacht: {n} Element…"
 msgid "Undoing the marks of {n} items…"
 msgstr "Markierungsänderung wird rückgängig gemacht: {n} Elemente…"
 
+#. shown while Undo (Ctrl+Z) takes back what was done, when that takes a while. {n} is a count of items or files, {name} a file's or folder's name.
+#: crates/glint-views/src/notices/undo.rs
+msgid "Undoing the icon of “{name}”…"
+msgstr "Symbol von „{name}“ wird rückgängig gemacht…"
+
 #. a count of one: {n} is 1
 #: crates/glint-views/src/notices/undo.rs
 msgid "Undoing the import of {n} item…"
@@ -26314,6 +26352,11 @@ msgstr "Markierungsänderung rückgängig machen: {n} Element"
 msgid "Undo the marks of {n} items"
 msgstr "Markierungsänderung rückgängig machen: {n} Elemente"
 
+#. a command that takes back what was done (Ctrl+Z). {n} is a count of items or files, {name} a file's or folder's name.
+#: crates/glint-views/src/notices/undo.rs
+msgid "Undo the icon of “{name}”"
+msgstr "Symbol von „{name}“ rückgängig machen"
+
 #. a count of one: {n} is 1
 #: crates/glint-views/src/notices/undo.rs
 msgid "Undo the import of {n} item"
@@ -26404,6 +26447,10 @@ msgstr "Kommentar von {n} Element geändert"
 #: crates/glint-views/src/notices/undo.rs
 msgid "Changed the comment of {n} items"
 msgstr "Kommentar von {n} Elementen geändert"
+
+#: crates/glint-views/src/notices/undo.rs
+msgid "Changed the icon of “{name}”"
+msgstr "Symbol von „{name}“ geändert"
 
 #. a count of one: {n} is 1
 #: crates/glint-views/src/notices/undo.rs

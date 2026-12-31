@@ -4,6 +4,7 @@
 use super::errors::UndoError;
 use super::ops_types::{Confirmation, Deleting, FileOp, MoveItem, Taken};
 use glint_core::marks::apply::TakenBack;
+use glint_core::thumbs::folder_icon;
 use glint_model::entries::child_path;
 use glint_model::location::Moves;
 use glint_model::marks::{Label, Marks, Outcome};
@@ -54,6 +55,8 @@ pub enum UndoWhat {
     Comment(usize),
     /// A change to all the marks of this many items at once, such as Paste marks or Clear marks.
     Marks(usize),
+    /// Another icon for the folder of this name, or none.
+    FolderIcon(String),
     /// An import of marks onto this many items, with the labels it changed.
     Import(usize),
     /// An import that changed only Settings' labels.
@@ -162,6 +165,9 @@ pub enum UndoAction {
     /// Marks changed: each item gets back the marks it had, through glint-core's `marks_put`.
     /// Not a file operation of Windows' file engine.
     Marks(Vec<(String, Marks)>),
+    /// A folder given another icon gets the one that it had, through glint-core's `folder_icon`. Not a file operation of
+    /// Windows' file engine.
+    FolderIcon(folder_icon::Change),
     /// An import's marks taken back through its journal, by glint-core's `import_take_back`: each item gets its marks
     /// before back while it still holds what the import gave it. Not a file operation of Windows' file engine.
     Import(PathBuf),
@@ -198,6 +204,8 @@ pub enum UndoRun {
     RemoveFolders(Vec<PathBuf>),
     /// Through glint-core's `marks_put`.
     Marks(Vec<(String, Marks)>),
+    /// Through glint-core's `folder_icon`.
+    FolderIcon(folder_icon::Change),
     /// Through glint-core's `import_take_back`, with the import's journal.
     Import(PathBuf),
     /// In the interface: Settings' labels (see [`UndoAction::Labels`]).
@@ -232,6 +240,7 @@ impl UndoAction {
             UndoAction::RemoveLinks(paths) => vec![UndoRun::RemoveLinks(paths.clone())],
             UndoAction::RemoveFolders(folders) => vec![UndoRun::RemoveFolders(folders.clone())],
             UndoAction::Marks(items) => vec![UndoRun::Marks(items.clone())],
+            UndoAction::FolderIcon(change) => vec![UndoRun::FolderIcon(change.clone())],
             UndoAction::Import(journal) => vec![UndoRun::Import(journal.clone())],
             UndoAction::Labels { before, made } => vec![UndoRun::Labels {
                 before: before.clone(),
@@ -267,6 +276,7 @@ impl UndoAction {
             | UndoAction::RemoveLinks(_)
             | UndoAction::RemoveFolders(_)
             | UndoAction::Marks(_)
+            | UndoAction::FolderIcon(_)
             | UndoAction::Import(_)
             | UndoAction::Labels { .. } => None,
             UndoAction::Recycle(paths) => Some(FileOp::Delete {
@@ -317,6 +327,7 @@ impl UndoAction {
                 pairs.iter().flat_map(both).collect()
             }
             UndoAction::Marks(items) => items.iter().map(|(path, _)| PathBuf::from(path)).collect(),
+            UndoAction::FolderIcon(change) => vec![change.folder().to_path_buf()],
             UndoAction::Sequence(actions) => actions.iter().flat_map(UndoAction::paths).collect(),
             UndoAction::Import(_) | UndoAction::Labels { .. } => Vec::new(),
         }
@@ -358,13 +369,15 @@ impl UndoAction {
         }
     }
 
-    /// The one item that is as it was once this has run: brought back from the Recycle Bin, or with the marks it had.
+    /// The one item that is as it was once this has run: brought back from the Recycle Bin, or with the marks or
+    /// the icon it had.
     /// None for several items, and for an action that takes something away.
     #[must_use]
     pub(super) fn brings_back(&self) -> Option<PathBuf> {
         match self {
             UndoAction::Restore(items) if items.len() == 1 => items.first().map(|item| item.folder.join(&item.name)),
             UndoAction::Marks(items) if items.len() == 1 => items.first().map(|(path, _)| path.into()),
+            UndoAction::FolderIcon(change) => Some(change.folder().to_path_buf()),
             // One file in place of another, its conversion for example: the one made goes, and the one before comes back.
             UndoAction::Sequence(actions) => match actions.as_slice() {
                 [before, UndoAction::Recycle(made)] if made.len() == 1 => before.brings_back(),
@@ -400,6 +413,9 @@ pub trait UndoRunner: Send + Sync {
     /// Puts these marks back on these items (glint-core's `marks_put`), saying what became of each and which marks it
     /// had before.
     fn put_marks(&self, items: Vec<(String, Marks)>) -> UndoFut<Result<Vec<Outcome>, UndoError>>;
+    /// Gives a folder the icon back that it had before this change, and says what does the change again (glint-core's
+    /// `folder_icon::take_back`).
+    fn take_back_icon(&self, change: folder_icon::Change) -> UndoFut<Result<folder_icon::Change, UndoError>>;
     /// Takes back the import with this journal (glint-core's `import_take_back`), saying what became of its items.
     fn take_back_import(&self, journal: PathBuf) -> UndoFut<Result<TakenBack, UndoError>>;
 }
@@ -508,6 +524,15 @@ impl UndoRunner for FakeUndoRunner {
             asked.push(items);
         }
         let answer = self.failure().map_or(Ok(outcomes), Err);
+        Box::pin(async move { answer })
+    }
+
+    /// The folder is a test's own, so this is done.
+    fn take_back_icon(&self, change: folder_icon::Change) -> UndoFut<Result<folder_icon::Change, UndoError>> {
+        let answer = match self.failure() {
+            Some(error) => Err(error),
+            None => folder_icon::take_back(change).map_err(UndoError::from),
+        };
         Box::pin(async move { answer })
     }
 

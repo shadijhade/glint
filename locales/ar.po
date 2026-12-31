@@ -2257,6 +2257,14 @@ msgstr "تعذر الحصول على سمات المجتمع: {error}"
 msgid "The list of themes is bigger than expected"
 msgstr "قائمة السمات أكبر من المتوقع"
 
+#: crates/glint-core/src/thumbs/icon/of_folder/giving.rs
+msgid "Windows couldn't write it into the folder"
+msgstr "لم يتمكن Windows من كتابتها في المجلد"
+
+#: crates/glint-core/src/thumbs/icon/of_folder/giving.rs
+msgid "The folder's look was changed since"
+msgstr "تغيّر مظهر المجلد منذ ذلك الحين"
+
 #: crates/glint-core/src/time_machine.rs
 msgid "This moment names no shadow copy to read from."
 msgstr "لا تشير هذه اللحظة إلى أي نسخة ظل يمكن القراءة منها."
@@ -16316,6 +16324,11 @@ msgstr "تفاصيل الخطأ"
 msgid "Couldn't change the attributes"
 msgstr "تعذّر تغيير السمات"
 
+#. the title of a notice, when a folder couldn't be given another icon.
+#: crates/glint-views/src/components/properties/mod.rs
+msgid "Couldn't change the icon"
+msgstr "تعذّر تغيير الأيقونة"
+
 #. a box that some of the selected files have checked, as "Hidden (2 of 5)".
 #: crates/glint-views/src/components/properties/mod.rs
 msgid "{box} ({n} of {all})"
@@ -16325,6 +16338,16 @@ msgstr "{box} ({n} من {all})"
 #: crates/glint-views/src/components/properties/mod.rs
 msgid "Windows no longer warns before it opens"
 msgstr "لم يعد Windows يحذّر قبل فتحه"
+
+#. a button that opens Windows' own window to choose a folder's icon, where File Explorer has "Change Icon...".
+#: crates/glint-views/src/components/properties/mod.rs
+msgid "Change icon…"
+msgstr "تغيير الأيقونة…"
+
+#. a button that has a folder look like every other one again.
+#: crates/glint-views/src/components/properties/mod.rs
+msgid "Remove icon"
+msgstr "إزالة الأيقونة"
 
 #. how much of a folder one kind of file is, as "Images 2.9 KB".
 #: crates/glint-views/src/components/properties/mod.rs
@@ -27586,6 +27609,11 @@ msgctxt "many"
 msgid "Undid the marks of {n} items"
 msgstr "تم التراجع عن علامات {n} عنصرًا"
 
+#. {name} is a folder's name, which was given another icon.
+#: crates/glint-views/src/notices/undo.rs
+msgid "Undid the icon of “{name}”"
+msgstr "تم التراجع عن تغيير أيقونة «{name}»"
+
 #. a count of one: {n} is 1
 #: crates/glint-views/src/notices/undo.rs
 msgid "Undid the import of {n} item"
@@ -28028,6 +28056,11 @@ msgstr "تعذر التراجع عن علامات {n} عناصر"
 msgctxt "many"
 msgid "Couldn't undo the marks of {n} items"
 msgstr "تعذر التراجع عن علامات {n} عنصرًا"
+
+#. the title of an error, when Undo (Ctrl+Z) couldn't take back what was done. {n} is a count of items or files, {name} a file's or folder's name.
+#: crates/glint-views/src/notices/undo.rs
+msgid "Couldn't undo the icon of “{name}”"
+msgstr "تعذر التراجع عن تغيير أيقونة «{name}»"
 
 #. a count of one: {n} is 1
 #: crates/glint-views/src/notices/undo.rs
@@ -28472,6 +28505,11 @@ msgctxt "many"
 msgid "Undoing the marks of {n} items…"
 msgstr "جارٍ التراجع عن علامات {n} عنصرًا…"
 
+#. shown while Undo (Ctrl+Z) takes back what was done, when that takes a while. {n} is a count of items or files, {name} a file's or folder's name.
+#: crates/glint-views/src/notices/undo.rs
+msgid "Undoing the icon of “{name}”…"
+msgstr "جارٍ التراجع عن تغيير أيقونة «{name}»…"
+
 #. a count of one: {n} is 1
 #: crates/glint-views/src/notices/undo.rs
 msgid "Undoing the import of {n} item…"
@@ -28915,6 +28953,11 @@ msgctxt "many"
 msgid "Undo the marks of {n} items"
 msgstr "التراجع عن علامات {n} عنصرًا"
 
+#. a command that takes back what was done (Ctrl+Z). {n} is a count of items or files, {name} a file's or folder's name.
+#: crates/glint-views/src/notices/undo.rs
+msgid "Undo the icon of “{name}”"
+msgstr "التراجع عن تغيير أيقونة «{name}»"
+
 #. a count of one: {n} is 1
 #: crates/glint-views/src/notices/undo.rs
 msgid "Undo the import of {n} item"
@@ -29110,6 +29153,10 @@ msgstr "تم تغيير تعليق {n} عناصر"
 msgctxt "many"
 msgid "Changed the comment of {n} items"
 msgstr "تم تغيير تعليق {n} عنصرًا"
+
+#: crates/glint-views/src/notices/undo.rs
+msgid "Changed the icon of “{name}”"
+msgstr "تم تغيير أيقونة «{name}»"
 
 #. a count of one: {n} is 1
 #: crates/glint-views/src/notices/undo.rs

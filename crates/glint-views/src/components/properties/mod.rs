@@ -22,15 +22,18 @@ use crate::components::preview::details::{DetailsCard, Reading, has_details};
 use crate::components::preview::marks::{MARKS_FOR, MarksBlock};
 use crate::components::preview::shell::{Unblocked, unblocks};
 use crate::components::preview::sources::{Media, sources};
+use crate::explorer::try_explorer;
 use crate::kit::prelude::*;
 use crate::kit::{label_and_value, one_line, page_scroll, rtl_line};
 use crate::platform::launch::bring_to_front;
+use crate::platform::pickers;
 use crate::theme::{self, Region};
 use crate::{core_bridge, dialogs, i18n, t};
 use glint_core::aware::file;
 use glint_core::host::async_runtime::spawn_blocking;
 use glint_core::properties::{self, Contents, Item};
 use glint_core::shell::Error;
+use glint_core::thumbs::folder_icon::{self, Place};
 use glint_model::aware::{Kind, Origin, Signer, want_for};
 use glint_model::entries::{attr, is_online_only};
 use glint_model::file_types::type_label;
@@ -144,6 +147,8 @@ struct Known {
     media: Option<Media>,
     signer: Option<Signer>,
     rights: Option<Rights>,
+    /// A folder that can be given an icon.
+    folder: Option<folder_icon::Folder>,
 }
 
 /// What is in the window.
@@ -219,6 +224,14 @@ impl Properties {
         };
         let path = entry.path.clone();
         self.ask_for(move || rights(&path).ok(), |known, rights| known.rights = rights, cx);
+        if entry.dir {
+            let path = entry.path.clone();
+            self.ask_for(
+                move || folder_icon::of(&path),
+                |known, folder| known.folder = folder,
+                cx,
+            );
+        }
         // To read a file that is only online would download it.
         if entry.dir || is_online_only(&entry) {
             return;
@@ -303,6 +316,60 @@ impl Properties {
                     let failed = Notification::error(reason).title(t!("Couldn't change the attributes"));
                     window.push_notification(failed, cx);
                 }
+                this.look_again(false, window, cx);
+            })
+            .ok();
+        })
+        .detach();
+    }
+
+    /// Has the person choose an icon for the folder, in Windows' own window for it.
+    fn choose_icon(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let now = self.known.folder.as_ref().and_then(|folder| folder.icon.clone());
+        let now = now
+            .zip(self.known.basics.only())
+            .map(|(icon, Item { entry, .. })| Place {
+                // One in the folder is named from there.
+                file: entry.path.join(icon.file),
+                index: icon.index,
+            });
+        // Where File Explorer's window begins too, with its folder marked.
+        let first = || Place {
+            file: r"%SystemRoot%\System32\shell32.dll".into(),
+            index: 3,
+        };
+        let chosen = pickers::icon(core_bridge::hwnd_of(window), now.unwrap_or_else(first));
+        cx.spawn_in(window, async move |this, cx| {
+            if let Some(icon) = pickers::chosen(chosen, cx).await {
+                this.update_in(cx, |this, window, cx| this.give_icon(Some(icon), window, cx))
+                    .ok();
+            }
+        })
+        .detach();
+    }
+
+    /// Gives the folder this icon, or with `None` the plain look. Ctrl+Z in the main window takes it back.
+    fn give_icon(&mut self, icon: Option<Place>, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(folder) = self.known.basics.only().map(|item| item.entry.path.clone()) else {
+            return;
+        };
+        let given = spawn_blocking(move || (folder_icon::give(&folder, icon.as_ref()), folder_icon::of(&folder)));
+        cx.spawn_in(window, async move |this, cx| {
+            let Ok((given, now)) = given.await else { return };
+            this.update_in(cx, |this, window, cx| {
+                match given {
+                    Ok(change) => {
+                        if let Some((change, explorer)) = change.zip(try_explorer(cx)) {
+                            explorer.update(cx, |explorer, cx| explorer.remember_icon(change, cx));
+                        }
+                    }
+                    Err(reason) => {
+                        // For translators: the title of a notice, when a folder couldn't be given another icon.
+                        let failed = Notification::error(reason.to_string()).title(t!("Couldn't change the icon"));
+                        window.push_notification(failed, cx);
+                    }
+                }
+                this.known.folder = now;
                 this.look_again(false, window, cx);
             })
             .ok();
@@ -473,6 +540,28 @@ impl Properties {
         align_row(6.).px(space(1.5)).children(read_only).children(hidden)
     }
 
+    /// The buttons for a folder's icon.
+    fn icon_buttons(&self, cx: &mut Context<Self>) -> Option<Div> {
+        let has_one = self.known.folder.as_ref()?.icon.is_some();
+        let choose = Button::new("properties-change-icon")
+            .outline()
+            .xsmall()
+            // For translators: a button that opens Windows' own window to choose a folder's icon, where File Explorer has
+            // "Change Icon...".
+            .label(t!("Change icon…"))
+            .on_click(cx.listener(|this, _, window, cx| this.choose_icon(window, cx)));
+        let remove = Button::new("properties-remove-icon")
+            .outline()
+            .xsmall()
+            // For translators: a button that has a folder look like every other one again.
+            .label(t!("Remove icon"))
+            .disabled(!has_one)
+            .on_click(cx.listener(|this, _, window, cx| this.give_icon(None, window, cx)));
+        let sign = icon(IconName::Folder).size_4().flex_none();
+        let buttons = align_row(2.).flex_wrap().px(space(1.5)).child(sign);
+        Some(buttons.child(choose).child(remove))
+    }
+
     /// Which kinds of files fill the folders: a bar, and what its colors stand for.
     fn kinds(&self, cx: &App) -> Option<impl IntoElement + use<>> {
         let (contents, _) = self
@@ -635,6 +724,7 @@ impl Render for Properties {
             .child(self.section(0, general, cx))
             .children(self.kinds(cx))
             .child(self.boxes(cx))
+            .children(self.icon_buttons(cx))
             .children(self.downloaded())
             .children(self.marks.clone())
             .children(more);

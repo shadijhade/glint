@@ -70,6 +70,8 @@ pub fn undid(what: &UndoWhat) -> SharedString {
         UndoWhat::Marks(n) => {
             plural_sentence(*n, "Undid the marks of {n} item", "Undid the marks of {n} items", &[]).into()
         }
+        // For translators: {name} is a folder's name, which was given another icon.
+        UndoWhat::FolderIcon(name) => t!("Undid the icon of “{name}”", name = name),
         UndoWhat::Import(n) => {
             plural_sentence(*n, "Undid the import of {n} item", "Undid the import of {n} items", &[]).into()
         }
@@ -86,6 +88,7 @@ pub fn undid(what: &UndoWhat) -> SharedString {
 
 /// The title of the notice that says why Ctrl+Z couldn't take the step back: "Couldn't undo the move of 3 items".
 #[must_use]
+#[expect(clippy::too_many_lines, reason = "a sentence for each kind of step")]
 // For translators: the title of an error, when Undo (Ctrl+Z) couldn't take back what was done. {n} is a count of
 // items or files, {name} a file's or folder's name.
 pub fn failed(what: &UndoWhat) -> SharedString {
@@ -174,6 +177,7 @@ pub fn failed(what: &UndoWhat) -> SharedString {
             &[],
         )
         .into(),
+        UndoWhat::FolderIcon(name) => t!("Couldn't undo the icon of “{name}”", name = name),
         UndoWhat::Import(n) => plural_sentence(
             *n,
             "Couldn't undo the import of {n} item",
@@ -194,6 +198,7 @@ pub fn failed(what: &UndoWhat) -> SharedString {
 
 /// The slow-work notice while Ctrl+Z takes the step back: "Undoing the move of 3 items…".
 #[must_use]
+#[expect(clippy::too_many_lines, reason = "a sentence for each kind of step")]
 // For translators: shown while Undo (Ctrl+Z) takes back what was done, when that takes a while. {n} is a count of
 // items or files, {name} a file's or folder's name.
 pub fn undoing(what: &UndoWhat) -> SharedString {
@@ -282,6 +287,7 @@ pub fn undoing(what: &UndoWhat) -> SharedString {
             &[],
         )
         .into(),
+        UndoWhat::FolderIcon(name) => t!("Undoing the icon of “{name}”…", name = name),
         UndoWhat::Import(n) => plural_sentence(
             *n,
             "Undoing the import of {n} item…",
@@ -347,6 +353,7 @@ pub fn command(what: &UndoWhat) -> SharedString {
         UndoWhat::Marks(n) => {
             plural_sentence(*n, "Undo the marks of {n} item", "Undo the marks of {n} items", &[]).into()
         }
+        UndoWhat::FolderIcon(name) => t!("Undo the icon of “{name}”", name = name),
         UndoWhat::Import(n) => {
             plural_sentence(*n, "Undo the import of {n} item", "Undo the import of {n} items", &[]).into()
         }
@@ -403,6 +410,7 @@ pub fn done(what: &UndoWhat) -> SharedString {
             &[],
         )
         .into(),
+        UndoWhat::FolderIcon(name) => t!("Changed the icon of “{name}”", name = name),
         UndoWhat::Marks(n) | UndoWhat::Import(n) => plural_sentence(
             *n,
             "Changed the marks of {n} item",
@@ -451,6 +459,7 @@ mod tests {
             (UndoWhat::Tags(1), "tags of 1 item"),
             (UndoWhat::Comment(3), "comment of 3 items"),
             (UndoWhat::Marks(2), "marks of 2 items"),
+            (UndoWhat::FolderIcon("رحلة".into()), "icon of “رحلة”"),
             (UndoWhat::Import(7), "import of 7 items"),
             (UndoWhat::ImportLabels, "import of labels"),
             (
@@ -464,7 +473,7 @@ mod tests {
     }
 
     /// What each of [`every_kind`] did.
-    const DONE: [&str; 21] = [
+    const DONE: [&str; 22] = [
         "Copied 2 items",
         "Moved 1 item",
         "Synced 3 items",
@@ -483,6 +492,7 @@ mod tests {
         "Changed the tags of 1 item",
         "Changed the comment of 3 items",
         "Changed the marks of 2 items",
+        "Changed the icon of “رحلة”",
         "Changed the marks of 7 items",
         "Labels changed",
         "What “فرز” did with 2 items",

@@ -2029,6 +2029,14 @@ msgstr ""
 msgid "The list of themes is bigger than expected"
 msgstr ""
 
+#: crates/glint-core/src/thumbs/icon/of_folder/giving.rs
+msgid "Windows couldn't write it into the folder"
+msgstr ""
+
+#: crates/glint-core/src/thumbs/icon/of_folder/giving.rs
+msgid "The folder's look was changed since"
+msgstr ""
+
 #: crates/glint-core/src/time_machine.rs
 msgid "This moment names no shadow copy to read from."
 msgstr ""
@@ -14999,6 +15007,11 @@ msgstr ""
 msgid "Couldn't change the attributes"
 msgstr ""
 
+#. the title of a notice, when a folder couldn't be given another icon.
+#: crates/glint-views/src/components/properties/mod.rs
+msgid "Couldn't change the icon"
+msgstr ""
+
 #. a box that some of the selected files have checked, as "Hidden (2 of 5)".
 #: crates/glint-views/src/components/properties/mod.rs
 msgid "{box} ({n} of {all})"
@@ -15007,6 +15020,16 @@ msgstr ""
 #. the tooltip of "Unblock", on a file that was downloaded.
 #: crates/glint-views/src/components/properties/mod.rs
 msgid "Windows no longer warns before it opens"
+msgstr ""
+
+#. a button that opens Windows' own window to choose a folder's icon, where File Explorer has "Change Icon...".
+#: crates/glint-views/src/components/properties/mod.rs
+msgid "Change icon…"
+msgstr ""
+
+#. a button that has a folder look like every other one again.
+#: crates/glint-views/src/components/properties/mod.rs
+msgid "Remove icon"
 msgstr ""
 
 #. how much of a folder one kind of file is, as "Images 2.9 KB".
@@ -24524,6 +24547,11 @@ msgstr ""
 msgid "Undid the marks of {n} items"
 msgstr ""
 
+#. {name} is a folder's name, which was given another icon.
+#: crates/glint-views/src/notices/undo.rs
+msgid "Undid the icon of “{name}”"
+msgstr ""
+
 #. a count of one: {n} is 1
 #: crates/glint-views/src/notices/undo.rs
 msgid "Undid the import of {n} item"
@@ -24692,6 +24720,11 @@ msgstr ""
 #. a count other than one: {n} is the number
 #: crates/glint-views/src/notices/undo.rs
 msgid "Couldn't undo the marks of {n} items"
+msgstr ""
+
+#. the title of an error, when Undo (Ctrl+Z) couldn't take back what was done. {n} is a count of items or files, {name} a file's or folder's name.
+#: crates/glint-views/src/notices/undo.rs
+msgid "Couldn't undo the icon of “{name}”"
 msgstr ""
 
 #. a count of one: {n} is 1
@@ -24864,6 +24897,11 @@ msgstr ""
 msgid "Undoing the marks of {n} items…"
 msgstr ""
 
+#. shown while Undo (Ctrl+Z) takes back what was done, when that takes a while. {n} is a count of items or files, {name} a file's or folder's name.
+#: crates/glint-views/src/notices/undo.rs
+msgid "Undoing the icon of “{name}”…"
+msgstr ""
+
 #. a count of one: {n} is 1
 #: crates/glint-views/src/notices/undo.rs
 msgid "Undoing the import of {n} item…"
@@ -25034,6 +25072,11 @@ msgstr ""
 msgid "Undo the marks of {n} items"
 msgstr ""
 
+#. a command that takes back what was done (Ctrl+Z). {n} is a count of items or files, {name} a file's or folder's name.
+#: crates/glint-views/src/notices/undo.rs
+msgid "Undo the icon of “{name}”"
+msgstr ""
+
 #. a count of one: {n} is 1
 #: crates/glint-views/src/notices/undo.rs
 msgid "Undo the import of {n} item"
@@ -25123,6 +25166,10 @@ msgstr ""
 #. a count other than one: {n} is the number
 #: crates/glint-views/src/notices/undo.rs
 msgid "Changed the comment of {n} items"
+msgstr ""
+
+#: crates/glint-views/src/notices/undo.rs
+msgid "Changed the icon of “{name}”"
 msgstr ""
 
 #. a count of one: {n} is 1
