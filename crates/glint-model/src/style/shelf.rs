@@ -1,7 +1,9 @@
 //! The shelf that the community's themes stand on: what is known of each, how one is found, and in what order they stand.
 
 use super::make::{self, folded, oklch::Oklch};
-use super::{Color, Fill, Listed, Moves, Palette, Scene, Shade, ThemeFile, choice};
+use super::{
+    BackdropFx, BackdropSource, Color, Fill, Listed, Moves, Palette, Scene, Shade, Sticker, Style, ThemeFile, choice,
+};
 use crate::english;
 use crate::store::Theme;
 use serde::{Deserialize, Serialize};
@@ -57,6 +59,23 @@ pub struct Facts {
     hue: Hue,
 }
 
+/// The picture behind the window that is worked out, in the `dark` or in the light, where there is something of it to see.
+fn backdrop_in(style: &Style, dark: bool) -> Option<BackdropFx> {
+    let own = style.resolved_for(dark).backdrop.clone();
+    own.filter(|backdrop| !backdrop.strength.is_none())
+}
+
+/// Whether something moves in `style` in the `dark` or in the light.
+fn moves_in(style: &Style, dark: bool) -> bool {
+    let is_alive = |sticker: &Sticker| sticker.moves != Moves::Still || (sticker.fps > 0 && !sticker.frames.is_empty());
+    let sticks = style
+        .stickers
+        .iter()
+        .any(|sticker| sticker.is_in(dark) && is_alive(sticker));
+    let flies = !style.sky_in(dark).is_none() || style.emitters.are_in(dark);
+    sticks || flies || backdrop_in(style, dark).is_some_and(|backdrop| backdrop.moves())
+}
+
 impl Facts {
     /// What is known of `theme`. `said` says a word of Glint's own in the window's language: a theme is found by it, and by
     /// the English one.
@@ -69,9 +88,7 @@ impl Facts {
         };
         let (style, shades) = (&theme.style, theme.shades());
         let mut words = Vec::new();
-        let sticks = style.stickers.iter().any(|sticker| sticker.moves != Moves::Still);
-        let moves = |dark: bool| sticks || !style.sky_in(dark).is_none();
-        let moves = [by_day && moves(false), by_night && moves(true)];
+        let moves = [by_day && moves_in(style, false), by_night && moves_in(style, true)];
         // What only the other mode has nobody sees.
         for (is_made, dark, mode) in [(by_day, false, english!("Light")), (by_night, true, english!("Dark"))] {
             if !is_made {
@@ -85,6 +102,9 @@ impl Facts {
             if !scene.is_none() && scene.scene != Scene::Own {
                 words.push(scene.scene.name());
             }
+            if let Some(BackdropSource::Preset(preset)) = backdrop_in(style, dark).map(|backdrop| backdrop.what) {
+                words.push(preset.name());
+            }
         }
         let called = shades.iter().map(|shade| {
             let name = shade.name();
@@ -92,7 +112,7 @@ impl Facts {
         });
         let called = called.collect();
         let words = words.into_iter().flat_map(|word| [word.to_owned(), said(word)]);
-        let fonts = [&theme.font, &theme.head_font, &theme.code_font];
+        let fonts = [&theme.font, &theme.head_font, &theme.code_font, &theme.number_font];
         let of_it: Vec<String> = words.chain(fonts.into_iter().cloned()).collect();
         Self {
             shades,
@@ -520,7 +540,7 @@ fn thrown(file: &str, round: i64) -> u64 {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::style::{Backcloth, Motif, Sky, Sticker, Style, Weather};
+    use crate::style::{Backcloth, Motif, Sky, Weather};
     use crate::wallpaper::Percent;
 
     /// No theme at all.
@@ -888,5 +908,58 @@ mod tests {
         assert_eq!(shelf.place("rose.json"), Some(1));
         assert_eq!(shelf.place("tulip.json"), None);
         assert_eq!(shelf.place(""), None);
+    }
+
+    /// What is known of a theme for the dark alone with this style.
+    fn known(style: serde_json::Value) -> Facts {
+        let theme = ThemeFile {
+            mode: Some(Theme::Dark),
+            style: serde_json::from_value(style).expect("a style"),
+            ..ThemeFile::default()
+        };
+        Facts::of(&theme, str::to_owned)
+    }
+
+    #[test]
+    fn a_theme_moves_where_anything_in_it_does() {
+        use serde_json::json;
+        let moves = |style| known(style).moves_in(None);
+        assert!(!moves(json!({ "scene": "peaks" })));
+        assert!(moves(json!({ "backdropFx": "aurora" })));
+        assert!(!moves(
+            json!({ "backdropFx": { "kind": "custom", "ops": [["set", "r0", "@accent"]] } })
+        ));
+        assert!(!moves(json!({ "backdropFx": { "kind": "aurora", "strength": 0 } })));
+        // What is said for the dark alone counts there, and what is there in the light alone doesn't.
+        assert!(moves(json!({ "dark": { "backdropFx": "nebula" } })));
+        assert!(!moves(json!({ "light": { "backdropFx": "nebula" } })));
+        assert!(moves(json!({ "emitters": [{ "draw": "disk" }] })));
+        assert!(!moves(json!({ "emitters": [{ "draw": "disk", "mode": "light" }] })));
+        let cat = |more: serde_json::Value| {
+            let mut cat = json!({ "draw": "cat" });
+            cat.as_object_mut()
+                .expect("an object")
+                .extend(more.as_object().expect("an object").clone());
+            json!({ "stickers": [cat] })
+        };
+        assert!(!moves(cat(json!({ "frames": ["dog"] }))), "it shows no other yet");
+        assert!(moves(cat(json!({ "frames": ["dog"], "fps": 4 }))));
+        assert!(moves(cat(json!({ "moves": "swings" }))));
+        assert!(!moves(cat(json!({ "moves": "swings", "mode": "light" }))));
+    }
+
+    #[test]
+    fn a_theme_is_found_by_the_picture_behind_its_window() {
+        let shelf = |style| {
+            let mut theme = listed("Harbor", true, "#0b2a4a", &[]);
+            theme.theme.style = serde_json::from_value(style).expect("a style");
+            theme.theme.number_font = "Consolas".to_owned();
+            shelf(vec![theme])
+        };
+        let lit = shelf(serde_json::json!({ "backdropFx": "aurora" }));
+        assert_eq!(typed(&lit, "northern lights"), ["Harbor"]);
+        assert_eq!(typed(&lit, "consolas"), ["Harbor"]);
+        let plain = shelf(serde_json::json!({}));
+        assert_eq!(typed(&plain, "northern lights"), NONE);
     }
 }

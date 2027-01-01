@@ -91,14 +91,46 @@ impl Bench {
     }
 }
 
+/// As long as one of these is there, the window is seen in the look itself, and not as it is at this hour and in this
+/// place: the look's own colors are mixed, and what is mixed has to be seen.
+pub(super) struct Itself {
+    _end: Subscription,
+}
+
+/// How many of them there are. A page has its next tools before the ones of the last are gone.
+#[derive(Default)]
+struct Itselves(usize);
+
+impl Global for Itselves {}
+
+impl Itself {
+    fn new(cx: &mut App) -> Entity<Self> {
+        let count = |by: isize, cx: &mut App| {
+            let all = &mut cx.default_global::<Itselves>().0;
+            *all = all.saturating_add_signed(by);
+            let itself = *all > 0;
+            let tried = theme::tried(cx);
+            theme::tries(cx, theme::Tried { itself, ..tried });
+        };
+        count(1, cx);
+        cx.new(|cx| Self {
+            _end: cx.on_release(move |_, cx| count(-1, cx)),
+        })
+    }
+}
+
 /// A surface on a page.
 pub(super) enum Made {
     Wheel {
         wheel: Entity<Wheel>,
         /// The page hears what is moved on it.
         _heard: Subscription,
+        _seen: Entity<Itself>,
     },
-    Fill(Entity<Blend>),
+    Fill(
+        Entity<Blend>,
+        #[expect(dead_code, reason = "it is there for as long as this is")] Entity<Itself>,
+    ),
     Contrast(Entity<Readings>),
     Blocks(Entity<Composer>),
     Specks(Entity<Specks>),
@@ -126,13 +158,19 @@ impl Made {
     ) -> Option<Self> {
         Some(match surface {
             look::Surface::Wheel(of) => {
+                let seen = Itself::new(cx);
                 let wheel = cx.new(|cx| Wheel::new(of.clone(), bench, cx));
                 let heard = cx.subscribe_in(&wheel, window, PluginPage::moves);
-                Self::Wheel { wheel, _heard: heard }
+                Self::Wheel {
+                    wheel,
+                    _heard: heard,
+                    _seen: seen,
+                }
             }
             look::Surface::Fill { of } => {
                 let paint = Paint::named(of)?;
-                Self::Fill(cx.new(|cx| Blend::new(paint, bench, window, cx)))
+                let seen = Itself::new(cx);
+                Self::Fill(cx.new(|cx| Blend::new(paint, bench, window, cx)), seen)
             }
             look::Surface::Contrast => Self::Contrast(cx.new(|cx| Readings::new(bench, window, cx))),
             look::Surface::Blocks => Self::Blocks(cx.new(|cx| Composer::new(bench, window, cx))),
@@ -165,7 +203,7 @@ impl Made {
                 wheel.update(cx, |wheel, cx| wheel.take(of, cx));
                 true
             }
-            (Self::Fill(blend), look::Surface::Fill { of }) => blend.read(cx).is_of(of),
+            (Self::Fill(blend, _), look::Surface::Fill { of }) => blend.read(cx).is_of(of),
             (Self::Handles(grips, _), look::Surface::Handles { of }) => grips.read(cx).is_of(*of),
             (Self::Pad { pad, .. }, look::Surface::Pad { of }) => pad.read(cx).is_of(of),
             (Self::Contrast(_), look::Surface::Contrast)
@@ -180,7 +218,7 @@ impl Made {
     pub(super) fn draw(&self) -> AnyElement {
         match self {
             Self::Wheel { wheel, .. } => wheel.clone().into_any_element(),
-            Self::Fill(blend) => blend.clone().into_any_element(),
+            Self::Fill(blend, _) => blend.clone().into_any_element(),
             Self::Contrast(readings) => readings.clone().into_any_element(),
             Self::Blocks(composer) => composer.clone().into_any_element(),
             Self::Specks(specks) => specks.clone().into_any_element(),

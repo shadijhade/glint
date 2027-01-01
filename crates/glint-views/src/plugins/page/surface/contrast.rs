@@ -11,6 +11,7 @@ use crate::kit::prelude::*;
 use crate::theme::{self, Ground, Grounded, Region};
 use crate::{i18n, state, t};
 use glint_model::format::format_decimal;
+use glint_model::num::nearest_f32;
 use glint_model::style::craft::Sight;
 use glint_model::style::craft::read::{self, Need};
 use glint_model::style::{Color, Fill};
@@ -57,7 +58,20 @@ const SIGNS: [Paint; 8] = [
 ];
 
 /// How wide the names of the parts are.
-const NAMES: Rems = rems(5.5);
+const NAMES: Rems = rems(4.5);
+
+/// The head of a column in up to two lines, and how wide the column is next to the others: as its longest word is, for no
+/// word to be broken, and wide enough for a number.
+fn column(name: &str) -> (Vec<SharedString>, f32) {
+    let (first, rest) = name.split_once(' ').unwrap_or((name, ""));
+    let lines = std::iter::once(first).chain((!rest.is_empty()).then_some(rest));
+    let long = |line: &str| line.chars().count();
+    let longest = lines.clone().map(long).max().unwrap_or_default();
+    (
+        lines.map(|line| line.to_owned().into()).collect(),
+        nearest_f32(longest).clamp(5.5, 14.),
+    )
+}
 
 /// The block.
 pub(in crate::plugins::page) struct Readings {
@@ -102,11 +116,15 @@ impl Readings {
     }
 
     /// The cell of one thing that is read on a part.
-    fn cell(part: (usize, &SharedString), read: usize, ink: Color, ground: Fill, eye: Sight, cx: &App) -> AnyElement {
+    fn cell(
+        part: (usize, &SharedString),
+        (read, (name, need)): (usize, (Named, Need)),
+        ink: Color,
+        ground: Fill,
+        eye: Sight,
+        cx: &App,
+    ) -> impl IntoElement + Styled + use<> {
         let t = theme::tokens(cx);
-        let Some((name, need)) = READ.get(read) else {
-            return div().into_any_element();
-        };
         let ratio = read::ratio(Fill::plain(ink), ground, eye);
         let is_met = need.is_met(ratio);
         let said = format_decimal(ratio, 1);
@@ -133,7 +151,6 @@ impl Readings {
             .aria_label(label)
             .test_support()
             .relative()
-            .flex_1()
             .min_w_0()
             .h(space(7.))
             .rounded(theme::size::RADIUS_SM)
@@ -149,7 +166,6 @@ impl Readings {
             .when(!is_met, |cell| cell.child(icon(IconName::TriangleAlert).size_3()))
             .child(said)
             .tooltip(move |window, cx| tooltip(tip.clone(), window, cx))
-            .into_any_element()
     }
 }
 
@@ -168,16 +184,18 @@ impl Render for Readings {
         // For translators: a title over choices: with which eyes the colors are looked at.
         let title = t!("How it is seen");
         let eyes = pills("look-eye", title.clone(), eye, eyes, choose, cx);
-        let heads = READ.iter().map(|(name, _)| {
-            div()
-                .flex_1()
+        let columns = READ.map(|(name, _)| column(&name()));
+        let heads = columns.iter().map(|(lines, wide)| {
+            col()
+                .flex_grow(*wide)
+                .flex_basis(px(0.))
                 .min_w_0()
                 .text_center()
                 .text_size(theme::size::XXS)
                 .text_color(muted)
-                .child(name())
+                .children(lines.iter().map(|line| div().w_full().truncate().child(line.clone())))
         });
-        let head = align_row(1.)
+        let head = align_row(0.5)
             .items_end()
             .w_full()
             .child(div().w(NAMES).flex_none())
@@ -186,12 +204,13 @@ impl Render for Readings {
             let (name, ..) = PARTS.get(at)?;
             let (ground, inks) = Self::inks(at, eye, cx)?;
             let name = name();
-            let cells = inks
-                .iter()
-                .enumerate()
-                .map(|(read, ink)| Self::cell((at, &name), read, *ink, ground, eye, cx));
+            let cells = READ.into_iter().enumerate().zip(inks).zip(&columns);
+            let cells = cells.map(|((read, ink), (_, wide))| {
+                let cell = Self::cell((at, &name), read, ink, ground, eye, cx);
+                cell.flex_grow(*wide).flex_basis(px(0.)).into_any_element()
+            });
             let cells: Vec<AnyElement> = cells.collect();
-            let line = align_row(1.)
+            let line = align_row(0.5)
                 .id(("look-read-line", at))
                 .role(Role::Row)
                 .w_full()
@@ -226,5 +245,22 @@ impl Render for Readings {
             .child(under(title, eyes, cx))
             .child(table)
             .child(note)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_column_is_as_wide_as_the_longest_word_over_it_and_a_number() {
+        let of = |name: &str| {
+            let (lines, wide) = column(name);
+            (lines.iter().map(ToString::to_string).collect::<Vec<_>>(), wide)
+        };
+        assert_eq!(of("Text"), (vec!["Text".into()], 5.5));
+        assert_eq!(of("Highlight"), (vec!["Highlight".into()], 9.));
+        assert_eq!(of("Texto secundario"), (vec!["Texto".into(), "secundario".into()], 10.));
+        assert_eq!(of("\u{9ad8}\u{4eae}").1, 5.5);
     }
 }

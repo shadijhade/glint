@@ -7,7 +7,7 @@
 use super::region::Region;
 use super::turn::{Colors, Shown};
 use super::{
-    Families, GlintTheme, Looks, dress_of, families, floating_glass, furnish, head_family, kit_themes, minute_now,
+    Families, GlintTheme, Looks, dress_of, families, floating_glass, furnish, head_family, kit_themes, minute_seen,
     pixels_of, size,
 };
 use glint_model::store::{Backdrop, Settings, Theme as Mode};
@@ -48,7 +48,7 @@ impl Outfit {
             .try_global::<GlintTheme>()
             .and_then(|theme| theme.windows_accent.clone());
         // As it is in this mode and at this time of day, in no place of a kind: a picture of it is of the theme itself.
-        let minute = minute_now(cx);
+        let minute = minute_seen(cx);
         let worn = super::worn(&looks.style, dark, minute, None);
         let dress = dress_of(&worn, looks.accent, dark, windows_accent.as_ref(), false);
         let colors = Colors::new(dress, None, false);
@@ -77,8 +77,11 @@ impl Outfit {
             looks,
             worn,
             place: None,
-            minute,
-            tried: super::Tried::default(),
+            minute: minute.unwrap_or(super::NOON),
+            tried: super::Tried {
+                itself: minute.is_none(),
+                ..super::Tried::default()
+            },
             backdrop: None,
             windows_accent,
         });

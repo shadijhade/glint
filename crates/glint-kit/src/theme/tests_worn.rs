@@ -124,6 +124,35 @@ fn a_theme_that_goes_with_the_day_is_read_at_the_minute_it_is(cx: &mut TestAppCo
         assert_eq!(as_color(dress_in(true, cx).sheet.chrome), as_color(tokens(cx).chrome));
         tries(cx, tried_at(9 * 60));
         assert_eq!(as_color(window_fill(cx)), window_at(9 * 60));
+        // Or the look itself is seen, which no time changes, and so are its pictures.
+        let itself = Tried {
+            itself: true,
+            ..Tried::default()
+        };
+        tries(cx, itself);
+        let own = as_color(window_fill(cx));
+        assert!(
+            [morning, window_at(18 * 60), window_at(9 * 60)]
+                .iter()
+                .all(|then| *then != own)
+        );
+        assert!(style(cx).cycle.is_none());
+        at_minute(cx, 6 * 60);
+        assert_eq!(as_color(window_fill(cx)), own);
+        assert_eq!(as_color(dress_in(true, cx).sheet.chrome), as_color(tokens(cx).chrome));
+        let pictured = Outfit::new(&settings, true, cx).wear(cx, |cx| as_color(window_fill(cx)));
+        assert_eq!(pictured, own);
+        let at_nine = Tried {
+            minute: Some(9 * 60),
+            ..itself
+        };
+        tries(cx, at_nine);
+        assert_eq!(
+            as_color(window_fill(cx)),
+            window_at(9 * 60),
+            "a time that is said counts more"
+        );
+        at_minute(cx, 18 * 60);
         tries(cx, Tried::default());
         assert_eq!(as_color(window_fill(cx)), window_at(18 * 60));
         wear(cx, ThemeSetting::Dark, Style::default());
@@ -181,6 +210,16 @@ fn a_theme_is_another_in_the_kind_of_place_that_is_open(cx: &mut TestAppContext)
         assert_eq!(tokens(cx).primary, there);
         tries(cx, Tried::default());
         assert_eq!((tokens(cx).primary, place(cx)), (everywhere, Some(PlaceKind::Pictures)));
+        // The look itself is in no place, wherever one goes meanwhile.
+        let itself = Tried {
+            itself: true,
+            ..Tried::default()
+        };
+        tries(cx, itself);
+        set_place(cx, Some(PlaceKind::Music));
+        assert_eq!(tokens(cx).primary, everywhere);
+        tries(cx, Tried::default());
+        assert_eq!(tokens(cx).primary, there);
         set_place(cx, None);
     });
 }

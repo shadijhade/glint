@@ -220,6 +220,25 @@ fn what_a_look_is_made_with_stays_while_the_page_says_other_things_of_it(cx: &mu
 const FILL: &str = r#"[{"id": "fill", "surface": {"kind": "fill", "of": "window"}},
     {"id": "changed", "changed": "look"}]"#;
 
+#[gpui_kit::test]
+fn the_look_itself_is_seen_while_its_colors_are_mixed(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut w = world(cx);
+    let code = w.opens();
+    let itself = |w: &mut World| w.visual.update(|_, cx| theme::tried(cx).itself);
+    // From one of the tools to the other, and on to a page without any.
+    for (page, is_mixed) in [
+        (WHEEL, true),
+        (FILL, true),
+        (r#"["Nothing to mix."]"#, false),
+        (FILL, true),
+    ] {
+        code.shows(page, &mut w.visual);
+        w.settles();
+        assert_eq!(itself(&mut w), is_mixed, "{page}");
+    }
+}
+
 /// What the window is filled with in the look that is seen.
 fn window_fill(w: &mut World) -> Option<Fill> {
     w.visual.update(|_, cx| {
