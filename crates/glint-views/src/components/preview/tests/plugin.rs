@@ -560,6 +560,44 @@ fn the_other_keys_of_quick_look_do_on_a_plugins_page_what_they_did(cx: &mut Test
     assert!(!env.dialog_open());
 }
 
+/// The box stays as high as it is, whatever is on the page: its header and the strip under the page are in sight.
+#[gpui_kit::test]
+fn a_plugins_page_that_is_higher_than_quick_look_scrolls_in_it(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (mut env, plugins) = look_at_five(cx);
+    let notes: Vec<String> = (1..=80).map(|n| format!(r#"{{"note": "Note {n}"}}"#)).collect();
+    goes_to_page(&mut env, &plugins, &format!("[{}]", notes.join(",")));
+    let is_in_sight = |env: &mut Env| {
+        let window = env.visual.update(|window, _| window.viewport_size());
+        let parts = ["quick-look", "quick-look-header", "quick-look-below"];
+        let [look, header, strip] = parts.map(|part| testing::bounds_of(&mut env.visual, part));
+        assert!(
+            look.top() >= px(0.) && look.bottom() <= window.height,
+            "{look:?} in {window:?}"
+        );
+        assert!(
+            header.top() >= look.top() && strip.bottom() <= look.bottom(),
+            "{header:?} and {strip:?} in {look:?}"
+        );
+    };
+    is_in_sight(&mut env);
+    let first = |env: &mut Env| env.element("Note 1").bounds().top();
+    let at_rest = first(&mut env);
+    for is_on_page in [false, true] {
+        if is_on_page {
+            env.click("plugin-page");
+        }
+        let page = testing::by_id(&mut env.visual, "plugin-page");
+        assert_eq!(page.focused(), Some(is_on_page));
+        env.press("pagedown");
+        assert!(first(&mut env) < at_rest, "the keyboard is on the page: {is_on_page}");
+        env.press("pageup");
+        assert_eq!(first(&mut env), at_rest, "the keyboard is on the page: {is_on_page}");
+    }
+    env.click("quick-look-maximize");
+    is_in_sight(&mut env);
+}
+
 /// The page over a picture or a video is a plugin's too.
 #[gpui_kit::test]
 fn quick_look_goes_on_from_a_plugins_page_over_a_picture(cx: &mut TestAppContext) {

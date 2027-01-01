@@ -404,9 +404,15 @@ impl Look {
                 Some(from) => dialog.opens_from(from),
                 None => dialog,
             };
+            let content = content.clone();
             match foot {
-                Some(foot) => dialog.stands_on(foot).dims(false),
-                None => dialog.h(size.height).centered(),
+                Some(foot) => dialog.stands_on(foot).dims(false).child(content),
+                // What is in a dialog may be higher than the dialog, which scrolls then. Out of the flow the box is only as
+                // high as that, and what it shows scrolls inside it.
+                None => dialog
+                    .h(size.height)
+                    .centered()
+                    .child(div().absolute().size_full().child(content)),
             }
             .w(size.width)
             .moved_by(by)
@@ -414,7 +420,6 @@ impl Look {
             .p_0()
             // Escape and Enter are the box's, not the dialog layer's.
             .keyboard(false)
-            .child(content.clone())
         });
         // The dialog layer takes the focus when it opens; the box takes it from there, so its keys arrive.
         window.defer(cx, move |window, cx| window.focus(&focus, cx));
