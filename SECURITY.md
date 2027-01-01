@@ -21,7 +21,7 @@ The parts of the app worth a closer look:
 
 ## Code signing and privacy policy
 
-**Code signing policy:** Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org). Glint is applying for this; releases up to 1.3.0 aren't signed yet.
+**Code signing policy:** Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org). Glint is applying for this; releases up to 1.3.1 aren't signed yet.
 
 Until they are, get Glint from the [Microsoft Store](https://apps.microsoft.com/detail/9NQLRJ3HF1C9), whose copy Microsoft signs, check a download against the SHA-256 GitHub shows next to it on the release page (Glint's File X-Ray compares a pasted one), or install with Scoop, which checks it for you. For releases after 0.23.0, `gh attestation verify <file> --repo shadijhade/glint` also shows the commit and the workflow run that built an installer or a portable zip.
 
