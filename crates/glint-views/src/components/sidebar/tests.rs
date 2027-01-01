@@ -3,6 +3,7 @@
 
 use super::tree::{Subfolder, key_of};
 use super::*;
+use crate::actions;
 use crate::components::file_grid::labeled_in;
 use crate::components::menus::Node;
 use crate::components::shortened::drawn_instead;
@@ -21,7 +22,7 @@ use glint_model::paths::{RECYCLE_BIN, THIS_PC};
 use glint_model::store::{AppState, RemoteConnection, Session, SessionPane};
 use gpui_kit::test::{ClickOptions, ElementSnapshot, TestEventExt as _, TestQueryExt as _, TestWindowExt};
 use gpui_kit::{TestAppContext, VisualTestContext};
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::path::PathBuf;
 use std::rc::Rc;
 use std::sync::Mutex;
@@ -436,6 +437,10 @@ impl World {
     fn cursor_row(&mut self) -> Option<String> {
         let (cursor, rows) = self.sidebar.read_with(&self.cx, |s, _| (s.cursor, s.rows.clone()));
         cursor.and_then(|c| rows.get(c).map(Row::key))
+    }
+
+    fn at_keyboard(&self) -> Option<PathBuf> {
+        self.sidebar.read_with(&self.cx, |s, _| s.at_keyboard())
     }
 
     fn selected(&mut self, label: &str) -> Option<bool> {
@@ -935,6 +940,40 @@ fn a_click_on_a_folder_of_the_tree_opens_it_there_and_leaves_the_tab_alone(cx: &
     w.press("enter");
     w.settle(|w| w.path() == DOCS);
     assert_eq!(w.explorer.read_with(&w.cx, |e, _| e.panes()[0].tabs.len()), 1);
+}
+
+/// #212: with the keyboard in the sidebar, Alt+Enter did nothing.
+#[gpui_kit::test]
+fn alt_enter_is_for_the_folder_the_keyboard_is_on_or_else_the_one_shown(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut w = world(cx);
+    // The window answers for the folder shown.
+    let of_the_shown = Rc::new(Cell::new(0));
+    let sink = of_the_shown.clone();
+    w.cx.update(|_, cx| {
+        cx.on_action(move |_: &actions::Properties, _| sink.set(sink.get() + 1));
+    });
+
+    w.click("Documents");
+    w.settle(|w| w.path() == DOCS && !w.tab_loading());
+    assert_eq!(w.at_keyboard(), Some(DOCS.into()));
+    // The test's window isn't a real one that Properties could lie over, and a notice says that they couldn't be shown.
+    w.press("alt-enter");
+    assert_eq!((w.notices(), of_the_shown.get()), (1, 0));
+
+    // A click on a folder of the tree leaves the tab where it is.
+    w.press("right");
+    w.settle(|w| w.names().contains(&"> Reports".to_string()));
+    let reports = format!("{DOCS}\\Reports");
+    w.press_folder(&reports, MouseButton::Left, 1);
+    w.cx.run_until_parked();
+    assert_eq!((w.path().as_str(), w.at_keyboard()), (DOCS, Some(reports.into())));
+
+    // A title has no folder of its own.
+    w.press("home");
+    assert_eq!(w.at_keyboard(), None);
+    w.press("alt-enter");
+    assert_eq!((w.notices(), of_the_shown.get()), (1, 1));
 }
 
 #[gpui_kit::test]

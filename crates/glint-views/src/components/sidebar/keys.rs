@@ -4,12 +4,14 @@
 use super::Sidebar;
 use super::rows::Row;
 use crate::components::cursor::asks_for_menu;
+use crate::components::menus;
 use crate::kit::prelude::*;
 use crate::{actions, shortcuts};
+use std::path::PathBuf;
 
 /// The files' action that `key` has on the sidebar's rows too, as in File Explorer. Enter, Space and Delete are the rows'
 /// own, whatever they do in the files.
-fn for_the_folder_shown(key: &Keystroke) -> Option<Box<dyn Action>> {
+fn from_the_files(key: &Keystroke) -> Option<Box<dyn Action>> {
     if matches!(key.key.as_str(), "enter" | "space" | "delete") && !key.modifiers.modified() {
         return None;
     }
@@ -19,6 +21,7 @@ fn for_the_folder_shown(key: &Keystroke) -> Option<Box<dyn Action>> {
             || action.is::<actions::Paste>()
             || action.is::<actions::Undo>()
             || action.is::<actions::Redo>()
+            || action.is::<actions::Properties>()
     })
 }
 
@@ -29,9 +32,9 @@ impl Sidebar {
     /// searches, the add button and the This PC title, Home and End jump, Enter and Space do what a click does, and go to a
     /// folder of the tree, which a click only opens in the tree. Ctrl+Enter opens a place in a new tab, Shift+Enter
     /// starts a pinned program once more, and Delete takes a saved search out. With Alt+Shift, Up and Down put a section or a pinned place elsewhere. Escape ends editing the
-    /// sidebar. Backspace, Paste, Undo and Redo act on the folder shown. What is done to the row the keyboard is on is not
-    /// done from a button beside the rows, which has Enter and Space for itself: Up, Down, Home and End lead from it back to
-    /// the rows.
+    /// sidebar. Backspace, Paste, Undo and Redo act on the folder shown, and Properties are of the row's own folder where it
+    /// has one. What is done to the row the keyboard is on is not done from a button beside the rows, which has Enter and
+    /// Space for itself: Up, Down, Home and End lead from it back to the rows.
     pub(super) fn on_key_down(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
         let m = event.keystroke.modifiers;
         let on_rows = self.focus.is_focused(window);
@@ -54,8 +57,12 @@ impl Sidebar {
             return;
         }
         // Not in the binding table: a text box in the sidebar has its own use for these keys.
-        if let Some(action) = for_the_folder_shown(&event.keystroke).filter(|_| on_rows) {
-            window.dispatch_action(action, cx);
+        if let Some(action) = from_the_files(&event.keystroke).filter(|_| on_rows) {
+            let is_properties = action.as_any().is::<actions::Properties>();
+            match self.at_keyboard().filter(|_| is_properties) {
+                Some(path) => menus::show_properties(vec![path], window, cx),
+                None => window.dispatch_action(action, cx),
+            }
             cx.stop_propagation();
             return;
         }
@@ -109,6 +116,17 @@ impl Sidebar {
         if handled {
             cx.stop_propagation();
         }
+    }
+
+    /// The folder, drive or file of the row that the keyboard is on. A click on a folder of the tree only unfolds it, so it
+    /// need not be the folder shown. None on a row without one that has properties: a tag, This PC, a server on its own.
+    pub(super) fn at_keyboard(&self) -> Option<PathBuf> {
+        let at = match self.rows.get(self.cursor?)? {
+            Row::Place(place) => &place.location,
+            Row::Folder(folder) => &folder.location,
+            _ => return None,
+        };
+        (at.is_folder_path() && at.keeper().is_none()).then(|| at.to_path_buf())
     }
 
     /// The rows the keyboard can land on, line by line (lines with none left out).
@@ -270,11 +288,12 @@ mod tests {
         cx.update(testing::init);
         let runs = |keys| {
             let keystroke = Keystroke::parse(keys).expect("a keystroke");
-            for_the_folder_shown(&keystroke).map(|action| action.name())
+            from_the_files(&keystroke).map(|action| action.name())
         };
         assert_eq!(runs("backspace"), Some("glint::BackOrUp"));
         assert_eq!(runs("ctrl-v"), Some("glint::Paste"));
         assert_eq!(runs("ctrl-shift-z"), Some("glint::Redo"));
+        assert_eq!(runs("alt-enter"), Some("glint::Properties"));
         assert_eq!(runs("ctrl-c"), None);
         cx.update(|cx| testing::choose_keys(cx, r#"{"BackOrUp":["F9"],"Delete":[],"Undo":["Delete","Ctrl+Z"]}"#));
         assert_eq!(runs("backspace"), None);

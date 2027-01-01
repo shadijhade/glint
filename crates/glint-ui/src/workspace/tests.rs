@@ -2626,6 +2626,12 @@ fn after_a_click_in_the_sidebar_the_keys_act_on_the_folder_it_opened(cx: &mut Te
         settle(&mut visual);
         assert_eq!(disk.names("C:\\Downloads"), there, "{key}");
     }
+    // The test's window isn't a real one that Properties could lie over, and a notice says that they couldn't be shown.
+    let notices = |visual: &mut VisualTestContext| visual.update(|window, cx| window.notifications(cx).len());
+    let before = notices(&mut visual);
+    testing::press(&mut visual, "alt-enter");
+    settle(&mut visual);
+    assert_eq!(notices(&mut visual), before + 1);
     testing::press(&mut visual, "backspace");
     settle(&mut visual);
     assert_eq!(place_shown(&mut visual).0, "C:\\Work");
