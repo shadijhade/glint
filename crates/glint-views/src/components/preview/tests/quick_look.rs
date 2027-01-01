@@ -65,7 +65,7 @@ impl Env {
     }
 
     /// Presses a key in Quick Look, and says which item is in it then; none once it is closed.
-    fn after(&mut self, key: &str) -> Option<String> {
+    pub(super) fn after(&mut self, key: &str) -> Option<String> {
         self.press(key);
         self.settle();
         self.looked_at()

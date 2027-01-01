@@ -135,6 +135,11 @@ impl Previewer for PluginPreview {
         let shown = self.showing.read(cx).page(cx).cloned();
         shown.is_some_and(|shown| shown.update(cx, |shown, cx| shown.scroll(page, cx)))
     }
+
+    fn passes_on(&self, key: &Keystroke, window: &Window, cx: &App) -> bool {
+        let shown = self.showing.read(cx).page(cx);
+        shown.is_some_and(|shown| shown.read(cx).passes_on(key, window, cx))
+    }
 }
 
 impl Render for PluginPreview {

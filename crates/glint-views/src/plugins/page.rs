@@ -16,6 +16,7 @@ use crate::actions::ShowItemMenu;
 use crate::clipboard::{copy_text, not_copied};
 use crate::components::cursor::asks_for_menu;
 use crate::components::file_grid::thumbnail;
+use crate::dialogs::typing;
 use crate::explorer::{NavOptions, TabId, try_explorer};
 use crate::kit::page_scroll;
 use crate::kit::prelude::*;
@@ -27,6 +28,7 @@ use glint_model::location::Location;
 use glint_model::plugins::Plugin;
 use glint_model::plugins::page::{self, Block, ButtonKind, By, Progress, What};
 use glint_model::plugins::wire::Press;
+use gpui_kit::base::GlobalState;
 use keys::Typed;
 use lists::{Away, Came};
 use looks::{Looks, Options};
@@ -956,6 +958,16 @@ impl PluginPage {
             cx.stop_propagation();
             cx.notify();
         }
+    }
+
+    /// Whether the keyboard is on the page and `key`, an arrow, Home or End that nothing on it took, is for what the page is
+    /// in. In a box only Up and Down are: the others stay there at the ends of its text too. A list of choices that is open
+    /// keeps them all.
+    pub(crate) fn passes_on(&self, key: &Keystroke, window: &Window, cx: &App) -> bool {
+        let is_up_or_down = matches!(key.key.as_str(), "up" | "down");
+        self.body.contains_focused(window, cx)
+            && !GlobalState::is_in_deferred_context(cx)
+            && (is_up_or_down || !typing(window))
     }
 
     /// Escape where the page is a part of the window, and has no button for it: it ends something, or else has the field or

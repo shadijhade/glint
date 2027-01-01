@@ -6,6 +6,10 @@
 //! text, and a space is typed. Escape hands the keyboard back to the box, clearing the text box it leaves; from the box
 //! itself it closes it.
 //!
+//! A plugin's page has the keyboard after a press anywhere on it, and that is no wish to stay on the file. So the arrows,
+//! Home and End go through the list from there too, where nothing on the page has a use for them
+//! ([`EntryView::passes_on`]).
+//!
 //! Space closes the box as it is let go of. The Space that opened the box does so too, unless it was a quick tap: held,
 //! it shows the item for only as long. So do the keys that a person gave Quick Look in its place or beside it.
 //!
@@ -96,6 +100,28 @@ pub enum Step {
 }
 
 impl Step {
+    /// The one that `keys` ask for. An arrow to the side points the way the text runs: the next item is on the left in
+    /// Arabic.
+    pub(super) fn of(keys: &Keystroke) -> Option<Self> {
+        if keys.modifiers.modified() {
+            return None;
+        }
+        let (before, after) = if i18n::is_rtl() {
+            ("right", "left")
+        } else {
+            ("left", "right")
+        };
+        Some(match keys.key.as_str() {
+            "up" => Step::Previous,
+            "down" => Step::Next,
+            "home" => Step::First,
+            "end" => Step::Last,
+            key if key == before => Step::Previous,
+            key if key == after => Step::Next,
+            _ => return None,
+        })
+    }
+
     /// The row it leads to from `position`. None before the first one, and one that isn't there after the last.
     #[must_use]
     pub(super) fn from(self, position: Position) -> Option<usize> {
@@ -443,13 +469,12 @@ impl Look {
 
     /// A key that asks for another item of the list.
     fn steps<A: Action>(step: Step, cx: &Context<Self>) -> impl Fn(&A, &mut Window, &mut App) + 'static {
-        Self::own(
-            move |this, _, cx| {
-                this.place.step(false);
-                this.go_on(step, cx);
-            },
-            cx,
-        )
+        Self::own(move |this, _, cx| this.step_by_key(step, cx), cx)
+    }
+
+    fn step_by_key(&mut self, step: Step, cx: &mut Context<Self>) {
+        self.place.step(false);
+        self.go_on(step, cx);
     }
 
     /// Enter: opens the item, as its button does.
@@ -474,7 +499,8 @@ impl Look {
     }
 
     /// Keys that nothing inside took. Those that a text box has a use for, such as Space and Delete, are the box's own;
-    /// Page Down and Page Up scroll the preview from its buttons too.
+    /// Page Down and Page Up scroll the preview from its buttons too, and the arrows, Home and End go on from a plugin's
+    /// page.
     fn on_key_down(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
         let own = self.has_keys(window, cx);
         let closes = closes(&event.keystroke);
@@ -525,6 +551,13 @@ impl Look {
             if view.update(cx, |view, cx| view.zoom_with(command, cx)) {
                 cx.stop_propagation();
             }
+            return;
+        }
+        if let Some(step) = Step::of(&event.keystroke)
+            && self.view(cx).read(cx).passes_on(&event.keystroke, window, cx)
+        {
+            self.step_by_key(step, cx);
+            cx.stop_propagation();
             return;
         }
         if let Some(page) = Page::of(&event.keystroke) {
@@ -655,5 +688,30 @@ impl Render for Look {
             .children(self.among(cx).map(|position| self.step_buttons(position, cx)))
             .child(self.place.measured(cx.entity_id()))
             .child(following(dragged, Self::drag, Self::let_go, cx))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Step;
+    use crate::testing;
+    use gpui_kit::Keystroke;
+
+    fn of(keys: &'static str) -> Option<Step> {
+        Step::of(&Keystroke::parse(keys).expect("keys"))
+    }
+
+    #[test]
+    fn a_key_asks_for_the_item_that_it_points_at() {
+        let _guard = testing::lock();
+        let usual = ["left", "right", "up", "down", "home", "end"].map(of);
+        testing::set_rtl(true);
+        let mirrored = ["right", "left", "up", "down", "home", "end"].map(of);
+        testing::set_rtl(false);
+        let (previous, next) = (Some(Step::Previous), Some(Step::Next));
+        let steps = [previous, next, previous, next, Some(Step::First), Some(Step::Last)];
+        assert_eq!((usual, mirrored), (steps, steps));
+        let others = ["ctrl-right", "shift-home", "alt-up", "pagedown", "space", "a"].map(of);
+        assert_eq!(others, [None; 6]);
     }
 }

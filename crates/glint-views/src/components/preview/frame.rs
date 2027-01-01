@@ -645,6 +645,14 @@ impl EntryView {
         self.is_on_file(window, cx) || self.built.previewer.leaves_keys(window, cx)
     }
 
+    /// Whether the previewer, or the plugin's page over it, has the keyboard and passes `key` on to Quick Look.
+    #[must_use]
+    pub fn passes_on(&self, key: &Keystroke, window: &Window, cx: &App) -> bool {
+        let over = self.overlay.as_ref();
+        over.is_some_and(|overlay| overlay.view.read(cx).passes_on(key, window, cx))
+            || self.built.previewer.passes_on(key, window, cx)
+    }
+
     /// Builds the previewer again when something else is called for than what is on screen.
     fn rebuild(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let key = self.deciding.key(&self.entry, cx);

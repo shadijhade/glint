@@ -10,7 +10,6 @@ use crate::components::preview::look::{self, Step};
 use crate::components::preview::toolbar::tool_button;
 use crate::components::preview::walk::{self, Walk};
 use crate::explorer::{self, Explorer};
-use crate::i18n;
 use crate::kit::prelude::*;
 use crate::{t, theme};
 use std::path::PathBuf;
@@ -168,11 +167,6 @@ impl EntryView {
             return false;
         }
         let keystroke = &event.keystroke;
-        let (before, after) = if i18n::is_rtl() {
-            ("right", "left")
-        } else {
-            ("left", "right")
-        };
         let step = match keystroke.key.as_str() {
             // One press is one copy, and opens it once, however long the key is held.
             _ if look::copies(keystroke) => {
@@ -188,20 +182,16 @@ impl EntryView {
                 }
                 None
             }
-            _ if keystroke.modifiers.modified() => return false,
-            "enter" => {
+            "enter" if !keystroke.modifiers.modified() => {
                 if !event.is_held {
                     self.open(cx);
                 }
                 None
             }
-            "up" => Some(Step::Previous),
-            "down" => Some(Step::Next),
-            "home" => Some(Step::First),
-            "end" => Some(Step::Last),
-            key if key == before => Some(Step::Previous),
-            key if key == after => Some(Step::Next),
-            _ => return false,
+            _ => match Step::of(keystroke) {
+                Some(step) => Some(step),
+                None => return false,
+            },
         };
         if let (Some(step), Some(walked)) = (step, &self.walked) {
             walked.walk.update(cx, |walk, cx| walk.step(step, cx));

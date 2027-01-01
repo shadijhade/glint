@@ -119,6 +119,12 @@ pub trait Previewer: Render {
         false
     }
 
+    /// Whether it has the keyboard and passes `key` on, one of those that Quick Look goes through its list with, once
+    /// nothing in it took that. Most keep it: in a tree, Up on the first row leads to no other file.
+    fn passes_on(&self, _key: &Keystroke, _window: &Window, _cx: &App) -> bool {
+        false
+    }
+
     /// What there is to copy in it now, if it is something to copy from.
     fn copyable(&self, _window: &Window, _cx: &App) -> Option<Copyable> {
         None
@@ -184,6 +190,7 @@ trait Erased {
     fn seek_by(&self, seconds: f64, cx: &mut App) -> bool;
     fn zoom_with(&self, command: ZoomCommand, cx: &mut App) -> bool;
     fn leaves_keys(&self, window: &Window, cx: &App) -> bool;
+    fn passes_on(&self, key: &Keystroke, window: &Window, cx: &App) -> bool;
     fn copyable(&self, window: &Window, cx: &App) -> Option<Copyable>;
     fn copy_unread(&self, window: &mut Window, cx: &mut App);
     fn select_all(&self, window: &mut Window, cx: &mut App);
@@ -234,6 +241,10 @@ impl<V: Previewer> Erased for Entity<V> {
 
     fn leaves_keys(&self, window: &Window, cx: &App) -> bool {
         self.read(cx).leaves_keys(window, cx)
+    }
+
+    fn passes_on(&self, key: &Keystroke, window: &Window, cx: &App) -> bool {
+        self.read(cx).passes_on(key, window, cx)
     }
 
     fn copyable(&self, window: &Window, cx: &App) -> Option<Copyable> {
@@ -389,6 +400,12 @@ impl AnyPreviewer {
     #[must_use]
     pub fn leaves_keys(&self, window: &Window, cx: &App) -> bool {
         self.0.leaves_keys(window, cx)
+    }
+
+    /// [`Previewer::passes_on`].
+    #[must_use]
+    pub fn passes_on(&self, key: &Keystroke, window: &Window, cx: &App) -> bool {
+        self.0.passes_on(key, window, cx)
     }
 
     /// [`Previewer::copyable`].

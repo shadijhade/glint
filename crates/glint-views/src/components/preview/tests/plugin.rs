@@ -261,6 +261,13 @@ fn the_keys_of_the_pane_reach_a_plugins_page(cx: &mut TestAppContext) {
     assert!(!passes_on(&mut env.visual, "escape"));
     assert_eq!(has_keyboard(&mut env), Some(false));
     assert!(passes_on(&mut env.visual, "escape"), "nothing on the page needs it");
+    for key in STEPS {
+        assert!(
+            passes_on(&mut env.visual, key),
+            "{key} leads to another file in Quick Look alone"
+        );
+    }
+    assert_eq!(env.header().as_deref(), Some("rows.parquet"));
     // From where the keyboard is, once a button has the key.
     let button = r#"{"buttons": [{"label": "Back", "press": "back", "keys": "Escape"}]}"#;
     code.shows(&format!("[{fields}, {table}, {button}]"), &mut env.visual);
@@ -388,4 +395,188 @@ fn quick_look_toggles_the_plugin_overlay_with_i(cx: &mut TestAppContext) {
     env.press("i");
     env.settle();
     assert!(!env.has_id("quick-look-overlay-card"));
+}
+
+/// The keys that Quick Look goes through the files with.
+const STEPS: [&str; 6] = ["left", "right", "up", "down", "home", "end"];
+
+/// Quick Look on the first of five files, of which a plugin shows the third one.
+fn look_at_five(cx: &mut TestAppContext) -> (Env, Arc<Plugins>) {
+    let (mut env, plugins) = env_with(cx, true);
+    env.open_folder("five", |dir| {
+        ["a.txt", "b.txt", "c.parquet", "d.txt", "e.txt"]
+            .map(|name| file(dir, name, 10, 1))
+            .to_vec()
+    });
+    env.select("a.txt");
+    env.look();
+    (env, plugins)
+}
+
+/// Goes to the third file, of which the plugin shows this `page`.
+fn goes_to_page(env: &mut Env, plugins: &Arc<Plugins>, page: &str) {
+    let code = begins(env, plugins, "c.parquet");
+    code.shows_with(page, &[255; 32], &mut env.visual);
+    code.says(Says::Done, &mut env.visual);
+    env.settle();
+}
+
+/// Goes with Tab to the first thing on the page.
+fn tabs_onto_page(env: &mut Env) {
+    env.until("the keyboard is on the page", |env| {
+        env.press("tab");
+        env.visual.update(|window, cx| {
+            window.render_frame(cx);
+            window.context_stack().iter().any(|part| part.contains("PluginPage"))
+        })
+    });
+}
+
+/// A field called `name` with so many choices that they are in a list which opens.
+fn choices(name: &str, count: usize) -> String {
+    let each: Vec<String> = (1..=count).map(|n| format!(r#""{name} {n}""#)).collect();
+    format!(
+        r#"{{"id": "{name}", "kind": "choice", "value": "{name} 2", "of": [{}]}}"#,
+        each.join(",")
+    )
+}
+
+/// What is in this picture can be dragged.
+const MAP: &str = r#"{"picture": {"bytes": [0, 32], "width": 4, "height": 2, "drag": "drag"}}"#;
+
+/// Issue 14 of glint-plugins: a press on the page gives it the keyboard, and is no wish to stay on the file.
+#[gpui_kit::test]
+fn quick_look_goes_on_from_a_plugins_page_that_was_pressed(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (mut env, plugins) = look_at_five(cx);
+    for (key, leads_to) in [("right", "d.txt"), ("home", "a.txt")] {
+        goes_to_page(&mut env, &plugins, WORDS);
+        env.click("plugin-page");
+        let page = testing::by_id(&mut env.visual, "plugin-page");
+        assert_eq!(page.focused(), Some(true));
+        assert_eq!(env.after(key).as_deref(), Some(leads_to), "{key}");
+    }
+    assert_eq!(env.after("escape"), None, "the box has the keyboard again");
+}
+
+#[gpui_kit::test]
+fn what_has_no_use_for_a_key_on_a_plugins_page_leaves_it_to_quick_look(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (mut env, plugins) = look_at_five(cx);
+    let tabs = r#"{"tabs": {"open": 0, "each": [{"label": "One"}, {"label": "Two"}], "change": "tab"}}"#;
+    let switch = r#"{"form": [{"id": "f", "kind": "switch", "value": true}]}"#;
+    let line = r#"{"form": [{"id": "f", "kind": "text", "value": "ab"}]}"#;
+    let list = format!(r#"{{"form": [{}]}}"#, choices("Few", 8));
+    for (page, key, leads_to) in [
+        (switch, "right", "d.txt"),
+        (tabs, "left", "b.txt"),
+        (&list, "home", "a.txt"),
+        (MAP, "end", "e.txt"),
+        // There is nothing above or below a line of text.
+        (line, "up", "b.txt"),
+        (line, "down", "d.txt"),
+    ] {
+        goes_to_page(&mut env, &plugins, page);
+        tabs_onto_page(&mut env);
+        assert_eq!(env.after(key).as_deref(), Some(leads_to), "{key} on {page}");
+    }
+}
+
+#[gpui_kit::test]
+fn what_has_a_use_for_a_key_on_a_plugins_page_keeps_it(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (mut env, plugins) = look_at_five(cx);
+    let page = format!(
+        r#"[{{"form": [
+            {{"id": "size", "kind": "slider", "value": 50, "min": 0, "max": 100}},
+            {{"id": "line", "kind": "text", "value": "ab"}},
+            {}, {}
+        ]}},
+        {{"tiles": {{"each": [{{"title": "1"}}, {{"title": "2"}}], "open": "look"}}}},
+        {MAP},
+        {{"table": {{"columns": ["Name"], "rows": [["One"], ["Two"]]}}}},
+        {{"form": [{{"id": "lines", "kind": "text", "lines": 3, "value": "a\nb"}}]}}]"#,
+        choices("Few", 8),
+        choices("Many", 20)
+    );
+    goes_to_page(&mut env, &plugins, &page);
+    tabs_onto_page(&mut env);
+    let list = ["down", "left", "right", "home", "end", "up", "down", "escape"];
+    for (role, keys) in [
+        (Role::Slider, STEPS.as_slice()),
+        // At the ends of its text too.
+        (Role::TextInput, &["home", "left", "end", "right"]),
+        // The first key opens it, and the last one closes it. The longer one has a box to find a choice in.
+        (Role::ComboBox, &list),
+        (Role::ComboBox, &list),
+        (Role::ListBox, &STEPS),
+        (Role::Image, &["left", "right", "up", "down"]),
+        (Role::Grid, &STEPS),
+        (
+            Role::MultilineTextInput,
+            &["up", "home", "left", "down", "end", "right"],
+        ),
+    ] {
+        let has_keyboard = env.visual.update(|window, cx| {
+            window.render_frame(cx);
+            let each = window.find_all_by_role(role);
+            each.iter().any(ElementSnapshot::has_keyboard)
+        });
+        // A picture doesn't tell that it has the keyboard. What comes after it does.
+        assert!(has_keyboard || role == Role::Image, "{role:?}");
+        for key in keys {
+            assert_eq!(env.after(key).as_deref(), Some("c.parquet"), "{key} on {role:?}");
+        }
+        env.press("tab");
+    }
+}
+
+#[gpui_kit::test]
+fn the_other_keys_of_quick_look_do_on_a_plugins_page_what_they_did(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (mut env, plugins) = look_at_five(cx);
+    let rows: Vec<String> = (0..300).map(|n| format!(r#"["{n}"]"#)).collect();
+    let page = format!(
+        r#"[{{"note": "Above the rows"}}, {{"table": {{"columns": ["Name"], "rows": [{}]}}}}]"#,
+        rows.join(",")
+    );
+    goes_to_page(&mut env, &plugins, &page);
+    let note = env.element("Above the rows").bounds().center();
+    env.visual.simulate_click(note, Modifiers::default());
+    for key in ["enter", "space"] {
+        assert!(passes_on(&mut env.visual, key), "{key}");
+        assert_eq!(env.looked_at().as_deref(), Some("c.parquet"), "{key}");
+    }
+    for key in ["pagedown", "pagedown", "pageup"] {
+        env.press(key);
+    }
+    let looked = env.looked();
+    let mut goes_up = || looked.update(&mut env.visual, |view, cx| view.page(Page::Up, cx));
+    assert!(goes_up(), "two pages down and one up");
+    assert!(!goes_up());
+    let on = env.after("escape");
+    assert_eq!(on.as_deref(), Some("c.parquet"), "it gives the keyboard to the box");
+    env.press("escape");
+    assert!(!env.dialog_open());
+}
+
+/// The page over a picture or a video is a plugin's too.
+#[gpui_kit::test]
+fn quick_look_goes_on_from_a_plugins_page_over_a_picture(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (mut env, plugins) = env_with(cx, true);
+    let photo = bmp(4, 2, [1, 2, 3]);
+    env.open_files("photos", &[("a.bmp", &photo), ("b.txt", b"text")]);
+    env.select("a.bmp");
+    env.look();
+    env.press("i");
+    env.until("its code begins", |_| !lock(&plugins.codes).is_empty());
+    // The pane under it has such a page as well.
+    let codes = lock(&plugins.codes).clone();
+    for code in codes {
+        code.shows(WORDS, &mut env.visual);
+    }
+    env.settle();
+    env.click_in_look("plugin-page");
+    assert_eq!(env.after("right").as_deref(), Some("b.txt"));
 }
