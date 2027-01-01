@@ -356,15 +356,15 @@ mod tests {
         windows.ancestors().last().expect("a root").to_path_buf()
     }
 
+    /// What Windows says of its own disk is up to the PC. It can run from a USB disk, and it expects one in the PC to leave
+    /// where the port can do that, as many mainboards and virtual PCs say of all their ports.
     #[test]
-    fn a_disk_in_the_pc_isnt_one_to_take_out() {
+    fn a_disk_that_is_expected_to_stay_isnt_one_to_take_out() {
         let root = system_root();
         let number = number(&root).expect("Windows' own disk has a number");
         let connection = connection(&root).expect("how it is connected");
-        // A PC can run Windows from a USB disk, and a virtual one from a disk of the host's.
-        if connection.bus == Bus::Other {
-            assert!(!connection.leaves, "{connection:?}");
-            let disk = disk_device(number).expect("its device");
+        let disk = disk_device(number).expect("its device");
+        if connection.bus == Bus::Other && !connection.leaves {
             assert!(device_to_take_out(disk).is_err(), "nothing of it can be taken out");
         }
         assert!(super::number(Path::new("glint-no-such-root")).is_err());
