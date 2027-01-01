@@ -357,6 +357,7 @@ mod tests {
             Language::Pl,
             Language::PtBr,
             Language::He,
+            Language::Vi,
         ] {
             let said = speaking(language, || brief(&entry));
             let place = said.place.expect("it is in a folder");
@@ -429,6 +430,7 @@ mod tests {
             Language::Pl,
             Language::PtBr,
             Language::He,
+            Language::Vi,
         ] {
             let rows = speaking(language, || rows(&photo, Some(&media), false));
             let keys: Vec<_> = rows.iter().map(|row| row.key).collect();
@@ -478,11 +480,12 @@ mod tests {
             Language::Pl,
             Language::PtBr,
             Language::He,
+            Language::Vi,
         ] {
             for label in labels {
-                // German writes these two as English does, and Polish writes "Album" the same way.
+                // German writes these two as English does, and Polish and Vietnamese write "Album" the same way.
                 let same = (language == Language::De && matches!(label, "Album" | "Genre"))
-                    || (language == Language::Pl && label == "Album");
+                    || (matches!(language, Language::Pl | Language::Vi) && label == "Album");
                 assert!(
                     same || translate(language, label) != label,
                     "{language:?} has no translation of {label:?}"

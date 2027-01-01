@@ -354,7 +354,7 @@ pub const SEARCH: &[Entry] = &[
         Page::Appearance,
         glint_model::english!("Interface language"),
         "translation locale speak words english german deutsch spanish español polish polski portuguese português brasil \
-         turkish türkçe russian русский hebrew עברית arabic العربية chinese 简体中文 中文",
+         turkish türkçe russian русский hebrew עברית arabic العربية vietnamese tiếng việt chinese 简体中文 中文",
     ),
     entry(
         Page::Appearance,

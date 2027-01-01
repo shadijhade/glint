@@ -564,7 +564,7 @@ mod tests {
         let one = Subject::One("report.docx".into());
         assert_eq!(compress_title(&one), "Compress “report.docx” with a password");
         assert_eq!(compress_title(&Subject::Many(3)), "Compress 3 items with a password");
-        // Spanish and Portuguese quote a name as English does, so nothing could be told from them here.
+        // Spanish, Portuguese and Vietnamese quote a name as English does, so nothing could be told from them here.
         for language in [
             Language::De,
             Language::Ar,

@@ -14,10 +14,11 @@ Glint's interface is written in English, and each language's translation is a ge
 | `pl.po` | Polish, translated by uxandai ([#30](https://github.com/shadijhade/glint/issues/30)) |
 | `pt-BR.po` | Portuguese (Brazil), translated by PortgasDev ([#30](https://github.com/shadijhade/glint/issues/30)) |
 | `he.po` | Hebrew, written right to left as Arabic is, translated by Amlaach ([#65](https://github.com/shadijhade/glint/issues/65)) |
+| `vi.po` | Vietnamese, asked for by congcaoca ([#68](https://github.com/shadijhade/glint/issues/68)) |
 
 Glint shows a language when Windows' display language is that language, or when it's chosen in **Settings →
 Appearance → Interface language**. Any text a catalog hasn't translated yet shows in English, so a catalog can be
-finished a piece at a time. The German, Arabic and Russian catalogs are
+finished a piece at a time. The German, Arabic, Russian and Vietnamese catalogs are
 complete first drafts: corrections from people who speak them are welcome. The installer, the Microsoft Store page
 and the website are in English only.
 
@@ -155,7 +156,7 @@ and the website are in English only.
   where it's written. Run `node scripts/i18n.mjs update` before a release so the catalogs carry the new texts.
 - `GLINT_LANGUAGE=qps-ploc` shows every text accented, a third longer and in brackets: `[Ďéĺéťé ··]`. A text that
   stays plain skips the catalog. A text that lost its `]` is cut off where a longer language would be.
-- `GLINT_LANGUAGE=en` (or `zh-CN`, `de`, `ar`, `ru`, `es`, `tr`, `pl`, `pt-BR`, `he`) picks a language whatever
+- `GLINT_LANGUAGE=en` (or `zh-CN`, `de`, `ar`, `ru`, `es`, `tr`, `pl`, `pt-BR`, `he`, `vi`) picks a language whatever
   Windows speaks, as long as none is chosen in Settings. The e2e run pins `en`, because its checks find controls by
   their English names.
 - Arabic and Hebrew mirror the window: views lay out with the kit's start/end helpers and ask `i18n::is_rtl()` where

@@ -56,17 +56,20 @@ pub enum Language {
     PtBr = 9,
     /// Hebrew, from locales/he.po: written right to left, with a form for 2.
     He = 10,
+    /// Vietnamese, from locales/vi.po.
+    Vi = 11,
 }
 
 impl Language {
     /// The languages Settings offers: all but the pseudo-language, in the order of their own names ([`Self::own_name`]),
     /// the Latin ones first.
-    pub const OFFERED: [Language; 10] = [
+    pub const OFFERED: [Language; 11] = [
         Language::De,
         Language::En,
         Language::Es,
         Language::Pl,
         Language::PtBr,
+        Language::Vi,
         Language::Tr,
         Language::Ru,
         Language::He,
@@ -89,11 +92,12 @@ impl Language {
             Language::Pl => "Polski",
             Language::PtBr => "Português (Brasil)",
             Language::He => "עברית",
+            Language::Vi => "Tiếng Việt",
         }
     }
 
     /// The language's code, as `GLINT_LANGUAGE` and its catalog's file name have it: "en", "zh-CN", "de", "ar",
-    /// "ru", "es", "tr", "pl", "pt-BR", "he", "qps-ploc".
+    /// "ru", "es", "tr", "pl", "pt-BR", "he", "vi", "qps-ploc".
     #[must_use]
     pub fn code(self) -> &'static str {
         match self {
@@ -108,6 +112,7 @@ impl Language {
             Language::Pl => "pl",
             Language::PtBr => "pt-BR",
             Language::He => "he",
+            Language::Vi => "vi",
         }
     }
 
@@ -121,7 +126,7 @@ impl Language {
     }
 
     /// The language a code names: `GLINT_LANGUAGE`, or one of Windows' language names. English for "en" and "en-…",
-    /// Turkish for "tr" and "tr-…", Brazilian Portuguese for "pt" and "pt-BR",
+    /// Turkish for "tr" and "tr-…", Vietnamese for "vi" and "vi-…", Brazilian Portuguese for "pt" and "pt-BR",
     /// German for "de" and "de-…" (Germany, Austria, Switzerland…), Arabic for "ar" and "ar-…", Russian for "ru" and
     /// "ru-…", Spanish for "es" and "es-…" (Spain, Mexico, Argentina…), Polish for "pl" and "pl-…", Hebrew for "he"
     /// and "he-…"; Chinese (Simplified) for "zh", "zh-CN", "zh-SG", "zh-Hans-…" and any other Chinese but these:
@@ -141,6 +146,7 @@ impl Language {
             "pl" => Some(Language::Pl),
             "pt" if matches!(parts.next(), None | Some("br")) => Some(Language::PtBr),
             "he" => Some(Language::He),
+            "vi" => Some(Language::Vi),
             "qps" if code == "qps-ploc" => Some(Language::Pseudo),
             "zh" => {
                 let rest: Vec<&str> = parts.collect();
@@ -218,6 +224,7 @@ fn from_byte(byte: u8) -> Language {
         8 => Language::Pl,
         9 => Language::PtBr,
         10 => Language::He,
+        11 => Language::Vi,
         _ => Language::En,
     }
 }
@@ -241,7 +248,8 @@ pub fn is_rtl(language: Language) -> bool {
         | Language::Es
         | Language::Tr
         | Language::Pl
-        | Language::PtBr => false,
+        | Language::PtBr
+        | Language::Vi => false,
     }
 }
 
@@ -286,7 +294,8 @@ pub fn count_form(language: Language, n: usize) -> Option<&'static str> {
         | Language::De
         | Language::Es
         | Language::Tr
-        | Language::PtBr => None,
+        | Language::PtBr
+        | Language::Vi => None,
     }
 }
 
@@ -344,6 +353,7 @@ fn catalog(language: Language) -> &'static [(&'static str, &'static str)] {
         Language::Pl => catalogs::PL,
         Language::PtBr => catalogs::PT_BR,
         Language::He => catalogs::HE,
+        Language::Vi => catalogs::VI,
     }
 }
 
@@ -1147,6 +1157,7 @@ mod tests {
         assert_eq!(language_of(&["pt-PT", "en-US"]), Language::En);
         assert_eq!(language_of(&["he-IL", "en-US"]), Language::He);
         assert_eq!(language_of(&["he"]), Language::He);
+        assert_eq!(language_of(&["vi-VN", "en-US"]), Language::Vi);
         assert_eq!(language_of(&["zh-SG"]), Language::ZhHans);
         // Traditional Chinese has no catalog: English, not Simplified, unless Simplified comes next.
         assert_eq!(language_of(&["zh-TW"]), Language::En);
@@ -1169,17 +1180,18 @@ mod tests {
         assert_eq!(left_out, [&Language::Pseudo]);
         let names = Language::OFFERED.map(Language::own_name);
         assert_eq!(
-            names[..6],
+            names[..7],
             [
                 "Deutsch",
                 "English",
                 "Español",
                 "Polski",
                 "Português (Brasil)",
+                "Tiếng Việt",
                 "Türkçe"
             ]
         );
-        assert_eq!(names[6..], ["Русский", "עברית", "العربية", "简体中文"]);
+        assert_eq!(names[7..], ["Русский", "עברית", "العربية", "简体中文"]);
         for language in Language::OFFERED {
             assert_eq!(language.own_name().contains(is_rtl_letter), is_rtl(language));
         }
@@ -1199,6 +1211,7 @@ mod tests {
             Language::Pl,
             Language::PtBr,
             Language::He,
+            Language::Vi,
         ] {
             assert_eq!(Language::from_code(language.code()), Some(language));
             // The language in use is kept as one byte: each must come back as itself.
@@ -1214,6 +1227,7 @@ mod tests {
         assert_eq!(Language::from_code("es-MX"), Some(Language::Es));
         assert_eq!(Language::from_code("pl-PL"), Some(Language::Pl));
         assert_eq!(Language::from_code("he-IL"), Some(Language::He));
+        assert_eq!(Language::from_code("vi-VN"), Some(Language::Vi));
         assert_eq!(Language::from_code("zh-MO"), None);
         assert_eq!(Language::from_code("qps"), None);
         assert_eq!(Language::from_code(""), None);
@@ -1224,6 +1238,7 @@ mod tests {
         assert!(!is_rtl(Language::Tr));
         assert!(!is_rtl(Language::Pl));
         assert!(!is_rtl(Language::PtBr));
+        assert!(!is_rtl(Language::Vi));
         assert!(is_rtl(Language::Ar));
         assert!(is_rtl(Language::He));
     }
@@ -1323,6 +1338,7 @@ mod tests {
             catalogs::PL,
             catalogs::PT_BR,
             catalogs::HE,
+            catalogs::VI,
         ] {
             for pair in catalog.windows(2) {
                 assert!(pair[0].0 < pair[1].0, "{:?} comes before {:?}", pair[0].0, pair[1].0);
