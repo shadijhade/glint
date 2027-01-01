@@ -9,6 +9,7 @@ use crate::plugins::reads_svgs;
 use crate::plugins::settles::SETTLES;
 use glint_core::plugins::{Event as Says, Stopped};
 use glint_kit::testing::passes_on;
+use glint_model::plugins::page::By;
 use glint_model::plugins::wire::Spot;
 use glint_model::plugins::{Agreed, Plugin};
 use glint_model::store::AppState;
@@ -596,6 +597,23 @@ fn a_plugins_page_that_is_higher_than_quick_look_scrolls_in_it(cx: &mut TestAppC
     }
     env.click("quick-look-maximize");
     is_in_sight(&mut env);
+}
+
+/// Ctrl and an arrow go on in what plays, and nothing does here.
+#[gpui_kit::test]
+fn ctrl_and_an_arrow_move_a_plugins_picture_aside_in_quick_look(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (mut env, plugins) = look_at_five(cx);
+    let map = r#"{"picture": {"bytes": [0, 32], "width": 4, "height": 2, "pan": "pan"}}"#;
+    goes_to_page(&mut env, &plugins, map);
+    tabs_onto_page(&mut env);
+    for (key, by) in [("ctrl-right", By::Pan(0.05, 0.)), ("ctrl-left", By::Pan(-0.05, 0.))] {
+        assert_eq!(env.after(key).as_deref(), Some("c.parquet"), "{key}");
+        let code = plugins.code();
+        assert_eq!(code.pressed().last().map(String::as_str), Some("pan"), "{key}");
+        assert_eq!(code.last().by, Some(by), "{key}");
+        code.ends(Ok(()), &mut env.visual);
+    }
 }
 
 /// The page over a picture or a video is a plugin's too.

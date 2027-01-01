@@ -494,13 +494,17 @@ impl Look {
     }
 
     /// Ctrl and an arrow: on in what plays, or back, by as much as the arrows do in the player itself. Time goes to the
-    /// left where text does.
+    /// left where text does. Where nothing plays the key goes on to what has the keyboard, as a plugin's picture that it
+    /// moves aside.
     fn seek(&mut self, to_the_right: bool, cx: &mut Context<Self>) {
         let on = to_the_right != i18n::is_rtl();
         let view = self.view(cx).clone();
-        view.update(cx, |view, cx| {
+        let plays = view.update(cx, |view, cx| {
             view.seek_by(if on { SEEK_SMALL } else { -SEEK_SMALL }, cx)
         });
+        if !plays {
+            cx.propagate();
+        }
     }
 
     /// Keys that nothing inside took. Those that a text box has a use for, such as Space and Delete, are the box's own;
