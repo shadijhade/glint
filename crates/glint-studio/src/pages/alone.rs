@@ -6,7 +6,7 @@ use super::work::{How, Work, sides_of};
 use crate::making::mix::{Mix, Which, blended};
 use crate::making::theme::{PARTS, Part, Theme, is_alike_in};
 use crate::sdk::fault::Done;
-use crate::sdk::page::TilesOf;
+use crate::sdk::page::ListOf;
 use crate::t;
 
 /// What stands before the entry for a part.
@@ -55,11 +55,11 @@ pub async fn takes(work: &Work, theme: &Theme, parts: &[Part], label: String) ->
 /// `tiles` with the entries for a list of looks: each part that the one that is on has otherwise. `after` is called
 /// once it has it.
 pub fn alone<Of: Clone + 'static>(
-    tiles: TilesOf<Of>,
+    tiles: ListOf<Of>,
     work: &Work,
     look_of: impl Fn(&Of) -> &Theme + Clone + 'static,
     after: impl Fn() + Clone + 'static,
-) -> TilesOf<Of> {
+) -> ListOf<Of> {
     PARTS.into_iter().fold(tiles, |tiles, part| {
         let (theirs, now) = (look_of.clone(), work.theme());
         let press = {

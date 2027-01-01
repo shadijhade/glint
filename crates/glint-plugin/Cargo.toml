@@ -1,0 +1,33 @@
+[package]
+name = "glint-plugin"
+description = "The kit of Glint's own plugins that are programs: the conversation with Glint, its pages, files, pictures and words"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[features]
+# For the tests of the plugins: a Glint that plays its side of the conversation (`test`), and reads every page that is
+# shown as Glint itself does, with its own code. The programs are built without it.
+test-support = ["dep:glint-model"]
+
+[dependencies]
+# What the two sides say to each other is JSON. `preserve_order`: a theme's file is written in the order it was read in, and
+# what a test compares as a text is the same in every build.
+serde_json = { workspace = true, features = ["preserve_order"] }
+# Not glint-model, though it has the same messages: it brings every sentence of Glint's in every language into each program,
+# and the regex engine (2.5 MB and not 0.95). Only the stand-in for the tests has it.
+glint-model = { path = "../glint-model", optional = true }
+glint-num = { path = "../glint-num" }
+# The order of names, the letters of Unicode, and this PC's clock.
+glint-win = { path = "../glint-win" }
+# Deflate, as PNG, PDF, ZIP, GZIP and WOFF have it inside. It is the safe one: what it reads can come from anybody, and nothing
+# shuts a program in.
+miniz_oxide = { version = "0.9", default-features = false, features = ["with-alloc"] }
+
+[dev-dependencies]
+glint-model = { path = "../glint-model" }

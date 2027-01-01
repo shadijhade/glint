@@ -32,10 +32,7 @@ pub mod harmony;
 pub mod history;
 pub mod hour;
 pub mod inks;
-pub mod js;
 pub mod kept;
-pub mod letters;
-pub mod math;
 pub mod mix;
 pub mod modes;
 pub mod moments;
@@ -60,6 +57,8 @@ pub mod theme;
 pub mod times;
 pub mod wheel;
 pub mod wholes;
+
+pub use glint_plugin::{js, letters, math};
 
 #[cfg(test)]
 mod tests {
@@ -124,7 +123,7 @@ mod tests {
         }
         assert!(all.len() > 100, "only {} files were found", all.len());
         let mut wrong = Vec::new();
-        for path in all.iter().filter(|path| !path.ends_with("math.rs")) {
+        for path in &all {
             let text = fs::read_to_string(path).unwrap();
             let mut is_tested = path
                 .file_stem()

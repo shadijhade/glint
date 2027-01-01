@@ -111,11 +111,11 @@ Two more things are there for every plugin: `"beside": true` has a page stand be
 
 `crates/glint-studio` has three parts:
 
-- **`sdk`** is a program's side of the conversation with Glint, as `plugin-sdk` is a script's: what a page is made of (`page.rs`), the asks (`looks.rs`, `files.rs`, `store.rs`), and the tools of the person's own agents (`agents.rs`). `sdk/test.rs` stands in for Glint in tests: it has a window with a theme, and presses what is on the page.
+- **`sdk`** is the conversation with Glint, which the Studio shares with the other plugins that are programs (`crates/glint-plugin`, [plugins.md](plugins.md#how-plugins-run)), and the Studio's own words. `sdk/test` is the window with a theme that the tests press in.
 - **`making`** reckons and draws, and asks Glint for nothing: colors and what can be read (`color.rs`, `check.rs`, `moments.rs`), looks from a word, a picture or an hour (`palette.rs`, `photo.rs`, `hour.rs`), the garden, the drawings and patterns, the windows in small that agents and posters show (`poster/`), and what agents are told and can do (`agent/`).
 - **`pages`** has what is shown: a file for each tab and each page over one. A page is made anew from the look after each change, and Glint finds what is different.
 
-A look that comes from a seed is the same on every PC, and has to stay so. That is why `making` has sines, powers and rounding of its own (`math.rs`, `js.rs`), and a test refuses those of the standard library. The Studio was a script before it was a program: `making/gold` has what that script (1.7.0) made of thousands of questions, and the tests compare it bit for bit. What was added since then stands beside it (`pages/added.rs`), and a test puts itself back into that time with `options::before::go_back`.
+A look that comes from a seed is the same on every PC, and has to stay so. That is why it has sines, powers and rounding of its own (`math.rs` and `js.rs` in `crates/glint-plugin`), and a test refuses those of the standard library. The Studio was a script before it was a program: `making/gold` has what that script (1.7.0) made of thousands of questions, and the tests compare it bit for bit. What was added since then stands beside it (`pages/added.rs`), and a test puts itself back into that time with `options::before::go_back`.
 
 ## The gallery
 

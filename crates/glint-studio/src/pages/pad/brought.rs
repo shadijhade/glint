@@ -12,7 +12,6 @@ use crate::sdk::files::{self, Item};
 use crate::sdk::page::{Block, ui};
 use crate::sdk::run;
 use crate::t;
-use serde_json::Value as Json;
 use std::pin::Pin;
 use std::rc::Rc;
 
@@ -57,13 +56,10 @@ async fn to_window(work: &Work, items: &[Item]) -> Done {
 /// Has the page take files: a picture for the pad, and drawings to stick on.
 #[must_use]
 pub fn takes_drawings(work: &Work, desk: &Rc<Desk>) -> Vec<Block> {
-    let sticks = does!([work] |items: Vec<Json>| {
-        let items: Vec<Item> = items.iter().map(Item::read).collect();
-        to_window(&work, &items).await
-    });
-    let draws = does!([desk] |items: Vec<Json>| {
+    let sticks = does!([work] |items: Vec<Item>| { to_window(&work, &items).await });
+    let draws = does!([desk] |items: Vec<Item>| {
         match items.first() {
-            Some(item) => to_pad(&desk, &Item::read(item)).await,
+            Some(item) => to_pad(&desk, item).await,
             None => Ok(()),
         }
     });

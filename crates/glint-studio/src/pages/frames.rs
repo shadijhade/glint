@@ -73,7 +73,7 @@ impl Frames {
             .title(|ready| ready.map_or_else(no_frame, |ready| say(ready.label)))
             .picture(|ready| {
                 let made = ready.map_or_else(|| without(&theme, part, &name), |ready| ready.on(&theme, part, &name));
-                Picture::of_bytes(frame_near(&made, &seen, part).into_bytes()).into()
+                Picture::of_bytes(frame_near(&made, &seen, part).into_bytes())
             })
             .on_change(does!([me] |ticked: Vec<Option<&'static Ready>>| {
                 let Some(ready) = ticked.into_iter().next() else { return Ok(()) };

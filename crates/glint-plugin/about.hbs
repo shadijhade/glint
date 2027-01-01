@@ -1,0 +1,21 @@
+# Rust crates in this plugin
+
+The program of this plugin is built from Glint's own code, which is under the MIT License as Glint is, and from these crates from [crates.io](https://crates.io), each under its own license, whose text follows with the crates it covers.
+
+This file is made by [cargo-about](https://github.com/EmbarkStudios/cargo-about) in the folder with [Glint's code](https://github.com/shadijhade/glint): `.github/MAINTAINING.md` has the command.
+
+| License | Crates |
+| :--- | ---: |
+{{#each overview}}
+| {{{name}}} | {{count}} |
+{{/each}}
+{{#each licenses}}
+
+## {{{name}}}
+
+{{#each used_by}}{{#if @first}}{{else}}, {{/if}}[{{crate.name}} {{crate.version}}]({{#if crate.repository}}{{{crate.repository}}}{{else}}https://crates.io/crates/{{crate.name}}{{/if}}){{/each}}
+
+````text
+{{{text}}}
+````
+{{/each}}

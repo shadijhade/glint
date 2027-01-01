@@ -4,7 +4,7 @@ name: CI
 #
 #   fmt      cargo fmt --check
 #   check     clippy with warnings denied, with and without the tests, and the tests of glint-model, glint-query, glint-num,
-#             glint-win, glint-core, glint-index and glint-studio
+#             glint-win, glint-core, glint-index, glint-plugin and the plugins that are programs
 #   ui-tests  the tests of glint-kit, glint-explorer, glint-views and glint-ui
 #   imports   a release build, then the check that it imports only what Windows 10 1809 has
 #   docs      cargo doc with warnings denied, for every crate
@@ -92,8 +92,8 @@ jobs:
       - name: The index as the fuzz targets build it
         run: cargo rustc -p glint-index --lib --profile check --locked -- --cfg fuzzing -D warnings
 
-      - name: Tests (glint-model, glint-query, glint-num, glint-win, glint-core, glint-index, glint-studio)
-        run: cargo test -p glint-model -p glint-query -p glint-num -p glint-win -p glint-core -p glint-index -p glint-studio --locked --no-fail-fast
+      - name: Tests (glint-model, glint-query, glint-num, glint-win, glint-core, glint-index, glint-plugin and the plugins)
+        run: cargo test -p glint-model -p glint-query -p glint-num -p glint-win -p glint-core -p glint-index -p glint-plugin -p glint-studio --locked --no-fail-fast
 
       # Glint gets the same version for its plugins: ENGINE in crates/glint-core/src/tools.rs.
       - name: Setup Deno

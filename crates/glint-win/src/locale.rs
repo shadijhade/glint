@@ -105,6 +105,20 @@ pub struct Moment {
     pub second: u16,
 }
 
+impl From<&SYSTEMTIME> for Moment {
+    fn from(time: &SYSTEMTIME) -> Self {
+        Self {
+            year: time.wYear,
+            month: time.wMonth,
+            day_of_week: time.wDayOfWeek,
+            day: time.wDay,
+            hour: time.wHour,
+            minute: time.wMinute,
+            second: time.wSecond,
+        }
+    }
+}
+
 impl Moment {
     fn system_time(&self) -> SYSTEMTIME {
         SYSTEMTIME {
@@ -218,6 +232,19 @@ impl Locale {
         })
     }
 
+    /// The picture of the locale's short date: that of its long one without the weekday and with the month's name
+    /// shortened, so en-US has "Oct 3, 2026" and en-GB "3 Oct 2026". If Windows has no long one, "MMM d, yyyy".
+    #[must_use]
+    pub fn short_date_picture(&self) -> DatePicture {
+        let picture = self
+            .setting(Setting::LongDatePicture)
+            .ok()
+            .map(|long| short_picture(&long))
+            .filter(|picture| !picture.is_empty())
+            .unwrap_or_else(|| "MMM d, yyyy".to_owned());
+        DatePicture::new(&picture)
+    }
+
     /// `moment`'s time of day in the locale's own format, as "9:31 PM" in en-US.
     ///
     /// # Errors
@@ -269,6 +296,15 @@ impl Locale {
     /// [`LocaleError::TooLong`] for text longer than Windows takes, and [`LocaleError::Call`] when Windows doesn't
     /// know the locale.
     pub fn compare_base_numeric(&self, a: &str, b: &str) -> Result<Ordering, LocaleError> {
+        self.compare_with(BASE_NUMERIC, a, b)
+    }
+
+    /// How `a` and `b` compare by these `flags`.
+    ///
+    /// # Errors
+    ///
+    /// As [`compare_base_numeric`](Self::compare_base_numeric).
+    fn compare_with(&self, flags: COMPARE_STRING_FLAGS, a: &str, b: &str) -> Result<Ordering, LocaleError> {
         let (a, b): (Vec<u16>, Vec<u16>) = (a.encode_utf16().collect(), b.encode_utf16().collect());
         // The `windows` crate's wrapper passes each length as an i32 and panics past it.
         if i32::try_from(a.len()).is_err() || i32::try_from(b.len()).is_err() {
@@ -276,12 +312,22 @@ impl Locale {
         }
         // SAFETY: both strings go as slices with their lengths, the name is null or a string ending in a zero that
         // `self` keeps alive, and the reserved parameters are null as documented.
-        match unsafe { CompareStringEx(self.name(), BASE_NUMERIC, &a, &b, None, None, None) } {
+        match unsafe { CompareStringEx(self.name(), flags, &a, &b, None, None, None) } {
             CSTR_LESS_THAN => Ok(Ordering::Less),
             CSTR_EQUAL => Ok(Ordering::Equal),
             CSTR_GREATER_THAN => Ok(Ordering::Greater),
             _ => Err(CallError::last("CompareStringEx").into()),
         }
+    }
+
+    /// How `a` and `b` compare as words in a dictionary: by their letters, then by the accents on them, then by their case.
+    /// Every sign counts, and digits are signs too.
+    ///
+    /// # Errors
+    ///
+    /// As [`compare_base_numeric`](Self::compare_base_numeric).
+    pub fn compare(&self, a: &str, b: &str) -> Result<Ordering, LocaleError> {
+        self.compare_with(SORT_STRINGSORT, a, b)
     }
 
     /// What [`compare_base_numeric`](Self::compare_base_numeric) goes by, made once for a text: two texts' keys
@@ -358,6 +404,77 @@ impl Locale {
             _ => Err(CallError::last("LCMapStringEx").into()),
         }
     }
+}
+
+/// Turns a long-date picture ("dddd, MMMM d, yyyy") into the short one ("MMM d, yyyy"). The weekday, a run of
+/// three or more `d`, is removed with its separator, and a full month name (`MMMM`) becomes `MMM`.
+/// Text in single quotes is literal and unchanged.
+fn short_picture(long: &str) -> String {
+    let mut chars: Vec<char> = long.chars().collect();
+    // A pattern letter is a date field. Anything else, including quotes, is a separator or literal text.
+    let is_separator = |c: char| !c.is_alphabetic() && c != '\'';
+    // Weekday: find the first run of d's outside quotes that is three or longer.
+    let mut in_quote = false;
+    let mut weekday = None;
+    let mut i = 0;
+    while i < chars.len() {
+        if chars[i] == '\'' {
+            in_quote = !in_quote;
+        } else if !in_quote && chars[i] == 'd' {
+            let mut end = i;
+            while end < chars.len() && chars[end] == 'd' {
+                end += 1;
+            }
+            if end - i >= 3 {
+                weekday = Some((i, end));
+                break;
+            }
+            i = end;
+            continue;
+        }
+        i += 1;
+    }
+    if let Some((start, end)) = weekday {
+        let mut after = end;
+        while after < chars.len() && is_separator(chars[after]) {
+            after += 1;
+        }
+        if after < chars.len() {
+            chars.drain(start..after);
+            // Between two texts, as in Thai, it leaves their quotation marks side by side, and those say that there is one.
+            if start > 0 && chars[start - 1] == '\'' && chars[start] == '\'' {
+                chars.drain(start - 1..=start);
+            }
+        } else {
+            // The weekday ends the picture: drop the separator before it instead.
+            let mut before = start;
+            while before > 0 && is_separator(chars[before - 1]) {
+                before -= 1;
+            }
+            chars.truncate(before);
+        }
+    }
+    // Month: a run of four or more M's outside quotes becomes MMM.
+    let mut out = String::new();
+    let mut in_quote = false;
+    let mut i = 0;
+    while i < chars.len() {
+        let c = chars[i];
+        if c == '\'' {
+            in_quote = !in_quote;
+        } else if !in_quote && c == 'M' {
+            let mut end = i;
+            while end < chars.len() && chars[end] == 'M' {
+                end += 1;
+            }
+            out.push_str(&"M".repeat((end - i).min(3)));
+            i = end;
+            continue;
+        }
+        out.push(c);
+        i += 1;
+    }
+    out
 }
 
 /// The text a call writes into a buffer: in one on the stack, which holds any date, time or setting in practice, or
@@ -555,6 +672,41 @@ mod tests {
         // Every OEM code page has ASCII as its first half.
         assert_eq!(from_oem(b"plain text"), Some("plain text".into()));
         assert_eq!(from_oem(b""), None);
+    }
+
+    #[test]
+    fn short_pictures_drop_the_weekday_and_shorten_the_month() {
+        assert_eq!(short_picture("dddd, MMMM d, yyyy"), "MMM d, yyyy");
+        assert_eq!(short_picture("dddd, d MMMM yyyy"), "d MMM yyyy");
+        assert_eq!(short_picture("dddd, d. MMMM yyyy"), "d. MMM yyyy");
+        assert_eq!(short_picture("dddd d 'de' MMMM 'de' yyyy"), "d 'de' MMM 'de' yyyy");
+        // The weekday at the end takes the separator before it.
+        assert_eq!(short_picture("d MMMM yyyy, dddd"), "d MMM yyyy");
+        // Quoted text is literal: a quoted "dddd" and "MMMM" stay.
+        assert_eq!(short_picture("'dddd' MMMM d"), "'dddd' MMM d");
+        // Thai has a text before the weekday and one after it, which are one word without it.
+        assert_eq!(short_picture("'วัน'dddd'ที่' d MMMM yyyy"), "'วันที่' d MMM yyyy");
+        assert_eq!(short_picture("yyyy MMM d"), "yyyy MMM d");
+        assert_eq!(short_picture(""), "");
+    }
+
+    #[test]
+    fn words_are_in_the_order_of_a_dictionary() {
+        let locale = Locale::new(Some("en-US"));
+        let mut words = ["Zoo", "a-b", "résumé", "ab", "Resume", "resume", "a b", "10", "9", "A"];
+        words.sort_by(|a, b| locale.compare(a, b).expect("Windows compares"));
+        assert_eq!(
+            words,
+            ["10", "9", "A", "a-b", "a b", "ab", "resume", "Resume", "résumé", "Zoo"]
+        );
+        let when = Moment {
+            year: 2026,
+            month: 10,
+            day: 3,
+            ..Moment::default()
+        };
+        let day = locale.date(&when, &locale.short_date_picture());
+        assert_eq!(day.expect("Windows writes a date"), "Oct 3, 2026");
     }
 
     #[test]

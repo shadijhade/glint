@@ -436,7 +436,7 @@ impl Side for OwnIcons {
             }),
             ui::dropped(
                 t!("Use it as an icon"),
-                does!([me] |items: Vec<Json>| { me.takes(items.iter().map(Item::read).collect()).await }),
+                does!([me] |items: Vec<Item>| { me.takes(items).await }),
             )
             .types(types)
             .into(),

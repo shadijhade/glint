@@ -158,22 +158,6 @@ fn sizes_decide_on_the_exact_value_not_a_false_tie() {
 }
 
 #[test]
-fn short_pictures_drop_the_weekday_and_shorten_the_month() {
-    assert_eq!(short_picture("dddd, MMMM d, yyyy"), "MMM d, yyyy");
-    assert_eq!(short_picture("dddd, d MMMM yyyy"), "d MMM yyyy");
-    assert_eq!(short_picture("dddd, d. MMMM yyyy"), "d. MMM yyyy");
-    assert_eq!(short_picture("dddd d 'de' MMMM 'de' yyyy"), "d 'de' MMM 'de' yyyy");
-    // The weekday at the end takes the separator before it.
-    assert_eq!(short_picture("d MMMM yyyy, dddd"), "d MMM yyyy");
-    // Quoted text is literal: a quoted "dddd" and "MMMM" stay.
-    assert_eq!(short_picture("'dddd' MMMM d"), "'dddd' MMM d");
-    // Thai has a text before the weekday and one after it, which are one word without it.
-    assert_eq!(short_picture("'วัน'dddd'ที่' d MMMM yyyy"), "'วันที่' d MMM yyyy");
-    assert_eq!(short_picture("yyyy MMM d"), "yyyy MMM d");
-    assert_eq!(short_picture(""), "");
-}
-
-#[test]
 fn short_dates_follow_the_locales_order() {
     let noon = noon_oct_14_2026();
     let january = local_ms(2026, 1, 2, 9, 5);

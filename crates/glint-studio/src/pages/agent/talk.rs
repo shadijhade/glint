@@ -7,6 +7,7 @@ use crate::making::letters::trimmed;
 use serde_json::Value as Json;
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
+use std::sync::Arc;
 
 /// The longest that is shown of something that an agent says at once.
 const LONGEST: usize = 3_000;
@@ -121,7 +122,7 @@ pub struct Talk {
     /// What it does just now.
     pub now: RefCell<Option<String>>,
     /// What it has looked at last: a drawing of its own, or the window.
-    pub sees: RefCell<Option<Rc<[u8]>>>,
+    pub sees: RefCell<Option<Arc<[u8]>>>,
     /// Whether it is at work.
     pub is_at_work: Cell<bool>,
     /// Whether nothing more comes of it until the person asks for something.

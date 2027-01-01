@@ -1,7 +1,7 @@
 # Glint: a file explorer for Windows, in Rust on GPUI.
 [workspace]
 resolver = "3"
-members = ["crates/glint-model", "crates/glint-query", "crates/glint-num", "crates/glint-win", "crates/glint-core", "crates/glint-kit", "crates/glint-explorer", "crates/glint-views", "crates/glint-ui", "crates/glint", "crates/glint-index", "crates/glint-studio"]
+members = ["crates/glint-model", "crates/glint-query", "crates/glint-num", "crates/glint-win", "crates/glint-core", "crates/glint-kit", "crates/glint-explorer", "crates/glint-views", "crates/glint-ui", "crates/glint", "crates/glint-index", "crates/glint-plugin", "crates/glint-studio"]
 exclude = ["vendor", "crates/glint-index/fuzz"]
 
 [workspace.package]
@@ -118,6 +118,10 @@ codegen-units = 1
 # The Theme Studio comes as a download of its own, and nothing it does takes long. Built for size it has 16.5 MB and not 21,
 # and the download 5.3 and not 6.9.
 [profile.release.package.glint-studio]
+codegen-units = 1
+opt-level = "s"
+# The same goes for the other plugins that are programs, and for the part that all of them share.
+[profile.release.package.glint-plugin]
 codegen-units = 1
 opt-level = "s"
 

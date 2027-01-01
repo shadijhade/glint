@@ -459,7 +459,7 @@ impl Session {
         let wish = wish_of(
             &words,
             &Around {
-                language: now::app().language,
+                language: now::app().language.clone(),
                 is_dark: work.is_dark(),
                 goes_on: id.is_some(),
                 has_look: !style_of(&theme).is_empty(),

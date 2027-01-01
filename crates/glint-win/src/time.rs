@@ -52,17 +52,27 @@ pub fn unix_ms_saturating(ticks: u64) -> i64 {
     unix_ms(ticks).map_or(0, |ms| ms.max(0))
 }
 
-/// Unix milliseconds as a calendar time in this PC's time zone, with its daylight saving rules for that date.
+/// Unix milliseconds as a calendar time in UTC.
 ///
 /// # Errors
 ///
 /// [`TimeError::OutOfRange`] when the time is before 1601 or too late for a `FILETIME`, and [`TimeError::Call`] when
 /// Windows can't convert it.
-pub fn local_time(unix_ms: i64) -> Result<SYSTEMTIME, TimeError> {
+pub fn utc_time(unix_ms: i64) -> Result<SYSTEMTIME, TimeError> {
     let file_time = file_time(unix_ms).ok_or(TimeError::OutOfRange)?;
-    let (mut utc, mut local) = (SYSTEMTIME::default(), SYSTEMTIME::default());
+    let mut utc = SYSTEMTIME::default();
     // SAFETY: both pointers are to live locals. The call reads the first and writes the second.
     unsafe { FileTimeToSystemTime(&raw const file_time, &raw mut utc) }.named("FileTimeToSystemTime")?;
+    Ok(utc)
+}
+
+/// Unix milliseconds as a calendar time in this PC's time zone, with its daylight saving rules for that date.
+///
+/// # Errors
+///
+/// As [`utc_time`].
+pub fn local_time(unix_ms: i64) -> Result<SYSTEMTIME, TimeError> {
+    let (utc, mut local) = (utc_time(unix_ms)?, SYSTEMTIME::default());
     // SAFETY: both pointers are to live locals. The call reads the first and writes the second.
     unsafe { SystemTimeToTzSpecificLocalTime(None, &raw const utc, &raw mut local) }
         .named("SystemTimeToTzSpecificLocalTime")?;

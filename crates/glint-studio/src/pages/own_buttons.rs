@@ -73,7 +73,7 @@ impl OwnButtons {
             .title(|one| label_of(*one))
             .picture(|one| {
                 let shown = one.map_or_else(|| without(&theme, side), |one| one.on(&theme, side));
-                Picture::of_bytes(signs_near(&shown, &seen).into_bytes()).into()
+                Picture::of_bytes(signs_near(&shown, &seen).into_bytes())
             })
             .on_change(does!([me] |ticked: Vec<Option<&'static Set>>| {
                 let Some(set) = ticked.into_iter().next() else { return Ok(()) };

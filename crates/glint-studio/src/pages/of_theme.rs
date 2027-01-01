@@ -9,7 +9,7 @@ use crate::making::letters::{is_space, unmarked};
 use crate::making::theme::{Theme, text_of_look};
 use crate::sdk::fault::Done;
 use crate::sdk::looks::{self, Shows};
-use crate::sdk::page::{Block, Pick, TilesOf, ui};
+use crate::sdk::page::{Block, ListOf, Pick, ui};
 use crate::sdk::run::both;
 use crate::sdk::talk::Going;
 use crate::t;
@@ -75,7 +75,7 @@ fn text_of(theme: &Theme) -> String {
 /// Looks as small windows. The one that is on is marked, and a press puts another one on. A right click takes one part
 /// of a look alone.
 #[must_use]
-pub fn windows<One: AsRef<Choice> + Clone + 'static>(work: &Work, id: &str, choices: Vec<One>) -> TilesOf<One> {
+pub fn windows<One: AsRef<Choice> + Clone + 'static>(work: &Work, id: &str, choices: Vec<One>) -> ListOf<One> {
     let puts = does!([work] |one: One| {
         let Choice { theme, is_dark, title, .. } = one.as_ref().clone();
         work.change(title, |_| (*theme).clone(), How::on(is_dark)).await
@@ -94,7 +94,7 @@ pub fn windows_for<One, F>(
     id: &str,
     choices: Vec<One>,
     wear: impl Fn(One) -> F + Clone + 'static,
-) -> TilesOf<One>
+) -> ListOf<One>
 where
     One: AsRef<Choice> + Clone + 'static,
     F: Future<Output = Done> + 'static,

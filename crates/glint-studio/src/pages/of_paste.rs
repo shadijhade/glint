@@ -15,7 +15,6 @@ use crate::sdk::looks;
 use crate::sdk::page::{Block, ui};
 use crate::sdk::talk::Going;
 use crate::t;
-use serde_json::Value as Json;
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
@@ -25,8 +24,8 @@ const THEMES: [&str; 8] = ["json", "yaml", "yml", "toml", "conf", "itermcolors",
 /// Has the page take the file of a theme that is dropped on it.
 #[must_use]
 pub fn takes_themes(studio: &Studio) -> Block {
-    let opens = does!([studio] |items: Vec<Json>| {
-        let Some(item) = items.first().map(Item::read) else {
+    let opens = does!([studio] |items: Vec<Item>| {
+        let Some(item) = items.first().cloned() else {
             return Ok(());
         };
         studio.over(item.name.clone(), of_paste(&studio, Some(item))).await

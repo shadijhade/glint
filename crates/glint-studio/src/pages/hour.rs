@@ -268,8 +268,9 @@ const SOUTH: [&str; 23] = [
 
 /// The month of the north that is like this one is here, and the other way round.
 fn turned(month: usize) -> usize {
-    let region = app().region;
-    let is_south = region
+    let app = app();
+    let is_south = app
+        .region
         .rsplit_once('-')
         .is_some_and(|(_, country)| SOUTH.contains(&country));
     if is_south { (month + 6) % 12 } else { month }

@@ -37,7 +37,7 @@ impl Side for Days {
             .title(|day| say(day.label))
             .picture(|day| {
                 let made = day.on(&theme, &sides);
-                Picture::of_bytes(day_drawn(&made, is_dark, &seen, is_from_right).into_bytes()).into()
+                Picture::of_bytes(day_drawn(&made, is_dark, &seen, is_from_right).into_bytes())
             })
             .on_change(does!([work] |picked: Vec<&'static Ready>| {
                 let Some(day) = picked.first().copied() else { return Ok(()) };

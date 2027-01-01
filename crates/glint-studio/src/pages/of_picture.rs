@@ -300,7 +300,7 @@ impl Side for Colored {
                 .size("small")
                 .pick(Pick::One)
                 .picked(|swatch| is_known && swatch.one == one)
-                .picture(|swatch| drawn(&swatch.colors).into())
+                .picture(|swatch| drawn(&swatch.colors))
                 .title(|swatch| swatch.title.clone())
                 .on_change(does!([me] |picked: Vec<Swatch>| {
                     match picked.into_iter().next() {
@@ -374,9 +374,9 @@ pub async fn open_picture(studio: &Studio, item: Item) -> Done {
 /// Has the page take a picture that is dropped on it.
 #[must_use]
 pub fn takes_pictures(studio: &Studio) -> Block {
-    let opens = does!([studio] |items: Vec<Json>| {
+    let opens = does!([studio] |items: Vec<Item>| {
         match items.first() {
-            Some(item) => open_picture(&studio, Item::read(item)).await,
+            Some(item) => open_picture(&studio, item.clone()).await,
             None => Ok(()),
         }
     });

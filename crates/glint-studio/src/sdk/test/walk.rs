@@ -3,17 +3,14 @@
 
 #![expect(clippy::must_use_candidate, reason = "a test that asks for something looks at it")]
 
-use super::Look;
-use super::agents::{At, STOPPED, Uses};
-use super::files::File;
-use super::window::{List, Page, Window, keeps};
-use crate::making::agent::tests::calls::filled;
+use super::{At, File, List, Look, Page, STOPPED, Uses, Window, keeps};
+use crate::making::agent::tests::calls::{filled, spotted};
 use crate::making::chance::tests::seeds_from;
 use crate::making::js;
 use crate::making::poster::tests::{THEMES, print_of};
 use crate::making::theme::Theme;
 use crate::sdk::run;
-use glint_model::plugins::wire::Failure;
+use crate::sdk::wire::Failure;
 use serde_json::{Map, Value as Json, json};
 use std::cell::RefCell;
 use std::collections::{BTreeMap, VecDeque};
@@ -232,7 +229,8 @@ impl Walk {
                 files.pick(path);
             }
         }
-        window.around.files.borrow_mut().has_spots = true;
+        window.around.files.borrow_mut().drawn =
+            Some(|text, width, height| spotted(text, width as usize, height as usize).data.to_vec());
         let (plans, told) = (Rc::<RefCell<VecDeque<Json>>>::default(), Told::default());
         if begins["agents"] == true {
             for (id, name) in [("claude", "Claude Code"), ("codex", "Codex")] {

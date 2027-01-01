@@ -14,7 +14,7 @@ use crate::making::garden::{How as Grows, children};
 use crate::making::theme::{PARTS, Part, Theme, palette_of};
 use crate::sdk::fault::{Done, Stop};
 use crate::sdk::now;
-use crate::sdk::page::{Block, Pick, TilesOf, ui};
+use crate::sdk::page::{Block, ListOf, Pick, ui};
 use crate::sdk::talk::Going;
 use crate::t;
 use std::cell::{Cell, RefCell};
@@ -271,9 +271,9 @@ impl Garden {
     /// own.
     fn parts<Of: Clone + 'static>(
         self: &Rc<Self>,
-        tiles: TilesOf<Of>,
+        tiles: ListOf<Of>,
         look_of: impl Fn(&Of) -> &Theme + Clone + 'static,
-    ) -> TilesOf<Of> {
+    ) -> ListOf<Of> {
         let me = Rc::clone(self);
         let after = move || {
             if let Some(line) = me.line() {
@@ -364,7 +364,8 @@ impl Side for Garden {
                     Ok(())
                 }))
                 .into(),
-            ui::table(t!("What stays as it is"), PARTS.to_vec(), |part| name_of_part(*part))
+            ui::table(PARTS.to_vec())
+                .column(t!("What stays as it is"), |part| name_of_part(*part))
                 .id("locked")
                 .pick(Pick::Many)
                 .picked(|part| locked.contains(part))

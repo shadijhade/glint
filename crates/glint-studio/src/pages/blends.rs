@@ -92,7 +92,7 @@ impl Blends {
             .title(|blend| say(blend.label))
             .picture(|blend| {
                 let made = blend.on(&theme, &sides, paint);
-                Picture::of_bytes(plate(&made, &seen, is_dark, paint).into_bytes()).into()
+                Picture::of_bytes(plate(&made, &seen, is_dark, paint).into_bytes())
             })
             .on_change(does!([me] |ticked: Vec<&'static Blend>| {
                 let Some(blend) = ticked.first().copied() else { return Ok(()) };

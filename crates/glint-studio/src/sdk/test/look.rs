@@ -5,7 +5,8 @@
 
 use crate::making::theme::{Theme, plain, theme_of};
 use crate::making::times::at_time;
-use glint_model::plugins::wire::Failure;
+use crate::sdk::test::Looks;
+use crate::sdk::wire::Failure;
 use serde_json::{Map, Value as Json, json};
 
 const SIGNS: [(&str, &str); 9] = [
@@ -106,8 +107,39 @@ impl Look {
         }
     }
 
+    /// Saves `theme`, over the one with its name if that is asked for. Its name.
+    fn saves(&mut self, mut theme: Theme, over: bool) -> String {
+        let name = theme.get("name").and_then(Json::as_str).unwrap_or_default();
+        let first = if name.is_empty() { "My look" } else { name }.to_owned();
+        let mut name = first.clone();
+        let mut number = 2;
+        while !over && self.saved.iter().any(|saved| saved["name"] == name) {
+            name = format!("{first} {number}");
+            number += 1;
+        }
+        self.saved.retain(|saved| saved["name"] != name);
+        theme.insert("name".into(), json!(name));
+        self.saved.push(theme);
+        name
+    }
+}
+
+impl Looks for Look {
+    fn theme(&self) -> Theme {
+        self.theme.clone()
+    }
+
+    fn is_dark(&self) -> bool {
+        self.is_dark
+    }
+
+    fn wears(&mut self, theme: &Theme, is_dark: Option<bool>) {
+        self.theme = theme.clone();
+        self.is_dark = is_dark.unwrap_or(self.is_dark);
+    }
+
     /// What Glint says to `look.<what>`.
-    pub(super) fn says(&mut self, what: &str, params: &Json) -> Result<Json, Failure> {
+    fn says(&mut self, what: &str, params: &Json) -> Result<Json, Failure> {
         let theme = || theme_of(&params["theme"]).unwrap_or_else(|| panic!("`look.{what}` without a theme"));
         let name = || params["name"].as_str().unwrap_or_default();
         Ok(match what {
@@ -154,22 +186,6 @@ impl Look {
             }
             _ => panic!("there is no `look.{what}`"),
         })
-    }
-
-    /// Saves `theme`, over the one with its name if that is asked for. Its name.
-    fn saves(&mut self, mut theme: Theme, over: bool) -> String {
-        let name = theme.get("name").and_then(Json::as_str).unwrap_or_default();
-        let first = if name.is_empty() { "My look" } else { name }.to_owned();
-        let mut name = first.clone();
-        let mut number = 2;
-        while !over && self.saved.iter().any(|saved| saved["name"] == name) {
-            name = format!("{first} {number}");
-            number += 1;
-        }
-        self.saved.retain(|saved| saved["name"] != name);
-        theme.insert("name".into(), json!(name));
-        self.saved.push(theme);
-        name
     }
 }
 

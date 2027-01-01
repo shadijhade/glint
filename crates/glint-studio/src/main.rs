@@ -4,12 +4,5 @@
 use std::process::ExitCode;
 
 fn main() -> ExitCode {
-    match glint_studio::run() {
-        Ok(()) => ExitCode::SUCCESS,
-        Err(error) => {
-            // The standard output is Glint's alone. What goes here is in the plugin's log.
-            eprintln!("{error}");
-            ExitCode::FAILURE
-        }
-    }
+    glint_plugin::start::run(glint_studio::plugin())
 }

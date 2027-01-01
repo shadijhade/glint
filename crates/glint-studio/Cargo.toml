@@ -18,7 +18,10 @@ path = "src/main.rs"
 
 [dependencies]
 serde_json = { workspace = true, features = ["preserve_order"] }
-# What a theme is, the messages that Glint and a plugin's code say to each other, and the words in all of its languages.
+# The conversation with Glint, the pages that it draws, and what it can be asked for.
+glint-plugin = { path = "../glint-plugin" }
+# What a theme is, and the words in all of Glint's languages: the studio's sentences are in Glint's own catalogs.
 glint-model = { path = "../glint-model" }
-# Texts taken apart as Unicode says, which a name is before it has its shield (making/letters.rs).
-glint-win = { path = "../glint-win" }
+
+[dev-dependencies]
+glint-plugin = { path = "../glint-plugin", features = ["test-support"] }

@@ -122,7 +122,7 @@ impl Agents {
                 .size("small")
                 .pick(Pick::Many)
                 .picked(|shown| picked.iter().any(|own| Rc::ptr_eq(own, shown)))
-                .picture(|shown| Picture::of_bytes(shown.data.as_slice()).into())
+                .picture(|shown| Picture::of_bytes(shown.data.as_slice()))
                 .title(|shown| shown.name.clone())
                 .on_change(does!([session] |picked: Vec<Rc<Shown>>| {
                     *session.picked.borrow_mut() = picked;
@@ -138,10 +138,7 @@ impl Agents {
         vec![
             ui::dropped(
                 t!("Show it to your agent"),
-                does!([session] |items: Vec<Json>| {
-                    let items: Vec<Item> = items.iter().map(Item::read).collect();
-                    session.takes(&items).await
-                }),
+                does!([session] |items: Vec<Item>| { session.takes(&items).await }),
             )
             .types(&PICTURES)
             .into(),
