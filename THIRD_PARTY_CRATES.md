@@ -10575,7 +10575,7 @@ SOFTWARE.
 
 ## MIT License
 
-[heifer-av1-dec 1.11.0](https://github.com/HarpeLm/Heifer), [heifer-core 1.1.0](https://github.com/HarpeLm/Heifer), [heifer-isobmff 1.11.0](https://github.com/HarpeLm/Heifer), [heifer 1.12.0](https://github.com/HarpeLm/Heifer)
+[heifer-av1-dec 1.11.0](https://github.com/HarpeLm/Heifer), [heifer-core 1.1.0](https://github.com/HarpeLm/Heifer), [heifer-isobmff 1.11.0](https://github.com/HarpeLm/Heifer), [heifer 1.12.1](https://github.com/HarpeLm/Heifer)
 
 ````text
 MIT License
