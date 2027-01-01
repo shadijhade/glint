@@ -10,11 +10,12 @@ use super::PREFER_IPV4;
 use crate::host::async_runtime::JoinError;
 use crate::plugins::ticket;
 use crate::said;
-use crate::tools::kept_client;
+use crate::tools::client_builder;
 use glint_model::english;
 use reqwest::header;
 use serde::Deserialize;
 use std::sync::atomic::Ordering;
+use std::time::Duration;
 
 /// Where the server is that takes themes.
 const SERVER: &str = "https://glint-themes.rafd.tech";
@@ -26,6 +27,10 @@ const KEY: &str = "Glint-Key";
 const OFFERS: &str = "https://github.com/shadijhade/glint-themes/pull";
 /// The most bytes of an answer that are read. What has to be changed is a sentence each.
 const MOST_OF_AN_ANSWER: usize = 256 << 10;
+/// How long the server may take to look at a theme and hand it on to GitHub.
+const LOOKS: Duration = Duration::from_secs(30);
+/// The slowest that a theme can go out, in bytes a second. What is slower counts as broken off.
+const SLOWEST: u64 = 8 << 10;
 
 /// Why a theme wasn't taken.
 #[derive(Debug, thiserror::Error)]
@@ -141,20 +146,29 @@ pub async fn offer(text: String, key: String) -> Result<u64, OfferError> {
     let told = cfg!(debug_assertions).then(|| std::env::var(ELSEWHERE).ok()).flatten();
     let server = format!("{}/themes", told.as_deref().unwrap_or(SERVER));
     let over_ipv4 = PREFER_IPV4.load(Ordering::Relaxed);
-    match sent(&server, &text, &key, over_ipv4).await {
+    let wait = patience(text.len());
+    match sent(&server, &text, &key, over_ipv4, wait).await {
         // It hasn't come that far, where the network says that it has IPv6 and has none.
-        Err(OfferError::Request(error)) if error.is_connect() => sent(&server, &text, &key, !over_ipv4).await,
+        Err(OfferError::Request(error)) if error.is_connect() => sent(&server, &text, &key, !over_ipv4, wait).await,
         answer => answer,
     }
 }
 
-/// Sends `text` with the `key` to the `server`, over IPv4 alone where that is asked for.
+/// How long to wait for the answer to a theme of `size` bytes. That begins when the theme begins to go out, and a large one
+/// is on its way for minutes where the connection is slow.
+const fn patience(size: usize) -> Duration {
+    LOOKS.saturating_add(Duration::from_secs(size as u64 / SLOWEST))
+}
+
+/// Sends `text` with the `key` to the `server`, over IPv4 alone where that is asked for, and gives up when no answer came
+/// within `wait`.
 ///
 /// # Errors
 ///
 /// As [`offer`].
-async fn sent(server: &str, text: &str, key: &str, ipv4: bool) -> Result<u64, OfferError> {
-    let request = kept_client(ipv4)?
+async fn sent(server: &str, text: &str, key: &str, ipv4: bool, wait: Duration) -> Result<u64, OfferError> {
+    let client = client_builder(ipv4).read_timeout(wait).build()?;
+    let request = client
         .post(server)
         .header(header::CONTENT_TYPE, "application/json")
         .header(KEY, key)
@@ -177,9 +191,11 @@ async fn sent(server: &str, text: &str, key: &str, ipv4: bool) -> Result<u64, Of
 mod tests {
     use super::*;
     use crate::host::async_runtime;
+    use glint_model::style::MOST_BYTES;
     use std::io::{Read as _, Write as _};
     use std::net::TcpListener;
     use std::thread;
+    use std::time::Instant;
 
     /// What a server that answers with `status` and `says` hears, and what comes of its answer.
     fn answered(status: &str, says: &str) -> (String, Result<u64, OfferError>) {
@@ -197,8 +213,8 @@ mod tests {
             stream.write_all(answer.as_bytes()).unwrap();
             heard
         });
-        let came =
-            async_runtime::block_on(async move { sent(&server, "a theme, to the end", "0123abcd", false).await });
+        let sends = async move { sent(&server, "a theme, to the end", "0123abcd", false, LOOKS).await };
+        let came = async_runtime::block_on(sends);
         (hears.join().unwrap(), came)
     }
 
@@ -212,6 +228,23 @@ mod tests {
         assert!(head.to_lowercase().contains("\r\nglint-key: 0123abcd"), "{head}");
         // Wherever the server says that it is, the page is one of the repository's.
         assert_eq!(sent_address(42), "https://github.com/shadijhade/glint-themes/pull/42");
+    }
+
+    #[test]
+    fn a_large_theme_has_the_time_to_go_out_on_a_slow_connection() {
+        assert_eq!(patience(0), LOOKS);
+        assert_eq!(patience(MOST_BYTES), LOOKS + Duration::from_secs(128));
+
+        // A server that never answers is waited for just as long as is asked for.
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let server = format!("http://{}/themes", listener.local_addr().unwrap());
+        let (begun, wait) = (Instant::now(), Duration::from_millis(200));
+        let came = async_runtime::block_on(async move { sent(&server, "a theme", "0123abcd", false, wait).await });
+        assert!(
+            matches!(&came, Err(OfferError::Request(error)) if error.is_timeout()),
+            "{came:?}"
+        );
+        assert!(begun.elapsed() < LOOKS);
     }
 
     #[test]
