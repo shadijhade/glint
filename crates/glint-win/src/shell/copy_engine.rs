@@ -12,7 +12,7 @@ pub use report::{Phase, Progress, Watch};
 use sink::Track;
 use std::ffi::OsStr;
 use std::ops::BitOr;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use windows::Win32::Foundation::ERROR_CANCELLED;
 use windows::Win32::Storage::FileSystem::FILE_ATTRIBUTE_DIRECTORY;
 use windows::Win32::System::Com::{CLSCTX_ALL, CoCreateInstance};
@@ -80,6 +80,17 @@ pub struct Done {
     pub to: Option<PathBuf>,
 }
 
+/// Hears of each item that a batch copies or moves, and of each in the folders among them ([`CopyEngine::followed_by`]). What is
+/// in a folder that only takes another place on its volume goes with it, and isn't told of. The engine calls these on the thread
+/// that performs the batch, and stands still until they return.
+pub trait Follow: Send {
+    /// The item at `from` is about to go to `to`, where it can have another name in the end.
+    fn goes(&mut self, from: &Path, to: &Path);
+
+    /// The item that was at `from` is at `to` now.
+    fn went(&mut self, from: &Path, to: &Path);
+}
+
 /// A batch of operations for the copy engine, which [`CopyEngine::perform`] does in order.
 ///
 /// The engine shows windows and asks questions, so the thread that uses it should be in a single-threaded apartment.
@@ -142,6 +153,11 @@ impl CopyEngine {
         let report: IOperationsProgressDialog = Report::new(watch).into();
         // SAFETY: a method of the engine, given an object that the engine keeps a reference to.
         unsafe { self.engine.SetProgressDialog(&report) }.named("IFileOperation::SetProgressDialog")
+    }
+
+    /// Tells `follower` of each item that the batch copies or moves, right before it goes and once it went.
+    pub fn followed_by(&self, follower: Box<dyn Follow>) {
+        self.track.tell(follower);
     }
 
     /// Sets how the engine goes about the whole batch.
@@ -491,6 +507,87 @@ mod tests {
             "what was copied stays"
         );
         assert!((0..5).all(|number| folder.0.join(format!("{number}.txt")).exists()));
+    }
+
+    /// What was told of an item.
+    #[derive(Debug, PartialEq)]
+    struct Told {
+        from: PathBuf,
+        to: PathBuf,
+        /// Whether it is only about to go.
+        goes: bool,
+        /// Whether something is there then.
+        is_there: bool,
+    }
+
+    /// Keeps what it hears of each item.
+    struct Follower(Arc<Mutex<Vec<Told>>>);
+
+    impl Follower {
+        fn hears(&self, from: &Path, to: &Path, goes: bool) {
+            let mut heard = self.0.lock().expect("no test panicked with it");
+            heard.push(Told {
+                from: from.into(),
+                to: to.into(),
+                goes,
+                is_there: to.exists(),
+            });
+        }
+    }
+
+    impl Follow for Follower {
+        fn goes(&mut self, from: &Path, to: &Path) {
+            self.hears(from, to, true);
+        }
+        fn went(&mut self, from: &Path, to: &Path) {
+            self.hears(from, to, false);
+        }
+    }
+
+    /// Also of what is in a folder.
+    #[test]
+    fn each_item_is_told_of_right_before_it_goes_and_once_it_went() {
+        let _alone = alone();
+        let _apartment = Sta::enter().expect("a test thread enters an apartment");
+        let folder = Scratch::of("before");
+        let (album, into) = (folder.0.join("album"), folder.0.join("into"));
+        std::fs::create_dir_all(album.join("disc")).expect("folders to copy");
+        std::fs::create_dir(&into).expect("a folder to copy into");
+        let song = album.join("disc").join("song.txt");
+        let (a, b) = (folder.0.join("a.txt"), folder.0.join("b.txt"));
+        for file in [&song, &a, &b] {
+            std::fs::write(file, "text").expect("a file");
+        }
+        let item = |path: &Path| ShellItem::from_path(path).expect("a shell item");
+        let engine = CopyEngine::new(None).expect("an engine");
+        engine.set_flags(Flags::NO_CONFIRM_MKDIR).expect("the flags");
+        engine.copy_item(&item(&album), &item(&into), None).expect("a copy");
+        engine
+            .copy_item(&item(&a), &item(&into), Some(OsStr::new("new.txt")))
+            .expect("a copy");
+        engine.move_item(&item(&b), &item(&into), None).expect("a move");
+        let heard = Arc::new(Mutex::new(Vec::new()));
+        engine.followed_by(Box::new(Follower(heard.clone())));
+        assert!(engine.perform().expect("the engine does the batch").completed);
+        let expected = [
+            (&album, "album"),
+            (&album.join("disc"), r"album\disc"),
+            (&song, r"album\disc\song.txt"),
+            (&a, "new.txt"),
+            (&b, "b.txt"),
+        ];
+        let expected: Vec<_> = expected
+            .into_iter()
+            .flat_map(|(from, to)| {
+                [true, false].map(|goes| Told {
+                    from: from.clone(),
+                    to: into.join(to),
+                    goes,
+                    is_there: !goes,
+                })
+            })
+            .collect();
+        assert_eq!(*heard.lock().expect("no test panicked with it"), expected);
     }
 
     #[test]

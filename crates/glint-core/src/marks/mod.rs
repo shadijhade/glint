@@ -12,6 +12,7 @@ pub mod beside;
 pub mod caps;
 pub mod carry;
 pub mod export;
+pub(crate) mod going;
 pub mod import;
 pub mod ledger;
 pub mod searched;

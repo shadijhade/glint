@@ -70,6 +70,8 @@ pub struct Own {
     pub name: Option<String>,
     /// The folder they go into, as text. None when they go into several, or none.
     pub dest: Option<String>,
+    /// Windows' window that asks something about it. Once the operation isn't at [`Stage::Asking`] that window has gone.
+    pub asks_in: Option<Hwnd>,
 }
 
 /// What someone had another program do, in the words of Windows' window for it.
@@ -173,6 +175,7 @@ impl Operation {
                 count,
                 name,
                 dest,
+                asks_in: None,
             }),
             stage: Stage::Counting,
             progress: Progress::default(),
@@ -473,10 +476,21 @@ impl Told {
         Box::new(Listener(self.0.clone()))
     }
 
-    /// Says, whenever it is asked, whether the engine asks about an item that it is at.
-    pub(super) fn asks(&self) -> impl Fn() -> bool + Send + use<> {
+    /// Is given each window that Windows opens meanwhile, and says whether the engine asks there about an item that it is at.
+    pub(super) fn asks(&self) -> impl Fn(Hwnd) -> bool + Send + use<> {
         let running = self.0.clone();
-        move || lock(&running.state).phase == Phase::Asking
+        move |window| {
+            let mut state = lock(&running.state);
+            if state.phase != Phase::Asking {
+                return false;
+            }
+            if let What::Own(own) = &mut state.seen.what {
+                own.asks_in = Some(window);
+            }
+            drop(state);
+            tell(true);
+            true
+        }
     }
 }
 
@@ -570,6 +584,7 @@ mod tests {
                 count: 2,
                 name: name.map(str::to_owned),
                 dest: dest.map(str::to_owned),
+                asks_in: None,
             };
             assert_eq!(Operation::of(&op).map(|one| one.what), Some(What::Own(said)), "{op:?}");
         }

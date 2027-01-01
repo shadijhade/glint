@@ -21,7 +21,7 @@ use std::time::Instant;
 
 mod by_rename;
 
-pub(crate) use by_rename::{Recycled, by_rename, is_connected, rename_back, root_of};
+pub(crate) use by_rename::{Recycled, by_rename, is_connected, is_shared, rename_back, root_of};
 pub use glint_win::shell::recycle_bin::Held;
 
 /// The Recycle Bin's path in Glint, as File Explorer's address bar takes it.

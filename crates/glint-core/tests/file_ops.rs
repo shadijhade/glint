@@ -158,7 +158,12 @@ struct Folder(PathBuf);
 
 impl Folder {
     fn new(test: &str) -> Self {
-        let path = std::env::temp_dir().join(format!("glint-file-ops-{}-{test}", std::process::id()));
+        Self::on(&std::env::temp_dir(), test)
+    }
+
+    /// One in the folder `top`.
+    fn on(top: &Path, test: &str) -> Self {
+        let path = top.join(format!("glint-file-ops-{}-{test}", std::process::id()));
         let _ = fs::remove_dir_all(&path);
         fs::create_dir_all(&path).expect("the folder can be made");
         // Windows reports long paths, but the temp folder's path can be a short one, such as C:\Users\RUNNER~1.
@@ -490,6 +495,63 @@ fn renames_an_item() {
         path = new;
     }
     assert_eq!(read(&note), "a note");
+}
+
+/// A USB stick keeps no streams, so what is copied or moved there leaves its marks behind unless Glint takes them along, and
+/// Windows asks about each file that has some, where nobody answers in a test. Such a drive also takes a name in another case
+/// for the one that is there. No PC that builds Glint has one, so this runs by hand, or in Windows Sandbox.
+#[test]
+#[ignore = "GLINT_PLAIN_DRIVE has to be a folder on a drive with exFAT or FAT32"]
+fn marks_go_along_to_a_drive_without_streams_and_back() {
+    let drive = std::env::var_os("GLINT_PLAIN_DRIVE").expect("the folder on such a drive");
+    let (here, there) = (Folder::new("plain"), Folder::on(Path::new(&drive), "plain"));
+    let label = |path: &str, label: &str| {
+        let red = marks::Marks {
+            label: Some(label.into()),
+            comment: Some(format!("{label} it is")),
+            ..Default::default()
+        };
+        let outcomes = marks::set_many(vec![(path.into(), Change::Put(red))]);
+        assert!(outcomes.iter().all(|outcome| outcome.after.is_ok()), "{outcomes:?}");
+    };
+    let labels = |folder: &Folder, names: &[&str]| -> Vec<Option<String>> {
+        names.iter().map(|name| marks::read(&folder.path(name)).label).collect()
+    };
+    let expected = |labels: &[Option<&str>]| -> Vec<Option<String>> {
+        labels.iter().map(|label| label.map(str::to_owned)).collect()
+    };
+    let inside = [r"album\a.txt", r"album\b.txt", r"album\disc\c.txt", "album", "note.txt"];
+    let colors = [Some("Red"), None, Some("Blue"), Some("Green"), Some("Red")];
+    for (name, color) in inside.into_iter().zip(colors) {
+        if name != "album" {
+            here.file(name, "text");
+        }
+        if let Some(color) = color {
+            label(&here.path(name), color);
+        }
+    }
+    let both = [here.path("album"), here.path("note.txt")];
+    let both = both.each_ref().map(String::as_str);
+
+    assert_eq!(done(copy(&both, &there.folder("copied"))).len(), 2);
+    let copied = inside.map(|name| format!(r"copied\{name}"));
+    let copied = copied.each_ref().map(String::as_str);
+    assert_eq!(labels(&there, &copied), expected(&colors), "copied");
+    assert_eq!(labels(&here, &inside), expected(&colors), "the originals keep theirs");
+
+    assert_eq!(done(move_to(&both, &there.folder("moved"))).len(), 2);
+    let moved = inside.map(|name| format!(r"moved\{name}"));
+    let moved = moved.each_ref().map(String::as_str);
+    assert_eq!(labels(&there, &moved), expected(&colors), "moved");
+    assert_eq!(names(&here.path("")), Vec::<String>::new());
+
+    let back = [there.path(moved[3]), there.path(moved[4])];
+    done(move_to(&back.each_ref().map(String::as_str), &here.path("")));
+    assert_eq!(labels(&here, &inside), expected(&colors), "and back");
+
+    let note = there.path(copied[4]);
+    done(rename(&note, "NOTE.txt"));
+    assert_eq!(names(&there.path("copied")), [".glint-marks", "NOTE.txt", "album"]);
 }
 
 #[test]

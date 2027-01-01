@@ -27,6 +27,7 @@ mod restore;
 #[cfg(test)]
 mod tests;
 pub(crate) mod thread;
+mod without_streams;
 
 pub use crate::avif::is_one as is_avif;
 pub use clipboard::{

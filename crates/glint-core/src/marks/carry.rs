@@ -90,7 +90,7 @@ fn streams_here(path: &Path) -> bool {
 }
 
 /// The world as it is, with the volumes' answers remembered by folder.
-fn real<R>(f: impl FnOnce(&World<'_>) -> R) -> R {
+pub(super) fn real<R>(f: impl FnOnce(&World<'_>) -> R) -> R {
     real_with(&streams_here, f)
 }
 
@@ -165,7 +165,7 @@ fn given_in(made: &str, marks: &Marks, w: &World<'_>) -> Vec<Uncarried> {
 }
 
 /// An item whose marks stay where they were, and why.
-fn left(source: &str, destination: &str, why: NotCarried) -> Uncarried {
+pub(super) fn left(source: &str, destination: &str, why: NotCarried) -> Uncarried {
     Uncarried {
         source: source.to_string(),
         destination: destination.to_string(),

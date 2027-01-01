@@ -6,8 +6,10 @@
     reason = "windows-rs' #[implement] adds #[inline(always)] helpers, spanned to the interface named here"
 )]
 
-use super::Done;
+use super::{Done, Follow};
 use crate::shell::{device, display_name};
+use std::ffi::OsString;
+use std::os::windows::ffi::OsStringExt;
 use std::path::PathBuf;
 use std::sync::{Mutex, PoisonError};
 use windows::Win32::UI::Shell::{
@@ -21,12 +23,47 @@ use windows::core::{HRESULT, PCWSTR, Ref, implement};
 #[derive(Default)]
 pub(super) struct Track {
     done: Mutex<Vec<Done>>,
+    /// Hears of each item that is copied or moved.
+    follower: Mutex<Option<Box<dyn Follow>>>,
 }
 
 impl Track {
     /// What the engine reported so far, taken out.
     pub(super) fn take_done(&self) -> Vec<Done> {
         std::mem::take(&mut *self.done.lock().unwrap_or_else(PoisonError::into_inner))
+    }
+
+    /// Tells `follower` of each item that is copied or moved.
+    pub(super) fn tell(&self, follower: Box<dyn Follow>) {
+        *self.follower.lock().unwrap_or_else(PoisonError::into_inner) = Some(follower);
+    }
+
+    /// Tells, for a `Pre…Item` method, that `item` is about to go into the folder `into`, under `name` or its own.
+    fn goes(&self, item: &Ref<'_, IShellItem>, into: &Ref<'_, IShellItem>, name: PCWSTR) {
+        let mut follower = self.follower.lock().unwrap_or_else(PoisonError::into_inner);
+        let Some(follower) = follower.as_mut() else { return };
+        let (Some(from), Some(into)) = (path(item, SIGDN_FILESYSPATH), path(into, SIGDN_FILESYSPATH)) else {
+            return;
+        };
+        // SAFETY: the engine passes null, or a string that ends in a zero and outlives this call.
+        let name = (!name.is_null()).then(|| OsString::from_wide(unsafe { name.as_wide() }));
+        let name = name.filter(|name| !name.is_empty());
+        if let Some(name) = name.as_deref().or_else(|| from.file_name()) {
+            let to = into.join(name);
+            follower.goes(&from, &to);
+        }
+    }
+
+    /// Notes, for the `Post…Item` method of a copy or a move, that `item` went to `created`, when it did, and tells of it.
+    fn went(&self, item: &Ref<'_, IShellItem>, result: HRESULT, created: &Ref<'_, IShellItem>) {
+        self.note(item, result, created, SIGDN_FILESYSPATH);
+        let mut follower = self.follower.lock().unwrap_or_else(PoisonError::into_inner);
+        let Some(follower) = follower.as_mut().filter(|_| result.is_ok()) else {
+            return;
+        };
+        if let (Some(from), Some(to)) = (path(item, SIGDN_FILESYSPATH), path(created, SIGDN_FILESYSPATH)) {
+            follower.went(&from, &to);
+        }
     }
 
     /// Notes, for a `Post…Item` method, that `item` went to `created` by its name of kind `name`, when the operation
@@ -76,10 +113,11 @@ impl IFileOperationProgressSink_Impl for Track_Impl {
     fn PreMoveItem(
         &self,
         _: u32,
-        _: Ref<'_, IShellItem>,
-        _: Ref<'_, IShellItem>,
-        _: &PCWSTR,
+        item: Ref<'_, IShellItem>,
+        into: Ref<'_, IShellItem>,
+        name: &PCWSTR,
     ) -> windows::core::Result<()> {
+        self.goes(&item, &into, *name);
         Ok(())
     }
     fn PostMoveItem(
@@ -91,16 +129,17 @@ impl IFileOperationProgressSink_Impl for Track_Impl {
         result: HRESULT,
         created: Ref<'_, IShellItem>,
     ) -> windows::core::Result<()> {
-        self.note(&item, result, &created, SIGDN_FILESYSPATH);
+        self.went(&item, result, &created);
         Ok(())
     }
     fn PreCopyItem(
         &self,
         _: u32,
-        _: Ref<'_, IShellItem>,
-        _: Ref<'_, IShellItem>,
-        _: &PCWSTR,
+        item: Ref<'_, IShellItem>,
+        into: Ref<'_, IShellItem>,
+        name: &PCWSTR,
     ) -> windows::core::Result<()> {
+        self.goes(&item, &into, *name);
         Ok(())
     }
     fn PostCopyItem(
@@ -112,7 +151,7 @@ impl IFileOperationProgressSink_Impl for Track_Impl {
         result: HRESULT,
         created: Ref<'_, IShellItem>,
     ) -> windows::core::Result<()> {
-        self.note(&item, result, &created, SIGDN_FILESYSPATH);
+        self.went(&item, result, &created);
         Ok(())
     }
     fn PreDeleteItem(&self, _: u32, _: Ref<'_, IShellItem>) -> windows::core::Result<()> {

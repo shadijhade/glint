@@ -331,16 +331,56 @@ pub(crate) fn read_stream(path: &Path, stream: &str, cap: usize, patience: Durat
     .ok()
 }
 
-/// Which of [tags, label, comment] the item has a stream for: one query of its stream listing.
-fn listing(path: &Path) -> Option<[bool; 3]> {
+/// Opens the item at `path`, a folder too, to ask about it.
+///
+/// # Errors
+///
+/// When Windows doesn't open it.
+fn open_to_ask(path: &Path) -> std::io::Result<std::fs::File> {
     use std::os::windows::fs::OpenOptionsExt;
     use windows::Win32::Storage::FileSystem::FILE_FLAG_BACKUP_SEMANTICS;
     const FILE_READ_ATTRIBUTES: u32 = 0x80;
-    let file = std::fs::OpenOptions::new()
+    std::fs::OpenOptions::new()
         .access_mode(FILE_READ_ATTRIBUTES)
         .custom_flags(FILE_FLAG_BACKUP_SEMANTICS.0)
         .open(path)
-        .ok()?;
+}
+
+/// What an item has in named streams.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Named {
+    /// Nothing, or only the mark that Windows puts on a download.
+    Nothing,
+    /// Its marks, and nothing else but that.
+    Marks,
+    /// Something of another program's.
+    Others,
+}
+
+/// What the item at `path` has in named streams. None when Windows doesn't say.
+pub(crate) fn named(path: &Path) -> Option<Named> {
+    use windows::Win32::Foundation::ERROR_HANDLE_EOF;
+    let (mut marks, mut others) = (false, false);
+    let listed = glint_win::files::each_stream_name(&open_to_ask(path).ok()?, |raw| {
+        let is = |stream| names_stream(raw, stream);
+        if [STREAM_TAGS, STREAM_LABEL, STREAM_COMMENT].into_iter().any(is) {
+            marks = true;
+        } else if !is("") && !is("Zone.Identifier") {
+            others = true;
+        }
+    });
+    match listed {
+        // A folder without any.
+        Err(error) if error.raw_os_error() != Some(ERROR_HANDLE_EOF.0.cast_signed()) => None,
+        _ if others => Some(Named::Others),
+        _ if marks => Some(Named::Marks),
+        _ => Some(Named::Nothing),
+    }
+}
+
+/// Which of [tags, label, comment] the item has a stream for: one query of its stream listing.
+fn listing(path: &Path) -> Option<[bool; 3]> {
+    let file = open_to_ask(path).ok()?;
     let mut found = [false; 3];
     // Compared as the UTF-16 it is: every file has its unnamed `::$DATA`, and rows are read by the screenful. An item
     // with no streams at all fails with ERROR_HANDLE_EOF, which reads as None.

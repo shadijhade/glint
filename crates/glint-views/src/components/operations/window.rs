@@ -35,8 +35,9 @@ struct Made {
     raised_for: u64,
     /// The number of the last question that it came to the top for.
     asked_for: u64,
-    /// The operations about which Windows' window asks something by itself, which this one doesn't cover.
-    gives_way: Vec<u64>,
+    /// The operations about which a window of Windows' asks something by itself, each with that window, which this one doesn't
+    /// cover.
+    gives_way: Vec<(u64, Hwnd)>,
 }
 
 /// What a new window stands in for or belongs to.
@@ -272,6 +273,22 @@ fn theirs(all: &[Operation]) -> Vec<(&Operation, Hwnd)> {
     theirs
 }
 
+/// The operations among `all` about which a window of Windows' asks something by itself, each with that window. The last to
+/// begin is last.
+fn asked_by_windows(all: &[Operation]) -> Vec<(u64, Hwnd)> {
+    let asking = all.iter().filter(|one| one.stage == Stage::Asking);
+    let windows = asking.filter_map(|one| {
+        let window = match &one.what {
+            What::Theirs(theirs) => theirs.question.is_none().then_some(theirs.window),
+            What::Own(own) => own.asks_in,
+        };
+        Some((one.id, window?))
+    });
+    let mut windows: Vec<_> = windows.collect();
+    windows.sort_by_key(|(id, _)| *id);
+    windows
+}
+
 impl Made {
     /// The questions about `all` that the window hasn't come to the top for.
     fn not_asked_yet(&self, all: &[Operation]) -> Vec<u64> {
@@ -280,8 +297,8 @@ impl Made {
     }
 
     /// Has the window come to the top for an operation of another program that is new, and for the questions `asked`, which
-    /// core then hears are asked in it. It goes under Windows' window where that asks something by itself, as the two are in
-    /// the same place.
+    /// core then hears are asked in it. It goes under a window of Windows' that asks something by itself: that of another
+    /// program's operation is in the same place, and that of Glint's own came first.
     fn comes_up(&mut self, all: &[Operation], asked: Vec<u64>) {
         let theirs = theirs(all);
         let last = theirs.last().map_or(0, |(one, _)| one.id);
@@ -289,11 +306,9 @@ impl Made {
         let rises = last > self.raised_for || !asked.is_empty();
         self.raised_for = self.raised_for.max(last);
         self.asked_for = asked.iter().copied().fold(self.asked_for, u64::max);
-        let by_windows = theirs
-            .iter()
-            .filter(|(one, _)| one.stage == Stage::Asking && question_of(one).is_none());
-        let (gives_way, above): (Vec<u64>, Vec<Hwnd>) = by_windows.map(|(one, window)| (one.id, *window)).unzip();
-        let moves = rises || gives_way.iter().any(|id| !self.gives_way.contains(id));
+        let gives_way = asked_by_windows(all);
+        let above: Vec<Hwnd> = gives_way.iter().map(|(_, window)| *window).collect();
+        let moves = rises || gives_way.iter().any(|asks| !self.gives_way.contains(asks));
         self.gives_way = gives_way;
         if !moves {
             return;
@@ -432,6 +447,7 @@ fn within(at: (i32, i32), size: (i32, i32), free: Rect) -> Rect {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use glint_core::shell::progress::{Doing, Own, Progress, Theirs};
 
     #[test]
     fn all_of_the_window_is_on_its_monitor() {
@@ -450,5 +466,52 @@ mod tests {
         // A card more than there is room for under it, and a monitor that is gone.
         assert_eq!(at(-1000, 1000), (-1000, 910));
         assert_eq!(at(700, -300), (-440, 0));
+    }
+
+    /// Bug: Windows' question about a file that Glint copied came first, and Glint's window over it.
+    #[test]
+    fn the_window_goes_under_each_that_windows_asks_in_by_itself() {
+        let at = |stage, id: u64, what| Operation {
+            id,
+            what,
+            stage,
+            progress: Progress::default(),
+            current: None,
+            speed: 0.0,
+            left: None,
+        };
+        let own = |window: Option<isize>| {
+            What::Own(Own {
+                doing: Doing::Copying,
+                count: 1,
+                name: None,
+                dest: None,
+                asks_in: window.map(Hwnd::from_raw),
+            })
+        };
+        let theirs = |window: isize| {
+            What::Theirs(Theirs {
+                program: None,
+                called: String::new(),
+                title: String::new(),
+                time: String::new(),
+                items: String::new(),
+                question: None,
+                window: Hwnd::from_raw(window),
+            })
+        };
+        let all = [
+            at(Stage::Asking, 4, theirs(40)),
+            // Its window isn't known yet.
+            at(Stage::Asking, 3, own(None)),
+            at(Stage::Asking, 2, own(Some(20))),
+            // It has had its answer.
+            at(Stage::Going, 1, own(Some(10))),
+            at(Stage::Going, 5, theirs(50)),
+        ];
+        assert_eq!(
+            asked_by_windows(&all),
+            [(2, Hwnd::from_raw(20)), (4, Hwnd::from_raw(40))]
+        );
     }
 }

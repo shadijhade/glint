@@ -3,16 +3,18 @@
 
 use super::super::{Back, Confirmation, Deleting, Done, Error, FileOp, Performed, inner};
 use super::in_sta;
-use crate::marks::Transfer;
 use crate::marks::carry::Uncarried;
+use crate::marks::going::Going;
+use crate::marks::{Transfer, caps};
 use crate::recycle::in_bin;
 use crate::shell::file_op::carry_to_copies;
 use crate::shell::progress::{self, Operation, Told};
+use crate::shell::without_streams::only_marks_stay;
 use glint_model::marks::Marks;
 use glint_model::paths::{into_text, name_there, path_key, same_path, share_name};
 use glint_win::CallError;
 use glint_win::shell::ShellItem;
-use glint_win::shell::copy_engine::{self, CopyEngine, Flags, Outcome};
+use glint_win::shell::copy_engine::{self, CopyEngine, Flags, Follow, Outcome};
 use glint_win::shell::recycle_bin;
 use glint_win::text::is_misread;
 use glint_win::window::{self, Hwnd};
@@ -43,11 +45,11 @@ fn visible_windows(owner: Option<Hwnd>) -> HashSet<Hwnd> {
 /// one to the front like Explorer's (if we're not the foreground app, Windows flashes it instead).
 /// Waits on a Condvar first so quick operations (<100 ms) finish with zero sleep and no `EnumWindows` call.
 ///
-/// `asks_midway` says whether the engine asks about an item that it is at, in a dialog of `owner`'s. Glint goes on meanwhile,
+/// `asks_midway` is given each, and says whether the engine asks there about an item that it is at. Glint goes on meanwhile,
 /// as it does while Windows' own window asks: whoever has to close a file first may have it open in Glint.
 fn raise_new_dialogs(
     owner: Option<Hwnd>,
-    asks_midway: impl Fn() -> bool + Send + 'static,
+    asks_midway: impl Fn(Hwnd) -> bool + Send + 'static,
     done: Arc<(Mutex<bool>, Condvar)>,
 ) -> std::thread::JoinHandle<()> {
     let ours = visible_windows(owner);
@@ -67,7 +69,8 @@ fn raise_new_dialogs(
             let now = visible_windows(owner);
             for window in now.difference(&shown) {
                 window.bring_to_front();
-                if let Some(owner) = owner.filter(|_| asks_midway()) {
+                let asks = asks_midway(*window);
+                if let Some(owner) = owner.filter(|_| asks) {
                     owner.enable();
                 }
             }
@@ -147,8 +150,8 @@ struct Asked {
     merging: HashMap<(Vec<u8>, String), usize>,
     /// The folders that a move has, in its order, by where they go.
     going: HashMap<String, Vec<PathBuf>>,
-    /// Where each item goes.
-    places: Vec<PathBuf>,
+    /// The items that are copied, moved or restored, each with where it goes.
+    places: Vec<(PathBuf, PathBuf)>,
 }
 
 impl Asked {
@@ -190,9 +193,9 @@ impl Asked {
         if let (Some(from), Some(folder), Some(name)) = (made.file_system_path(), folder.file_system_path(), name) {
             let place = folder.join(name);
             if is_folder(&from) {
-                self.note_merging(from, place.clone(), kind);
+                self.note_merging(from.clone(), place.clone(), kind);
             }
-            self.places.push(place);
+            self.places.push((from, place));
         }
         Ok(made)
     }
@@ -200,8 +203,16 @@ impl Asked {
     /// Whether something is where one of the items goes, or another of them goes there too.
     fn meets_one(&self) -> bool {
         let mut before = HashSet::new();
-        let mut places = self.places.iter();
+        let mut places = self.places.iter().map(|(_, place)| place);
         places.any(|place| !before.insert(path_key(&into_text(place))) || place.symlink_metadata().is_ok())
+    }
+
+    /// Whether one of the items goes to a drive that keeps no streams.
+    fn leaves_streams(&self) -> bool {
+        let folders: HashSet<&Path> = self.places.iter().filter_map(|(_, place)| place.parent()).collect();
+        folders
+            .into_iter()
+            .any(|folder| caps::keeps_streams(folder).is_ok_and(|keeps| !keeps))
     }
 
     /// Notes the folder `from` if there is a folder at `to`, where it goes, or an earlier one of a move brings one
@@ -353,6 +364,7 @@ pub(crate) fn file_op(owner: isize, op: FileOp) -> Result<Performed, Error> {
     };
     let inside = inner::read_before_move(&going, &inner::same_volume, &crate::marks::carry::taken);
     let (mut performed, one_by_one) = in_sta(move || perform(owner, op))??;
+    let left = std::mem::take(&mut performed.uncarried);
     if transfer == Some(Transfer::Copy) {
         // The folders inside the originals, still there, give theirs to the copies' folders.
         performed.uncarried = carry_to_copies(&performed.items);
@@ -377,6 +389,15 @@ pub(crate) fn file_op(owner: isize, op: FileOp) -> Result<Performed, Error> {
             &crate::marks::carry::given,
         ));
     }
+    // An item that was asked for is told of by both.
+    let is_named = |left: &Uncarried| {
+        performed
+            .uncarried
+            .iter()
+            .any(|one| one.destination == left.destination)
+    };
+    let more: Vec<Uncarried> = left.into_iter().filter(|left| !is_named(left)).collect();
+    performed.uncarried.extend(more);
     if let Some(items) = one_by_one {
         performed.items = items;
     }
@@ -461,7 +482,7 @@ fn queue(engine: &CopyEngine, op: FileOp, asked: &mut Asked) -> Result<bool, Err
                 if restoring && back.place().is_dir() {
                     asked.item_into(&back.path, &item(&back.folder)?, Some(&back.name), Transfer::Copy)
                 } else {
-                    asked.places.push(back.place());
+                    asked.places.push((back.path.clone(), back.place()));
                     asked.item(&back.path)
                 }
             };
@@ -543,7 +564,7 @@ fn queue(engine: &CopyEngine, op: FileOp, asked: &mut Asked) -> Result<bool, Err
 ///
 /// When the engine fails.
 pub(crate) fn in_front(engine: CopyEngine) -> Result<Outcome, CallError> {
-    raised(engine, || false)
+    raised(engine, |_| false)
 }
 
 /// [`in_front`], with what [`raise_new_dialogs`] says of `asks_midway`.
@@ -551,7 +572,7 @@ pub(crate) fn in_front(engine: CopyEngine) -> Result<Outcome, CallError> {
 /// # Errors
 ///
 /// When the engine fails.
-fn raised(engine: CopyEngine, asks_midway: impl Fn() -> bool + Send + 'static) -> Result<Outcome, CallError> {
+fn raised(engine: CopyEngine, asks_midway: impl Fn(Hwnd) -> bool + Send + 'static) -> Result<Outcome, CallError> {
     let done = Arc::new((Mutex::new(false), Condvar::new()));
     let raiser = raise_new_dialogs(engine.owner(), asks_midway, done.clone());
     // The raiser is stopped on every way out, a panic of the engine's included.
@@ -594,9 +615,49 @@ fn needs_administrator(op: &FileOp) -> bool {
     first.any(|path| is_refused(path, DELETE)) || to.iter().any(|to| is_refused(to, ADD_FILE | ADD_SUBDIRECTORY))
 }
 
+/// Has the marks of the files of a batch go along to a drive without streams.
+struct Follower(Arc<Mutex<Going>>);
+
+impl Follower {
+    fn going(&self) -> std::sync::MutexGuard<'_, Going> {
+        self.0.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+}
+
+impl Follow for Follower {
+    fn goes(&mut self, from: &Path, to: &Path) {
+        self.going().goes(from, to);
+    }
+    fn went(&mut self, from: &Path, to: &Path) {
+        self.going().went(from, to);
+    }
+}
+
+/// Has the marks of the files that `engine` is to copy or move go along where their drive keeps no streams, and nobody asked
+/// about them there. `asked` has the items, `moves` says that they are moved, and `may_ask` that Windows has to ask about
+/// something else.
+///
+/// # Errors
+///
+/// When the engine refuses the flags.
+fn follow(engine: &CopyEngine, asked: &Asked, moves: bool, may_ask: bool) -> Result<Option<Arc<Mutex<Going>>>, Error> {
+    if !asked.leaves_streams() {
+        return Ok(None);
+    }
+    let going = Arc::new(Mutex::new(Going::default()));
+    engine.followed_by(Box::new(Follower(going.clone())));
+    let items: Vec<&PathBuf> = asked.places.iter().map(|(from, _)| from).collect();
+    if !may_ask && !asked.meets_one() && only_marks_stay(&items, moves) {
+        // Every question is answered yes then, so a name that is taken by now is left alone.
+        let unasked = Flags::NO_CONFIRMATION | Flags::RENAME_ON_COLLISION;
+        engine.set_flags(Flags::ALLOW_UNDO | Flags::NO_CONFIRM_MKDIR | unasked)?;
+    }
+    Ok(Some(going))
+}
+
 /// Does one file operation with the shell's own copy engine, its progress and its questions, on a thread in a
 /// single-threaded apartment (`in_sta`). Gives what became of the items asked for, which their marks go by, and
-/// [`Asked::one_by_one`] of it.
+/// [`Asked::one_by_one`] of it. Those whose marks couldn't go along to a drive without streams are named there.
 ///
 /// # Errors
 ///
@@ -614,8 +675,11 @@ fn perform(owner: isize, op: FileOp) -> Result<(Performed, Option<Vec<Done>>), E
         }
     );
     let engine = CopyEngine::new((owner != 0).then_some(Hwnd::from_raw(owner)))?;
+    let moves = matches!(op, FileOp::Move { .. } | FileOp::MoveBack { .. });
+    let copies = matches!(op, FileOp::Copy { .. } | FileOp::CopyInto { .. } | FileOp::Sync { .. });
+    let needs_consent = needs_administrator(&op);
     // How an administrator's consent goes without Windows' own window hasn't been tried, so what needs it keeps that.
-    let operation = Operation::of(&op).filter(|_| !needs_administrator(&op));
+    let operation = Operation::of(&op).filter(|_| !needs_consent);
     let mut asked = Asked::default();
     if !queue(&engine, op, &mut asked)? {
         let nothing = Performed {
@@ -626,14 +690,24 @@ fn perform(owner: isize, op: FileOp) -> Result<(Performed, Option<Vec<Done>>), E
         };
         return Ok((nothing, None));
     }
+    let going = if copies || moves {
+        follow(&engine, &asked, moves, needs_consent)?
+    } else {
+        None
+    };
     // Where a name is taken, Windows' own window asks about all of them at once. Without it, Windows would ask about one
     // after the other, and about folders that it otherwise makes one.
     let told = operation
         .and_then(progress::begin)
         .filter(|told| !asked.meets_one() && engine.watched_by(told.watch()).is_ok());
     let asks = told.as_ref().map(Told::asks);
-    let outcome = raised(engine, move || asks.as_ref().is_some_and(|asks| asks()))?;
+    let outcome = raised(engine, move |window| asks.as_ref().is_some_and(|asks| asks(window)));
     drop(told);
+    // Also of what went before the engine failed.
+    let uncarried = going.map_or_else(Vec::new, |going| {
+        std::mem::take(&mut *going.lock().unwrap_or_else(PoisonError::into_inner)).finish()
+    });
+    let outcome = outcome?;
     let mut one_by_one = asked.one_by_one(&outcome.done);
     if restoring {
         // The Recycle Bin only knows the folder that they came in.
@@ -657,7 +731,7 @@ fn perform(owner: isize, op: FileOp) -> Result<(Performed, Option<Vec<Done>>), E
         completed: outcome.completed,
         cancelled: outcome.cancelled,
         items,
-        uncarried: Vec::new(),
+        uncarried,
     };
     Ok((performed, one_by_one))
 }

@@ -18,6 +18,7 @@ fn own(doing: Doing, count: usize) -> Own {
         count,
         name: Some("trip.jpg".into()),
         dest: matches!(doing, Doing::Copying | Doing::Moving).then(|| r"D:\Backup".into()),
+        asks_in: None,
     }
 }
 

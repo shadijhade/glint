@@ -206,7 +206,7 @@ pub(crate) fn is_connected(path: &Path, dir: bool) -> bool {
 }
 
 /// Whether the folder at `path` is shared on the network. Windows ends its share when it recycles it.
-fn is_shared(path: &Path) -> bool {
+pub(crate) fn is_shared(path: &Path) -> bool {
     const SHARES: &str = r"SYSTEM\CurrentControlSet\Services\LanmanServer\Shares";
     let (Some(path), Ok(shares)) = (path.to_str(), LOCAL_MACHINE.open(SHARES)) else {
         return false;
