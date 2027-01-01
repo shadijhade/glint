@@ -5,7 +5,7 @@ use crate::kit::prelude::*;
 use crate::theme;
 use glint_model::num::nearest_f32;
 use glint_model::style::HeadEffect;
-use gpui_kit::{HighlightStyle, Rgba, StyledText};
+use gpui_kit::{HighlightStyle, Rgba, StyledText, auto};
 
 /// Where the copies of the name are that make a light round it, or a line round its letters: across and down, as shares
 /// of how far out they are.
@@ -41,8 +41,9 @@ pub(super) fn written<E: Styled + ParentElement>(title: E, name: &SharedString, 
             .text_color(color)
             .child(name.clone())
     };
-    // Room round the name that nothing beside it gives up.
-    let roomy = |title: E| title.relative().p(ROOM).m(-ROOM);
+    // Room round the name that nothing beside it gives up. With it the name is wider than what it is in, which it goes out of by
+    // as much: it ends where that does all the same, and isn't cut for it.
+    let roomy = |title: E| title.relative().p(ROOM).m(-ROOM).max_w(auto());
     match theme::head(cx).effect {
         HeadEffect::None => title.child(name.clone()),
         HeadEffect::Gradient => title.child(in_colors(name, t.foreground, t.primary)),

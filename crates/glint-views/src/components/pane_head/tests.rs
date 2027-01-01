@@ -13,9 +13,13 @@ use crate::testing;
 use glint_kit::testing::passes_on;
 use glint_model::entries::attr;
 use glint_model::paths::RECYCLE_BIN;
+use glint_model::style::HeadEffect;
 use gpui_kit::test::TestWindowExt as _;
 use gpui_kit::{TestAppContext, VisualTestContext};
 use std::time::Duration;
+
+/// A folder whose name is longer than any pane is wide.
+const LONG: &str = "C:\\A folder with a name that no pane has the room for, however wide somebody makes their window";
 
 fn disk() -> FakeDisk {
     let disk = FakeDisk::new();
@@ -30,6 +34,7 @@ fn disk() -> FakeDisk {
         ],
     );
     disk.folder("C:\\Work\\src", Vec::new());
+    disk.folder(LONG, Vec::new());
     disk
 }
 
@@ -1382,6 +1387,41 @@ fn the_folders_picture_opens_the_drives_and_places_and_the_menu_goes_with_the_fo
     assert_eq!(rows(&mut visual), None);
     let here = visual.update(|_, cx| explorer::explorer(cx).read(cx).current_location().clone());
     assert!(here.is_recycle_bin(), "{here:?}");
+}
+
+/// What is drawn round the letters of a name has room round them, and takes none of the name's: one that fits is whole, and
+/// one that doesn't is cut where it is without.
+#[gpui_kit::test]
+fn a_name_is_not_cut_for_what_is_drawn_round_its_letters(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (_, mut visual) = open(cx);
+    let place = |effect: HeadEffect, visual: &mut VisualTestContext| {
+        testing::restyle(visual, |style| style.head.effect = effect);
+        visual.run_until_parked();
+        visual.update(|window, cx| {
+            window.render_frame(cx);
+            window.find("pane-head-title").bounds()
+        })
+    };
+    let near = |a: Pixels, b: Pixels| (a - b).abs() < px(1.);
+    let mut widest = px(0.);
+    for folder in ["C:\\Work", LONG] {
+        go(&mut visual, folder);
+        let plain = place(HeadEffect::None, &mut visual);
+        assert!(plain.size.width > widest, "{folder}: {plain:?}");
+        widest = plain.size.width;
+        for &effect in HeadEffect::ALL {
+            let has_room = matches!(effect, HeadEffect::Shadow | HeadEffect::Glow | HeadEffect::Outline);
+            let round = if has_room { px(3.) } else { px(0.) };
+            let (now, letters) = (place(effect, &mut visual), plain.dilate(round));
+            assert!(
+                near(now.left(), letters.left()) && near(now.right(), letters.right()),
+                "{effect:?} in {folder}: {now:?} for {letters:?}"
+            );
+        }
+    }
+    let pane = visual.update(|window, _| window.viewport_size().width);
+    assert!(widest < pane, "the long one is cut: {widest:?} of {pane:?}");
 }
 
 /// What a plugin says of the folder itself, such as the branch that a repository is on, stands behind the folder's name.
