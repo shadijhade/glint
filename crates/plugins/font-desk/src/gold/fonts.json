@@ -1,0 +1,712 @@
+{
+ "fonts": {
+  "sans": {
+   "file": "7cfe383a 2132",
+   "facts": {
+    "format": "ttf",
+    "outlines": "truetype",
+    "faces": 1,
+    "size": 2132,
+    "unpacked": 2132,
+    "family": "Aurora Sans",
+    "style": "Regular",
+    "name": "Aurora Sans Regular",
+    "id": "AuroraSans-Regular",
+    "version": "2.100",
+    "designer": "Ada Lovelace",
+    "foundry": "Aurora Foundry",
+    "copyright": "Copyright 2026 Aurora Foundry",
+    "license": "SIL OFL",
+    "weight": 400,
+    "italic": false,
+    "mono": false,
+    "variable": false,
+    "class": "Sans-serif",
+    "glyphs": 7,
+    "metrics": [1000, 800, -200, 520, 720],
+    "axes": [],
+    "features": [],
+    "scripts": [
+     ["Latin", 100]
+    ]
+   },
+   "characters": 96,
+   "glyphs": {
+    "0": [
+     5,
+     600,
+     [100, 0, 500, 700],
+     "M 100 0 L 100 700 L 500 700 L 500 0 Z"
+    ],
+    " ": [1, 300],
+    "A": [
+     2,
+     650,
+     [60, 0, 580, 720],
+     "M 60 0 L 320 720 L 580 0 L 480 0 L 420 200 L 220 200 L 160 0 Z M 250 290 L 390 290 L 320 520 Z"
+    ],
+    "a": [
+     3,
+     540,
+     [100, 0, 440, 520],
+     "M 100 130 Q 100 260 100 390 Q 100 520 270 520 Q 440 520 440 0 Q 100 0 100 130 Z"
+    ],
+    "g": [
+     4,
+     560,
+     [90, -160, 460, 500],
+     "M 90 -160 L 90 500 L 460 500 L 460 -160 Z"
+    ],
+    "Á": [
+     6,
+     650,
+     [60, 0, 580, 900],
+     "M 60 0 L 320 720 L 580 0 L 480 0 L 420 200 L 220 200 L 160 0 Z M 250 290 L 390 290 L 320 520 Z M 200 740 L 200 915 L 310 915 L 310 740 Z"
+    ],
+    "б": [
+     0,
+     600,
+     [80, 0, 520, 700],
+     "M 80 0 L 80 700 L 520 700 L 520 0 Z"
+    ]
+   },
+   "drawn": {
+    "thumbnail": "e5f5aedf 976",
+    "specimen": "d67fcfd6 2274",
+    "lines": "446379b9 8623",
+    "waterfall": "fc64ad25 9780",
+    "glyphs": "be859231 17282",
+    "light_glyphs": "4974a3a8 1163",
+    "tile": "23ca049b 7203",
+    "light_tile": "3c749a0e 7760",
+    "poster": "d4976755 29190",
+    "light_poster": "e83993e8 30504"
+   }
+  },
+  "mono": {
+   "file": "b0b91c77 2744",
+   "facts": {
+    "format": "ttf",
+    "outlines": "truetype",
+    "faces": 1,
+    "size": 2744,
+    "unpacked": 2744,
+    "family": "Aurora Mono",
+    "style": "Bold Italic",
+    "name": "Aurora Mono Bold Italic",
+    "id": "AuroraMono-BoldItalic",
+    "version": "2.100",
+    "designer": "Ada Lovelace",
+    "foundry": "Aurora Foundry",
+    "copyright": "Copyright 2026 Aurora Foundry",
+    "license": "SIL OFL",
+    "weight": 700,
+    "italic": true,
+    "mono": true,
+    "variable": true,
+    "class": "Monospace",
+    "glyphs": 7,
+    "metrics": [1000, 800, -200, 520, 720],
+    "axes": [
+     ["wght", "Weight", 100, 400, 900],
+     ["wdth", "Width", 75, 100, 125]
+    ],
+    "features": ["calt", "liga", "tnum"],
+    "scripts": [
+     ["Latin", 100],
+     ["Cyrillic", 50],
+     ["Arabic", 56]
+    ]
+   },
+   "characters": 148,
+   "glyphs": {
+    "0": [
+     5,
+     600,
+     [100, 0, 500, 700],
+     "M 100 0 L 100 700 L 500 700 L 500 0 Z"
+    ],
+    " ": [1, 600],
+    "A": [
+     2,
+     600,
+     [60, 0, 580, 720],
+     "M 60 0 L 320 720 L 580 0 L 480 0 L 420 200 L 220 200 L 160 0 Z M 250 290 L 390 290 L 320 520 Z"
+    ],
+    "a": [
+     3,
+     600,
+     [100, 0, 440, 520],
+     "M 100 130 Q 100 260 100 390 Q 100 520 270 520 Q 440 520 440 0 Q 100 0 100 130 Z"
+    ],
+    "g": [
+     4,
+     600,
+     [90, -160, 460, 500],
+     "M 90 -160 L 90 500 L 460 500 L 460 -160 Z"
+    ],
+    "Á": [
+     6,
+     650,
+     [60, 0, 580, 900],
+     "M 60 0 L 320 720 L 580 0 L 480 0 L 420 200 L 220 200 L 160 0 Z M 250 290 L 390 290 L 320 520 Z M 200 740 L 200 915 L 310 915 L 310 740 Z"
+    ],
+    "б": [
+     0,
+     600,
+     [80, 0, 520, 700],
+     "M 80 0 L 80 700 L 520 700 L 520 0 Z"
+    ]
+   },
+   "drawn": {
+    "thumbnail": "35c7dd72 984",
+    "specimen": "0db997ac 2284",
+    "lines": "45293d7f 9498",
+    "waterfall": "d52d7f24 9563",
+    "glyphs": "be859231 17282",
+    "light_glyphs": "4974a3a8 1163",
+    "tile": "792ba6ca 7267",
+    "light_tile": "d3094b03 7773",
+    "poster": "3675c1d8 29207",
+    "light_poster": "c6fc99bd 30588"
+   }
+  },
+  "serif": {
+   "file": "63d02bef 1964",
+   "facts": {
+    "format": "otf",
+    "outlines": "cff",
+    "faces": 1,
+    "size": 1964,
+    "unpacked": 1964,
+    "family": "Editorial Serif",
+    "style": "Regular",
+    "name": "Editorial Serif Regular",
+    "id": "EditorialSerif-Regular",
+    "version": "2.100",
+    "designer": "Ada Lovelace",
+    "foundry": "Brand & Söhne",
+    "copyright": "Copyright 2026 Brand & Söhne",
+    "license": "Apache 2.0",
+    "weight": 400,
+    "italic": false,
+    "mono": false,
+    "variable": false,
+    "class": "Serif",
+    "glyphs": 6,
+    "metrics": [1000, 800, -200, 520, 720],
+    "axes": [],
+    "features": [],
+    "scripts": [
+     ["Latin", 100]
+    ]
+   },
+   "characters": 95,
+   "glyphs": {
+    "0": [
+     5,
+     600,
+     [100, 0, 500, 700],
+     "M 100 0 L 100 700 L 500 700 L 500 0 Z"
+    ],
+    " ": [1, 300],
+    "A": [
+     2,
+     650,
+     [80, 0, 1120, 1720],
+     "M 80 0 C 80 320 220 1020 480 1720 C 600 1720 860 1340 1120 640 Z"
+    ],
+    "a": [
+     3,
+     540,
+     [80, 0, 1120, 1720],
+     "M 80 0 C 80 320 220 1020 480 1720 C 600 1720 860 1340 1120 640 Z"
+    ],
+    "g": [
+     4,
+     560,
+     [100, 0, 500, 700],
+     "M 100 0 L 100 700 L 500 700 L 500 0 Z"
+    ],
+    "Á": [
+     0,
+     600,
+     [100, 0, 500, 700],
+     "M 100 0 L 100 700 L 500 700 L 500 0 Z"
+    ],
+    "б": [
+     0,
+     600,
+     [100, 0, 500, 700],
+     "M 100 0 L 100 700 L 500 700 L 500 0 Z"
+    ]
+   },
+   "drawn": {
+    "thumbnail": "bd5079ba 911",
+    "specimen": "6cda651f 2037",
+    "lines": "3747e894 7090",
+    "waterfall": "f877a567 8236",
+    "glyphs": "de8cdc72 15788",
+    "light_glyphs": "a8713699 951",
+    "tile": "1cad39fb 6058",
+    "light_tile": "c13d301e 6567",
+    "poster": "82fb3260 24948",
+    "light_poster": "5450e55e 25622"
+   }
+  },
+  "faces": {
+   "file": "a81e1e6f 4260",
+   "facts": {
+    "format": "ttc",
+    "outlines": "truetype",
+    "faces": 2,
+    "size": 4260,
+    "unpacked": 4260,
+    "family": "Aurora Sans",
+    "style": "Bold",
+    "name": "Aurora Sans Bold",
+    "id": "AuroraSans-Bold",
+    "version": "2.100",
+    "designer": "Ada Lovelace",
+    "foundry": "Aurora Foundry",
+    "copyright": "Copyright 2026 Aurora Foundry",
+    "license": "SIL OFL",
+    "weight": 700,
+    "italic": false,
+    "mono": false,
+    "variable": false,
+    "class": "Sans-serif",
+    "glyphs": 7,
+    "metrics": [1000, 800, -200, 520, 720],
+    "axes": [],
+    "features": [],
+    "scripts": [
+     ["Latin", 100]
+    ]
+   },
+   "characters": 96,
+   "glyphs": {
+    "0": [
+     5,
+     600,
+     [100, 0, 500, 700],
+     "M 100 0 L 100 700 L 500 700 L 500 0 Z"
+    ],
+    " ": [1, 300],
+    "A": [
+     2,
+     650,
+     [60, 0, 580, 720],
+     "M 60 0 L 320 720 L 580 0 L 480 0 L 420 200 L 220 200 L 160 0 Z M 250 290 L 390 290 L 320 520 Z"
+    ],
+    "a": [
+     3,
+     540,
+     [100, 0, 440, 520],
+     "M 100 130 Q 100 260 100 390 Q 100 520 270 520 Q 440 520 440 0 Q 100 0 100 130 Z"
+    ],
+    "g": [
+     4,
+     560,
+     [90, -160, 460, 500],
+     "M 90 -160 L 90 500 L 460 500 L 460 -160 Z"
+    ],
+    "Á": [
+     6,
+     650,
+     [60, 0, 580, 900],
+     "M 60 0 L 320 720 L 580 0 L 480 0 L 420 200 L 220 200 L 160 0 Z M 250 290 L 390 290 L 320 520 Z M 200 740 L 200 915 L 310 915 L 310 740 Z"
+    ],
+    "б": [
+     0,
+     600,
+     [80, 0, 520, 700],
+     "M 80 0 L 80 700 L 520 700 L 520 0 Z"
+    ]
+   },
+   "drawn": {
+    "thumbnail": "043305a4 984",
+    "specimen": "d67fcfd6 2274",
+    "lines": "446379b9 8623",
+    "waterfall": "fc64ad25 9780",
+    "glyphs": "be859231 17282",
+    "light_glyphs": "4974a3a8 1163",
+    "tile": "764a8f1c 7200",
+    "light_tile": "1d79dabe 7757",
+    "poster": "8482f673 29187",
+    "light_poster": "17f8a9c7 30501"
+   }
+  },
+  "woff": {
+   "file": null,
+   "facts": {
+    "format": "woff",
+    "outlines": "truetype",
+    "faces": 1,
+    "size": null,
+    "unpacked": 1948,
+    "family": "Brand Pro",
+    "style": "Bold",
+    "name": "Brand Pro Bold",
+    "id": "BrandPro-Bold",
+    "version": "2.100",
+    "designer": "Ada Lovelace",
+    "foundry": "Brand Foundry",
+    "copyright": "Copyright 2026 Brand Foundry",
+    "license": "Commercial",
+    "weight": 700,
+    "italic": false,
+    "mono": false,
+    "variable": false,
+    "class": "Sans-serif",
+    "glyphs": 7,
+    "metrics": [1000, 800, -200, 520, 720],
+    "axes": [],
+    "features": [],
+    "scripts": [
+     ["Latin", 100]
+    ]
+   },
+   "characters": 96,
+   "glyphs": {
+    "0": [
+     5,
+     600,
+     [100, 0, 500, 700],
+     "M 100 0 L 100 700 L 500 700 L 500 0 Z"
+    ],
+    " ": [1, 300],
+    "A": [
+     2,
+     650,
+     [60, 0, 580, 720],
+     "M 60 0 L 320 720 L 580 0 L 480 0 L 420 200 L 220 200 L 160 0 Z M 250 290 L 390 290 L 320 520 Z"
+    ],
+    "a": [
+     3,
+     540,
+     [100, 0, 440, 520],
+     "M 100 130 Q 100 260 100 390 Q 100 520 270 520 Q 440 520 440 0 Q 100 0 100 130 Z"
+    ],
+    "g": [
+     4,
+     560,
+     [90, -160, 460, 500],
+     "M 90 -160 L 90 500 L 460 500 L 460 -160 Z"
+    ],
+    "Á": [
+     6,
+     650,
+     [60, 0, 580, 900],
+     "M 60 0 L 320 720 L 580 0 L 480 0 L 420 200 L 220 200 L 160 0 Z M 250 290 L 390 290 L 320 520 Z M 200 740 L 200 915 L 310 915 L 310 740 Z"
+    ],
+    "б": [
+     0,
+     600,
+     [80, 0, 520, 700],
+     "M 80 0 L 80 700 L 520 700 L 520 0 Z"
+    ]
+   },
+   "drawn": {
+    "thumbnail": "89bbdf48 982",
+    "specimen": "d67fcfd6 2274",
+    "lines": "446379b9 8623",
+    "waterfall": "fc64ad25 9780",
+    "glyphs": "be859231 17282",
+    "light_glyphs": "4974a3a8 1163",
+    "tile": "59fd3366 7199",
+    "light_tile": "da7c6094 7756",
+    "poster": "b92d9410 28917",
+    "light_poster": "02b4cd25 30499"
+   }
+  },
+  "woff2": {
+   "file": "a9a48304 1016",
+   "facts": {
+    "format": "woff2",
+    "outlines": "truetype",
+    "faces": 1,
+    "size": 1016,
+    "unpacked": 2744,
+    "family": "Aurora Mono",
+    "style": "Bold Italic",
+    "name": "Aurora Mono Bold Italic",
+    "id": "AuroraMono-BoldItalic",
+    "version": "2.100",
+    "designer": "Ada Lovelace",
+    "foundry": "Aurora Foundry",
+    "copyright": "Copyright 2026 Aurora Foundry",
+    "license": "SIL OFL",
+    "weight": 700,
+    "italic": true,
+    "mono": true,
+    "variable": true,
+    "class": "Monospace",
+    "glyphs": 7,
+    "metrics": [1000, 800, -200, 520, 720],
+    "axes": [
+     ["wght", "Weight", 100, 400, 900],
+     ["wdth", "Width", 75, 100, 125]
+    ],
+    "features": ["calt", "liga", "tnum"],
+    "scripts": [
+     ["Latin", 100],
+     ["Cyrillic", 50],
+     ["Arabic", 56]
+    ]
+   },
+   "characters": 148,
+   "glyphs": {
+    "0": [
+     5,
+     600,
+     [100, 0, 500, 700],
+     "M 100 0 L 100 700 L 500 700 L 500 0 Z"
+    ],
+    " ": [1, 600],
+    "A": [
+     2,
+     600,
+     [60, 0, 580, 720],
+     "M 60 0 L 320 720 L 580 0 L 480 0 L 420 200 L 220 200 L 160 0 Z M 250 290 L 390 290 L 320 520 Z"
+    ],
+    "a": [
+     3,
+     600,
+     [100, 0, 440, 520],
+     "M 100 130 Q 100 260 100 390 Q 100 520 270 520 Q 440 520 440 0 Q 100 0 100 130 Z"
+    ],
+    "g": [
+     4,
+     600,
+     [90, -160, 460, 500],
+     "M 90 -160 L 90 500 L 460 500 L 460 -160 Z"
+    ],
+    "Á": [
+     6,
+     650,
+     [60, 0, 580, 900],
+     "M 60 0 L 320 720 L 580 0 L 480 0 L 420 200 L 220 200 L 160 0 Z M 250 290 L 390 290 L 320 520 Z M 200 740 L 200 915 L 310 915 L 310 740 Z"
+    ],
+    "б": [
+     0,
+     600,
+     [80, 0, 520, 700],
+     "M 80 0 L 80 700 L 520 700 L 520 0 Z"
+    ]
+   },
+   "drawn": {
+    "thumbnail": "35c7dd72 984",
+    "specimen": "0db997ac 2284",
+    "lines": "45293d7f 9498",
+    "waterfall": "d52d7f24 9563",
+    "glyphs": "be859231 17282",
+    "light_glyphs": "4974a3a8 1163",
+    "tile": "792ba6ca 7267",
+    "light_tile": "d3094b03 7773",
+    "poster": "3675c1d8 29207",
+    "light_poster": "c6fc99bd 30588"
+   }
+  }
+ },
+ "thumbnail": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"256\" height=\"256\" viewBox=\"0 0 256 256\">\n<defs><linearGradient id=\"bg\" x1=\"0\" y1=\"0\" x2=\"0\" y2=\"1\"><stop offset=\"0\" stop-color=\"#ffffff\"/><stop offset=\"1\" stop-color=\"#f3f0ea\"/></linearGradient></defs>\n<rect x=\"10\" y=\"10\" width=\"236\" height=\"236\" rx=\"34\" fill=\"url(#bg)\" stroke=\"#d6d3cd\" stroke-width=\"3\"/>\n<line x1=\"28\" y1=\"177.6\" x2=\"228\" y2=\"177.6\" stroke=\"#4f46e5\" stroke-opacity=\"0.22\" stroke-width=\"2\" stroke-dasharray=\"5 5\"/>\n<path d=\"M37 177.6L82.9 50.4L128.9 177.6L111.2 177.6L100.6 142.3L65.3 142.3L54.7 177.6ZM70.6 126.4L95.3 126.4L82.9 85.7Z\" fill=\"#18181b\"/><path d=\"M158.9 154.6Q158.9 131.7 158.9 108.7Q158.9 85.7 189 85.7Q219 85.7 219 177.6Q158.9 177.6 158.9 154.6Z\" fill=\"#18181b\"/>\n<line x1=\"28\" y1=\"202\" x2=\"228\" y2=\"202\" stroke=\"#e4e0d8\" stroke-width=\"1.5\"/>\n<text x=\"128\" y=\"226\" text-anchor=\"middle\" font-family=\"Segoe UI, sans-serif\" font-size=\"14\" font-weight=\"600\" fill=\"#52525b\">Aurora Sans</text>\n</svg>",
+ "css": "@font-face {\n    font-family: \"Aurora Sans\";\n    src: url(\"./fonts/aurora.ttf\") format(\"truetype\");\n    font-weight: 400;\n    font-style: normal;\n    font-display: swap;\n}\n\n@font-face {\n    font-family: \"Aurora Mono\";\n    src: url(\"./fonts/aurora-mono.ttf\") format(\"truetype\");\n    font-weight: 100 900;\n    font-style: italic;\n    font-display: swap;\n}\n\n@font-face {\n    font-family: \"Editorial Serif\";\n    src: url(\"./fonts/Editorial.otf\") format(\"opentype\");\n    font-weight: 400;\n    font-style: normal;\n    font-display: swap;\n}\n\n@font-face {\n    font-family: \"Aurora Sans\";\n    src: url(\"./fonts/Aurora.ttc\") format(\"truetype\");\n    font-weight: 700;\n    font-style: normal;\n    font-display: swap;\n}\n\n@font-face {\n    font-family: \"Brand Pro\";\n    src: url(\"./fonts/BrandPro-Bold.woff\") format(\"woff\");\n    font-weight: 700;\n    font-style: normal;\n    font-display: swap;\n}\n\n@font-face {\n    font-family: \"Aurora Mono\";\n    src: url(\"./fonts/aurora%20mono.woff2\") format(\"woff2\");\n    font-weight: 100 900;\n    font-style: italic;\n    font-display: swap;\n}\n\n@font-face {\n    font-family: \"Aurora Sans\";\n    src: url(\"./fonts/copy%20of%20aurora.ttf\") format(\"truetype\");\n    font-weight: 400;\n    font-style: normal;\n    font-display: swap;\n}",
+ "findings": [
+  ["aurora.ttf", "info", "No WOFF2 companion", "Convert to WOFF2 before shipping on the web (typically 40–65% smaller)"],
+  ["Editorial.otf", "info", "No WOFF2 companion", "Convert to WOFF2 before shipping on the web (typically 40–65% smaller)"],
+  ["BrandPro-Bold.woff", "warn", "Large web font (273 KB)", "Subset unused unicode ranges to cut page load time"],
+  ["BrandPro-Bold.woff", "warn", "Commercial license", "Verify web or app embedding rights before distributing"],
+  ["copy of aurora.ttf", "info", "No WOFF2 companion", "Convert to WOFF2 before shipping on the web (typically 40–65% smaller)"],
+  ["copy of aurora.ttf", "warn", "Duplicate face of aurora.ttf", "Same family, style, and format already exists in this folder"]
+ ],
+ "sorted": {
+  "family": {
+   "moves": [
+    ["aurora.ttf", "Aurora Sans", "aurora.ttf", "Aurora Sans · Regular"],
+    ["aurora-mono.ttf", "Aurora Mono", "aurora-mono.ttf", "Aurora Mono · Bold Italic"],
+    ["Editorial.otf", "Editorial Serif", "Editorial.otf", "Editorial Serif · Regular"],
+    ["Aurora.ttc", "Aurora Sans", "Aurora.ttc", "Aurora Sans · Bold"],
+    ["BrandPro-Bold.woff", "Brand Pro", "BrandPro-Bold.woff", "Brand Pro · Bold"],
+    ["aurora mono.woff2", "Aurora Mono", "aurora mono.woff2", "Aurora Mono · Bold Italic"],
+    ["copy of aurora.ttf", "Aurora Sans", "copy of aurora.ttf", "Aurora Sans · Regular"]
+   ],
+   "steps": [
+    ["move", "C:\\Fonts\\aurora.ttf", "C:\\Fonts\\Aurora Sans"],
+    ["move", "C:\\Fonts\\aurora-mono.ttf", "C:\\Fonts\\Aurora Mono"],
+    ["move", "C:\\Fonts\\Editorial.otf", "C:\\Fonts\\Editorial Serif"],
+    ["move", "C:\\Fonts\\Aurora.ttc", "C:\\Fonts\\Aurora Sans"],
+    ["move", "C:\\Fonts\\BrandPro-Bold.woff", "C:\\Fonts\\Brand Pro"],
+    ["move", "C:\\Fonts\\aurora mono.woff2", "C:\\Fonts\\Aurora Mono"],
+    ["move", "C:\\Fonts\\copy of aurora.ttf", "C:\\Fonts\\Aurora Sans"]
+   ]
+  },
+  "family renamed": {
+   "moves": [
+    ["aurora.ttf", "Aurora Sans", "Aurora Sans Regular.ttf", "Aurora Sans · Regular"],
+    ["aurora-mono.ttf", "Aurora Mono", "Aurora Mono Bold Italic.ttf", "Aurora Mono · Bold Italic"],
+    ["Editorial.otf", "Editorial Serif", "Editorial Serif Regular.otf", "Editorial Serif · Regular"],
+    ["Aurora.ttc", "Aurora Sans", "Aurora Sans Bold.ttc", "Aurora Sans · Bold"],
+    ["BrandPro-Bold.woff", "Brand Pro", "Brand Pro Bold.woff", "Brand Pro · Bold"],
+    ["aurora mono.woff2", "Aurora Mono", "Aurora Mono Bold Italic.woff2", "Aurora Mono · Bold Italic"],
+    ["copy of aurora.ttf", "Aurora Sans", "Aurora Sans Regular (2).ttf", "Aurora Sans · Regular"]
+   ],
+   "steps": [
+    ["rename", "C:\\Fonts\\aurora.ttf", "Aurora Sans Regular.ttf"],
+    ["rename", "C:\\Fonts\\aurora-mono.ttf", "Aurora Mono Bold Italic.ttf"],
+    ["rename", "C:\\Fonts\\Editorial.otf", "Editorial Serif Regular.otf"],
+    ["rename", "C:\\Fonts\\Aurora.ttc", "Aurora Sans Bold.ttc"],
+    ["rename", "C:\\Fonts\\BrandPro-Bold.woff", "Brand Pro Bold.woff"],
+    ["rename", "C:\\Fonts\\aurora mono.woff2", "Aurora Mono Bold Italic.woff2"],
+    ["rename", "C:\\Fonts\\copy of aurora.ttf", "Aurora Sans Regular (2).ttf"],
+    ["move", "C:\\Fonts\\aurora.ttf", "C:\\Fonts\\Aurora Sans"],
+    ["move", "C:\\Fonts\\aurora-mono.ttf", "C:\\Fonts\\Aurora Mono"],
+    ["move", "C:\\Fonts\\Editorial.otf", "C:\\Fonts\\Editorial Serif"],
+    ["move", "C:\\Fonts\\Aurora.ttc", "C:\\Fonts\\Aurora Sans"],
+    ["move", "C:\\Fonts\\BrandPro-Bold.woff", "C:\\Fonts\\Brand Pro"],
+    ["move", "C:\\Fonts\\aurora mono.woff2", "C:\\Fonts\\Aurora Mono"],
+    ["move", "C:\\Fonts\\copy of aurora.ttf", "C:\\Fonts\\Aurora Sans"]
+   ]
+  },
+  "foundryFamily": {
+   "moves": [
+    ["aurora.ttf", "Aurora Foundry\\Aurora Sans", "aurora.ttf", "Aurora Sans · Regular"],
+    ["aurora-mono.ttf", "Aurora Foundry\\Aurora Mono", "aurora-mono.ttf", "Aurora Mono · Bold Italic"],
+    ["Editorial.otf", "Brand & Söhne\\Editorial Serif", "Editorial.otf", "Editorial Serif · Regular"],
+    ["Aurora.ttc", "Aurora Foundry\\Aurora Sans", "Aurora.ttc", "Aurora Sans · Bold"],
+    ["BrandPro-Bold.woff", "Brand Foundry\\Brand Pro", "BrandPro-Bold.woff", "Brand Pro · Bold"],
+    ["aurora mono.woff2", "Aurora Foundry\\Aurora Mono", "aurora mono.woff2", "Aurora Mono · Bold Italic"],
+    ["copy of aurora.ttf", "Aurora Foundry\\Aurora Sans", "copy of aurora.ttf", "Aurora Sans · Regular"]
+   ],
+   "steps": [
+    ["move", "C:\\Fonts\\aurora.ttf", "C:\\Fonts\\Aurora Foundry\\Aurora Sans"],
+    ["move", "C:\\Fonts\\aurora-mono.ttf", "C:\\Fonts\\Aurora Foundry\\Aurora Mono"],
+    ["move", "C:\\Fonts\\Editorial.otf", "C:\\Fonts\\Brand & Söhne\\Editorial Serif"],
+    ["move", "C:\\Fonts\\Aurora.ttc", "C:\\Fonts\\Aurora Foundry\\Aurora Sans"],
+    ["move", "C:\\Fonts\\BrandPro-Bold.woff", "C:\\Fonts\\Brand Foundry\\Brand Pro"],
+    ["move", "C:\\Fonts\\aurora mono.woff2", "C:\\Fonts\\Aurora Foundry\\Aurora Mono"],
+    ["move", "C:\\Fonts\\copy of aurora.ttf", "C:\\Fonts\\Aurora Foundry\\Aurora Sans"]
+   ]
+  },
+  "foundryFamily renamed": {
+   "moves": [
+    ["aurora.ttf", "Aurora Foundry\\Aurora Sans", "Aurora Sans Regular.ttf", "Aurora Sans · Regular"],
+    ["aurora-mono.ttf", "Aurora Foundry\\Aurora Mono", "Aurora Mono Bold Italic.ttf", "Aurora Mono · Bold Italic"],
+    ["Editorial.otf", "Brand & Söhne\\Editorial Serif", "Editorial Serif Regular.otf", "Editorial Serif · Regular"],
+    ["Aurora.ttc", "Aurora Foundry\\Aurora Sans", "Aurora Sans Bold.ttc", "Aurora Sans · Bold"],
+    ["BrandPro-Bold.woff", "Brand Foundry\\Brand Pro", "Brand Pro Bold.woff", "Brand Pro · Bold"],
+    ["aurora mono.woff2", "Aurora Foundry\\Aurora Mono", "Aurora Mono Bold Italic.woff2", "Aurora Mono · Bold Italic"],
+    ["copy of aurora.ttf", "Aurora Foundry\\Aurora Sans", "Aurora Sans Regular (2).ttf", "Aurora Sans · Regular"]
+   ],
+   "steps": [
+    ["rename", "C:\\Fonts\\aurora.ttf", "Aurora Sans Regular.ttf"],
+    ["rename", "C:\\Fonts\\aurora-mono.ttf", "Aurora Mono Bold Italic.ttf"],
+    ["rename", "C:\\Fonts\\Editorial.otf", "Editorial Serif Regular.otf"],
+    ["rename", "C:\\Fonts\\Aurora.ttc", "Aurora Sans Bold.ttc"],
+    ["rename", "C:\\Fonts\\BrandPro-Bold.woff", "Brand Pro Bold.woff"],
+    ["rename", "C:\\Fonts\\aurora mono.woff2", "Aurora Mono Bold Italic.woff2"],
+    ["rename", "C:\\Fonts\\copy of aurora.ttf", "Aurora Sans Regular (2).ttf"],
+    ["move", "C:\\Fonts\\aurora.ttf", "C:\\Fonts\\Aurora Foundry\\Aurora Sans"],
+    ["move", "C:\\Fonts\\aurora-mono.ttf", "C:\\Fonts\\Aurora Foundry\\Aurora Mono"],
+    ["move", "C:\\Fonts\\Editorial.otf", "C:\\Fonts\\Brand & Söhne\\Editorial Serif"],
+    ["move", "C:\\Fonts\\Aurora.ttc", "C:\\Fonts\\Aurora Foundry\\Aurora Sans"],
+    ["move", "C:\\Fonts\\BrandPro-Bold.woff", "C:\\Fonts\\Brand Foundry\\Brand Pro"],
+    ["move", "C:\\Fonts\\aurora mono.woff2", "C:\\Fonts\\Aurora Foundry\\Aurora Mono"],
+    ["move", "C:\\Fonts\\copy of aurora.ttf", "C:\\Fonts\\Aurora Foundry\\Aurora Sans"]
+   ]
+  },
+  "licenseFamily": {
+   "moves": [
+    ["aurora.ttf", "SIL OFL\\Aurora Sans", "aurora.ttf", "Aurora Sans · Regular"],
+    ["aurora-mono.ttf", "SIL OFL\\Aurora Mono", "aurora-mono.ttf", "Aurora Mono · Bold Italic"],
+    ["Editorial.otf", "Apache 2.0\\Editorial Serif", "Editorial.otf", "Editorial Serif · Regular"],
+    ["Aurora.ttc", "SIL OFL\\Aurora Sans", "Aurora.ttc", "Aurora Sans · Bold"],
+    ["BrandPro-Bold.woff", "Commercial\\Brand Pro", "BrandPro-Bold.woff", "Brand Pro · Bold"],
+    ["aurora mono.woff2", "SIL OFL\\Aurora Mono", "aurora mono.woff2", "Aurora Mono · Bold Italic"],
+    ["copy of aurora.ttf", "SIL OFL\\Aurora Sans", "copy of aurora.ttf", "Aurora Sans · Regular"]
+   ],
+   "steps": [
+    ["move", "C:\\Fonts\\aurora.ttf", "C:\\Fonts\\SIL OFL\\Aurora Sans"],
+    ["move", "C:\\Fonts\\aurora-mono.ttf", "C:\\Fonts\\SIL OFL\\Aurora Mono"],
+    ["move", "C:\\Fonts\\Editorial.otf", "C:\\Fonts\\Apache 2.0\\Editorial Serif"],
+    ["move", "C:\\Fonts\\Aurora.ttc", "C:\\Fonts\\SIL OFL\\Aurora Sans"],
+    ["move", "C:\\Fonts\\BrandPro-Bold.woff", "C:\\Fonts\\Commercial\\Brand Pro"],
+    ["move", "C:\\Fonts\\aurora mono.woff2", "C:\\Fonts\\SIL OFL\\Aurora Mono"],
+    ["move", "C:\\Fonts\\copy of aurora.ttf", "C:\\Fonts\\SIL OFL\\Aurora Sans"]
+   ]
+  },
+  "licenseFamily renamed": {
+   "moves": [
+    ["aurora.ttf", "SIL OFL\\Aurora Sans", "Aurora Sans Regular.ttf", "Aurora Sans · Regular"],
+    ["aurora-mono.ttf", "SIL OFL\\Aurora Mono", "Aurora Mono Bold Italic.ttf", "Aurora Mono · Bold Italic"],
+    ["Editorial.otf", "Apache 2.0\\Editorial Serif", "Editorial Serif Regular.otf", "Editorial Serif · Regular"],
+    ["Aurora.ttc", "SIL OFL\\Aurora Sans", "Aurora Sans Bold.ttc", "Aurora Sans · Bold"],
+    ["BrandPro-Bold.woff", "Commercial\\Brand Pro", "Brand Pro Bold.woff", "Brand Pro · Bold"],
+    ["aurora mono.woff2", "SIL OFL\\Aurora Mono", "Aurora Mono Bold Italic.woff2", "Aurora Mono · Bold Italic"],
+    ["copy of aurora.ttf", "SIL OFL\\Aurora Sans", "Aurora Sans Regular (2).ttf", "Aurora Sans · Regular"]
+   ],
+   "steps": [
+    ["rename", "C:\\Fonts\\aurora.ttf", "Aurora Sans Regular.ttf"],
+    ["rename", "C:\\Fonts\\aurora-mono.ttf", "Aurora Mono Bold Italic.ttf"],
+    ["rename", "C:\\Fonts\\Editorial.otf", "Editorial Serif Regular.otf"],
+    ["rename", "C:\\Fonts\\Aurora.ttc", "Aurora Sans Bold.ttc"],
+    ["rename", "C:\\Fonts\\BrandPro-Bold.woff", "Brand Pro Bold.woff"],
+    ["rename", "C:\\Fonts\\aurora mono.woff2", "Aurora Mono Bold Italic.woff2"],
+    ["rename", "C:\\Fonts\\copy of aurora.ttf", "Aurora Sans Regular (2).ttf"],
+    ["move", "C:\\Fonts\\aurora.ttf", "C:\\Fonts\\SIL OFL\\Aurora Sans"],
+    ["move", "C:\\Fonts\\aurora-mono.ttf", "C:\\Fonts\\SIL OFL\\Aurora Mono"],
+    ["move", "C:\\Fonts\\Editorial.otf", "C:\\Fonts\\Apache 2.0\\Editorial Serif"],
+    ["move", "C:\\Fonts\\Aurora.ttc", "C:\\Fonts\\SIL OFL\\Aurora Sans"],
+    ["move", "C:\\Fonts\\BrandPro-Bold.woff", "C:\\Fonts\\Commercial\\Brand Pro"],
+    ["move", "C:\\Fonts\\aurora mono.woff2", "C:\\Fonts\\SIL OFL\\Aurora Mono"],
+    ["move", "C:\\Fonts\\copy of aurora.ttf", "C:\\Fonts\\SIL OFL\\Aurora Sans"]
+   ]
+  },
+  "classFamily": {
+   "moves": [
+    ["aurora.ttf", "Sans-serif\\Aurora Sans", "aurora.ttf", "Aurora Sans · Regular"],
+    ["aurora-mono.ttf", "Monospace\\Aurora Mono", "aurora-mono.ttf", "Aurora Mono · Bold Italic"],
+    ["Editorial.otf", "Serif\\Editorial Serif", "Editorial.otf", "Editorial Serif · Regular"],
+    ["Aurora.ttc", "Sans-serif\\Aurora Sans", "Aurora.ttc", "Aurora Sans · Bold"],
+    ["BrandPro-Bold.woff", "Sans-serif\\Brand Pro", "BrandPro-Bold.woff", "Brand Pro · Bold"],
+    ["aurora mono.woff2", "Monospace\\Aurora Mono", "aurora mono.woff2", "Aurora Mono · Bold Italic"],
+    ["copy of aurora.ttf", "Sans-serif\\Aurora Sans", "copy of aurora.ttf", "Aurora Sans · Regular"]
+   ],
+   "steps": [
+    ["move", "C:\\Fonts\\aurora.ttf", "C:\\Fonts\\Sans-serif\\Aurora Sans"],
+    ["move", "C:\\Fonts\\aurora-mono.ttf", "C:\\Fonts\\Monospace\\Aurora Mono"],
+    ["move", "C:\\Fonts\\Editorial.otf", "C:\\Fonts\\Serif\\Editorial Serif"],
+    ["move", "C:\\Fonts\\Aurora.ttc", "C:\\Fonts\\Sans-serif\\Aurora Sans"],
+    ["move", "C:\\Fonts\\BrandPro-Bold.woff", "C:\\Fonts\\Sans-serif\\Brand Pro"],
+    ["move", "C:\\Fonts\\aurora mono.woff2", "C:\\Fonts\\Monospace\\Aurora Mono"],
+    ["move", "C:\\Fonts\\copy of aurora.ttf", "C:\\Fonts\\Sans-serif\\Aurora Sans"]
+   ]
+  },
+  "classFamily renamed": {
+   "moves": [
+    ["aurora.ttf", "Sans-serif\\Aurora Sans", "Aurora Sans Regular.ttf", "Aurora Sans · Regular"],
+    ["aurora-mono.ttf", "Monospace\\Aurora Mono", "Aurora Mono Bold Italic.ttf", "Aurora Mono · Bold Italic"],
+    ["Editorial.otf", "Serif\\Editorial Serif", "Editorial Serif Regular.otf", "Editorial Serif · Regular"],
+    ["Aurora.ttc", "Sans-serif\\Aurora Sans", "Aurora Sans Bold.ttc", "Aurora Sans · Bold"],
+    ["BrandPro-Bold.woff", "Sans-serif\\Brand Pro", "Brand Pro Bold.woff", "Brand Pro · Bold"],
+    ["aurora mono.woff2", "Monospace\\Aurora Mono", "Aurora Mono Bold Italic.woff2", "Aurora Mono · Bold Italic"],
+    ["copy of aurora.ttf", "Sans-serif\\Aurora Sans", "Aurora Sans Regular (2).ttf", "Aurora Sans · Regular"]
+   ],
+   "steps": [
+    ["rename", "C:\\Fonts\\aurora.ttf", "Aurora Sans Regular.ttf"],
+    ["rename", "C:\\Fonts\\aurora-mono.ttf", "Aurora Mono Bold Italic.ttf"],
+    ["rename", "C:\\Fonts\\Editorial.otf", "Editorial Serif Regular.otf"],
+    ["rename", "C:\\Fonts\\Aurora.ttc", "Aurora Sans Bold.ttc"],
+    ["rename", "C:\\Fonts\\BrandPro-Bold.woff", "Brand Pro Bold.woff"],
+    ["rename", "C:\\Fonts\\aurora mono.woff2", "Aurora Mono Bold Italic.woff2"],
+    ["rename", "C:\\Fonts\\copy of aurora.ttf", "Aurora Sans Regular (2).ttf"],
+    ["move", "C:\\Fonts\\aurora.ttf", "C:\\Fonts\\Sans-serif\\Aurora Sans"],
+    ["move", "C:\\Fonts\\aurora-mono.ttf", "C:\\Fonts\\Monospace\\Aurora Mono"],
+    ["move", "C:\\Fonts\\Editorial.otf", "C:\\Fonts\\Serif\\Editorial Serif"],
+    ["move", "C:\\Fonts\\Aurora.ttc", "C:\\Fonts\\Sans-serif\\Aurora Sans"],
+    ["move", "C:\\Fonts\\BrandPro-Bold.woff", "C:\\Fonts\\Sans-serif\\Brand Pro"],
+    ["move", "C:\\Fonts\\aurora mono.woff2", "C:\\Fonts\\Monospace\\Aurora Mono"],
+    ["move", "C:\\Fonts\\copy of aurora.ttf", "C:\\Fonts\\Sans-serif\\Aurora Sans"]
+   ]
+  }
+ }
+}
