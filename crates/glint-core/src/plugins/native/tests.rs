@@ -6,6 +6,8 @@ use super::*;
 use crate::ordinary;
 use crate::testing::Scratch;
 use glint_win::process::launch::Launch;
+use std::sync::Barrier;
+use std::thread;
 
 /// The public half of the tests' key, as `update-pubkey.txt` has the one of Glint's updates.
 pub(in crate::plugins) const KEY: &str = "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDA4MDcwNjA1MDQwMzAyMDEKUldRQkFnTUVCUVlIQ0ZvVndvbG5YRE5yem84dnpKSnhsanoxZm5ZVmw5V2NzMWhQcjlMc3g0b28K";
@@ -182,6 +184,30 @@ fn the_program_that_starts_is_glints_own_copy_of_what_was_looked_at() {
     let other = in_place(&root, "studio.exe", b"MZ: another program").unwrap();
     assert_ne!(other.program, program);
     assert_eq!(fs::read_dir(real(&root).unwrap()).unwrap().count(), 2);
+}
+
+/// The thumbnails of a folder ask for several things at once, the first time too.
+#[test]
+fn all_that_want_a_program_at_once_get_the_same_copy() {
+    let scratch = Scratch::new("native at once");
+    for round in 0..8 {
+        let root = scratch.path().join(round.to_string());
+        let begins = Barrier::new(6);
+        let wants = || {
+            begins.wait();
+            in_place(&root, "studio.exe", PROGRAM.as_bytes())
+        };
+        let engines: Vec<io::Result<Engine>> = thread::scope(|scope| {
+            let all: Vec<_> = (0..6).map(|_| scope.spawn(wants)).collect();
+            all.into_iter().map(|one| one.join().unwrap()).collect()
+        });
+        let programs: Vec<PathBuf> = engines
+            .iter()
+            .map(|engine| engine.as_ref().unwrap().program.clone())
+            .collect();
+        assert!(programs.iter().all(|program| *program == programs[0]), "{programs:?}");
+        assert_eq!(fs::read_dir(programs[0].parent().unwrap()).unwrap().count(), 1);
+    }
 }
 
 /// Windows starts a program that somebody holds open against writing and deleting.

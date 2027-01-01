@@ -220,13 +220,7 @@ fn in_place(root: &Path, exe: &str, bytes: &[u8]) -> io::Result<Engine> {
     name.truncate(32);
     let folder = root.join(name);
     let path = folder.join(exe);
-    let held = if let Some(held) = kept(&path, bytes) {
-        held
-    } else {
-        fs::create_dir_all(&folder)?;
-        fsx::write_whole(&path, bytes)?;
-        kept(&path, bytes).ok_or_else(|| io::Error::from(io::ErrorKind::InvalidData))?
-    };
+    let held = kept(&path, bytes).map_or_else(|| written(&folder, &path, bytes), Ok)?;
     Ok(Engine {
         // A copy of Glint from the Microsoft Store has its data where Windows keeps it for that copy alone.
         program: real(&folder)?.join(exe),
@@ -235,6 +229,25 @@ fn in_place(root: &Path, exe: &str, bytes: &[u8]) -> io::Result<Engine> {
         patience: Patience::default(),
         _held: Some(Arc::new(held)),
     })
+}
+
+/// Writes the copy at `path`, which is the only file in `folder`, and gives it as [`kept`] does.
+///
+/// # Errors
+///
+/// As [`in_place`].
+fn written(folder: &Path, path: &Path, bytes: &[u8]) -> io::Result<File> {
+    // A folder with thumbnails asks for several things at once, and each of them finds no copy the first time. One writes it
+    // for all: once it runs, Windows lets nobody write over it.
+    static ONE: Mutex<()> = Mutex::new(());
+    let _one = ONE.lock().unwrap_or_else(PoisonError::into_inner);
+    if let Some(held) = kept(path, bytes) {
+        return Ok(held);
+    }
+    fs::create_dir_all(folder)?;
+    let wrote = fsx::write_whole(path, bytes);
+    // Another Glint may have been first. Then this one couldn't write, and what it needs is there.
+    kept(path, bytes).ok_or_else(|| wrote.err().unwrap_or_else(|| io::ErrorKind::InvalidData.into()))
 }
 
 /// The copy at `path`, open so that nobody writes to it, deletes or renames it meanwhile, when it has just these
