@@ -530,7 +530,7 @@ mod tests {
         assert_eq!((is_dark("#1b2430"), is_dark("#e8e4da")), (true, false));
     }
 
-    /// What the script made of the same: `scratchpad/gold/color.ts` under Deno.
+    /// What the script made of the same.
     #[test]
     fn colors_come_out_as_the_script_made_them() {
         let mut throws = dice(11.0);

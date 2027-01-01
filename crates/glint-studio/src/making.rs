@@ -4,6 +4,10 @@
 //!
 //! It was written for a script first, whose numbers and texts behave as JavaScript's do. Where a theme, a name's
 //! shield or a drawing has to come out as it did there, [`js`], [`math`] and [`letters`] have what behaves the same.
+//!
+//! The lists in `gold` are what that script made of what the tests are given: Theme Studio 1.7.0, the TypeScript at the
+//! tag `theme-studio-1.7.0` of glint-plugins. They are compared to the last letter. A test that puts itself into the
+//! state of then (`options::before`) has only what the script knew.
 
 pub mod agent;
 pub mod along;

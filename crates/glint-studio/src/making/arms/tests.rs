@@ -265,8 +265,7 @@ fn each_window_can_be_read_by_day_and_by_night_and_glint_takes_its_drawings() {
 
 #[test]
 fn a_name_is_folded_as_the_script_folds_it() {
-    // Names in many scripts and with odd letters, and what the script made of each: `scratchpad/gold/arms_fold.ts`
-    // under Deno.
+    // Names in many scripts and with odd letters, and what the script made of each.
     let gold = lines(include_str!("../gold/arms_fold.txt"));
     let mut wrong = Vec::new();
     for line in &gold {
@@ -286,7 +285,7 @@ fn a_name_is_folded_as_the_script_folds_it() {
 #[test]
 fn each_name_has_the_arms_that_the_script_gives_it() {
     // A line has which arms of a name, the name, their plan, shape, lines and charge, and how long all of them are as
-    // the script writes them, with a number that stands for that: `scratchpad/gold/arms_made.ts` under Deno.
+    // the script writes them, with a number that stands for that.
     let gold = lines(include_str!("../gold/arms_made.txt"));
     let (mut wrong, mut kinds) = (Vec::new(), HashSet::new());
     for line in &gold {
@@ -318,7 +317,7 @@ fn each_name_has_the_arms_that_the_script_gives_it() {
 
 #[test]
 fn a_coat_of_arms_is_written_as_the_script_writes_it() {
-    // Whole coats of arms, at least one of each kind: `scratchpad/gold/arms_whole.ts` under Deno.
+    // Whole coats of arms, at least one of each kind.
     let gold = lines(include_str!("../gold/arms_whole.txt"));
     for line in &gold {
         let mut parts = line.split('\t');
@@ -335,7 +334,7 @@ fn what_is_drawn_and_made_from_each_coat_of_arms_is_what_the_script_makes() {
     const COLORS: [&str; 4] = ["#123456", "@accent", "#ffffff", "currentColor"];
     const WHAT: [&str; 7] = ["shield", "charge", "sign", "banner", "tile", "theme", "named theme"];
     // A line has which arms of a name, the name, and then how long each of these is, with a number that stands for
-    // it: `scratchpad/gold/arms_drawn.ts` under Deno.
+    // it.
     let gold = lines(include_str!("../gold/arms_drawn.txt"));
     let mut wrong = Vec::new();
     for (at, line) in gold.iter().enumerate() {
@@ -401,8 +400,7 @@ fn laid_out(layout: &Layout) -> String {
 fn each_plan_lays_out_each_charge_on_each_shape_as_the_script_does_it() {
     // A line has a plan, a charge and a shape, then houses that stand for all that the dice of the plan can choose
     // (the first letter of what their lines look like, and the seed of their dice), and then how long all their
-    // layouts are as the script writes them, with a number that stands for them: `scratchpad/gold/arms_plans.ts`
-    // under Deno.
+    // layouts are as the script writes them, with a number that stands for them.
     let gold = lines(include_str!("../gold/arms_plans.txt"));
     let mut wrong = Vec::new();
     for line in &gold {
@@ -445,7 +443,7 @@ fn two_coats_of_arms_are_drawn_and_made_whole_as_the_script_does_it() {
             say("named theme", &js::stringify(&Json::Object(theme_of(&arms, name)))),
         ]);
     }
-    // What the script made of the same two: `scratchpad/gold/arms_shown.ts` under Deno.
+    // What the script made of the same two.
     assert_lines(&made, include_str!("../gold/arms_shown.txt"));
 }
 
@@ -834,6 +832,6 @@ fn houses() -> Vec<String> {
 #[test]
 fn each_part_makes_what_it_makes_in_the_script() {
     let made = [lists(), shapes(), fields(), whole_fields(), fittings(), houses()].concat();
-    // What each part of the script made of the same: `scratchpad/gold/arms_parts.ts` under Deno.
+    // What each part of the script made of the same.
     assert_lines(&made, include_str!("../gold/arms_parts.txt"));
 }

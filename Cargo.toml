@@ -115,6 +115,11 @@ codegen-units = 1
 codegen-units = 1
 [profile.release.package.glint-core]
 codegen-units = 1
+# The Theme Studio comes as a download of its own, and nothing it does takes long. Built for size it has 16.5 MB and not 21,
+# and the download 5.3 and not 6.9.
+[profile.release.package.glint-studio]
+codegen-units = 1
+opt-level = "s"
 
 # A release to measure, not to ship (docs/architecture/ui.md, "Speed is measured in the real app"): optimised the same
 # way, with the line tables a profiler reads. The window's crates keep their debug assertions, so it behaves as a

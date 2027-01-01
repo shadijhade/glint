@@ -83,7 +83,7 @@ fn differing(made: &[String], gold: &str) -> Vec<String> {
         .collect()
 }
 
-/// What the script draws for the same: `scratchpad/gold/drawn1_makers.ts` under Deno.
+/// What the script draws for the same.
 #[test]
 fn light_landscapes_and_the_sky_are_drawn_as_the_script_draws_them() {
     let differing = differing(&drawings(), include_str!("../gold/drawn_land.txt"));
@@ -165,7 +165,7 @@ fn lines_round_heights() -> Vec<String> {
     all
 }
 
-/// What the script finds for the same: `scratchpad/gold/drawn1_rounds.ts` under Deno.
+/// What the script finds for the same.
 #[test]
 fn the_lines_round_the_heights_of_a_land_are_where_the_script_has_them() {
     let differing = differing(&lines_round_heights(), include_str!("../gold/drawn_rounds.txt"));

@@ -86,7 +86,7 @@ fn gold(printed: &str) -> String {
     printed.trim().replace("\r\n", "\n")
 }
 
-/// The themes that the script tried the effects on, in its order: `scratchpad/gold/alive_themes.ts` under Deno.
+/// The themes that the script tried the effects on, in its order.
 fn gold_themes() -> Vec<Theme> {
     gold(include_str!("../../gold/alive_themes.txt"))
         .lines()
@@ -264,7 +264,7 @@ fn the_themes_of_these_tests_are_those_that_the_script_tried() {
 
 #[test]
 fn each_effect_is_called_placed_and_drawn_as_the_script_has_it() {
-    // What the script says of the same: `scratchpad/gold/alive_said.ts` under Deno. A line for each effect with what
+    // What the script says of the same. A line for each effect with what
     // it is known by and called, one for each of its things, and one for each of its drawings with how long it is and
     // a number that stands for it.
     let mut lines = Vec::new();
@@ -289,7 +289,7 @@ fn each_effect_is_called_placed_and_drawn_as_the_script_has_it() {
 #[test]
 fn each_effect_makes_of_each_theme_what_the_script_made_of_it() {
     let _before = before::go_back();
-    // What the script made of the same: `scratchpad/gold/alive_made.ts` under Deno. A line for each effect, theme and
+    // What the script made of the same. A line for each effect, theme and
     // strength with a number that stands for the theme that comes of it and how long that is, and one for some of the
     // effect put on again over all of itself.
     let wanted = gold(include_str!("../../gold/alive_made.txt"));
@@ -341,7 +341,7 @@ fn each_effect_makes_of_each_theme_what_the_script_made_of_it() {
 #[test]
 fn the_whole_of_what_an_effect_makes_is_what_the_script_made() {
     let _before = before::go_back();
-    // What the script made of the same: `scratchpad/gold/alive_whole.ts` under Deno. All of each effect on the theme
+    // What the script made of the same. All of each effect on the theme
     // with a cat, and of the four whose things say the most also some of it over all of itself on a theme with odd
     // stickers, and some of it on one with little room.
     let themes = gold_themes();

@@ -2,8 +2,9 @@
 //! are dropped, and time passes. After each step there is all that the studio's script had then: the look of the
 //! window, the page, and what the studio has made of what lies around it.
 //!
-//! `handover/golden/walk.ts` has written the list. With `WALK_GOLD=<file>` another list of its is gone through, and
-//! with `WALK_OUT=<folder>` that has what there was where something differs: it says there what the script had too.
+//! The script itself has written the list: Theme Studio 1.7.0, which is at the tag `theme-studio-1.7.0` of glint-plugins.
+//! With `WALK_GOLD=<file>` another list of its is gone through, and with `WALK_OUT=<folder>` that has what there was
+//! where something differs: it says there what the script had too.
 
 use crate::making::options::before;
 use crate::sdk::test::{State, Walk, World};

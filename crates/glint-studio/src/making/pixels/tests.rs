@@ -561,7 +561,7 @@ fn written(begin: &Begin) -> Json {
 #[test]
 fn the_signs_to_begin_from_are_those_that_the_script_has() {
     // Each sign as it is drawn, what stands for its drawing, its inks, and the same on pads of the other sizes; then
-    // some drawings whole, and what stands for all the signs: `scratchpad/gold/pixels_begins.ts` under Deno.
+    // some drawings whole, and what stands for all the signs.
     let mut lines = Vec::new();
     for begin in BEGINS.iter() {
         let (id, pad) = (begin.id, &begin.pad);
@@ -653,8 +653,8 @@ fn made_by_chance(lines: &mut Vec<String>) {
 #[test]
 fn chance_draws_the_creatures_the_ornaments_and_the_signs_that_it_draws_in_the_script() {
     // Creatures and ornaments of many seeds, in dyes that differ and in dyes that are the same, and then the signs
-    // that lists of inks give, some of them from seeds that are no counts: `scratchpad/gold/pixels_signs.ts` under
-    // Deno. Most lines have only what stands for a sign, or for ten of them.
+    // that lists of inks give, some of them from seeds that are no counts. Most lines have only what stands for a
+    // sign, or for ten of them.
     let mut lines = Vec::new();
     made_by_chance(&mut lines);
     for (nth, inks) in LISTS.into_iter().enumerate() {
@@ -785,8 +785,7 @@ fn report(lines: &mut Vec<String>, seed: usize, pad: &Pad) {
 fn a_pad_as_a_whole_becomes_what_the_script_makes_of_it() {
     // Pads that dice throw, of the sizes that a pad has and of others, some with an ink that has no name; each moved
     // by whole cells and by amounts that are none, turned, flipped, outlined, on pads of other sizes and beside pads
-    // that are like it or not; then the sizes that a pad has, and empty pads: `scratchpad/gold/pixels_pads.ts` under
-    // Deno.
+    // that are like it or not; then the sizes that a pad has, and empty pads.
     let mut lines = Vec::new();
     for seed in 0..66 {
         let pad = patched(SIDES[seed % SIDES.len()], &inks_of_seed(seed), nearest_f64(seed));
@@ -883,7 +882,7 @@ fn each_tool_leaves_on_a_pad_what_it_leaves_in_the_script() {
     // The mirrors and the tools as they are to choose from; every tool with every mirror on a ground of each size;
     // then strokes one after another, with places at the very edges, beyond them and nowhere, and with an ink that
     // has no name: the pad after each. Then lines of no place, of one and of the same again, and pads of no cell, of
-    // one and of four: `scratchpad/gold/pixels_tools.ts` under Deno.
+    // one and of four.
     let mut lines = Vec::new();
     for mirror in MIRRORS {
         assert_eq!(Mirror::of(mirror.id.name()), Some(mirror.id));
@@ -969,7 +968,7 @@ fn ruled() -> Vec<(&'static str, Pad)> {
 #[test]
 fn a_pad_is_written_as_the_drawing_that_the_script_writes() {
     // Empty pads, pads with patches and pads of noise in one ink and in several, the longest drawing that there can
-    // be, and pads that are drawn by a rule, each with its cells: `scratchpad/gold/pixels_drawing.ts` under Deno. The
+    // be, and pads that are drawn by a rule, each with its cells. The
     // drawings of small pads are there whole, and of the others what stands for them.
     let show = |name: &str, pad: &Pad, is_whole: bool| {
         let svg = svg_of(pad);
@@ -1053,8 +1052,7 @@ fn read_again() -> Vec<String> {
 fn a_text_is_read_as_the_pad_that_the_script_reads_in_it() {
     // First drawings of pads that are thrown here as they are there, read again in three ways. Then texts with what
     // the script read in each: drawings by hand with every kind of frame, of what a path says, of ink and of way,
-    // whole ones and broken ones, and drawings of the pad with slips of the pen in them:
-    // `scratchpad/gold/pixels_read.ts` under Deno.
+    // whole ones and broken ones, and drawings of the pad with slips of the pen in them.
     let gold = include_str!("../gold/pixels_read.txt");
     let mut lines = read_again();
     let (mut texts, mut pads) = (0, 0);
@@ -1080,7 +1078,7 @@ const PADS: usize = 210;
 #[test]
 fn a_picture_comes_to_the_pad_as_the_script_brings_it() {
     // Pictures that dice throw on pads of each size, the picture of the test above, pictures with fewer pixels than
-    // they say, and pictures in which there is little or nothing: `scratchpad/gold/pixels_brought.ts` under Deno.
+    // they say, and pictures in which there is little or nothing.
     let mut lines = Vec::new();
     let text = |picture: &Pixels, size: usize| text_or_none(pad_from(picture, size).as_ref());
     for seed in 0..150 {
@@ -1202,7 +1200,7 @@ fn pictured() -> Vec<(&'static str, Pad)> {
 fn the_picture_to_draw_on_has_the_pixels_that_the_script_gives_it() {
     // Pads of each size at many widths, with each mirror, for the light and for the dark, and with room on the right:
     // how large each picture is and what stands for its bytes, and small ones whole. At the end how often it asked
-    // for the color of an ink, and for which: `scratchpad/gold/pixels_picture.ts` under Deno.
+    // for the color of an ink, and for which.
     const WIDE: [usize; 18] = [161, 160, 112, 111, 96, 57, 56, 55, 33, 32, 16, 9, 8, 7, 3, 2, 1, 0];
     let pads = pictured();
     let (heart, small) = (&pads[0].1, &pads[6].1);

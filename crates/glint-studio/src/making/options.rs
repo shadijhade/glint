@@ -424,7 +424,7 @@ mod tests {
 
     #[test]
     fn each_thing_to_choose_is_as_the_script_has_it() {
-        // What the script's table says: `scratchpad/gold/options.ts` under Deno.
+        // What the script's table says.
         let _before = before::go_back();
         let written: Vec<String> = options()
             .iter()
