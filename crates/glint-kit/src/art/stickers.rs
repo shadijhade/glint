@@ -31,9 +31,12 @@ thread_local! {
 const WINDOWS: usize = 16;
 
 /// Notes how far the files of `window` are scrolled, for what is stuck on it and goes a little of that way, and has it drawn
-/// again where something does. Said by whoever shows the files, each time they are somewhere else.
-pub fn files_scrolled(by: Point<Pixels>, window: &Window, cx: &mut App) {
-    let (id, by) = (window.window_handle().window_id(), (f32::from(by.x), f32::from(by.y)));
+/// again where something does. Said by whoever shows the files, each time they are somewhere else, with the `offset` that
+/// their list has then.
+pub fn files_scrolled(offset: Point<Pixels>, window: &Window, cx: &mut App) {
+    // A list that is scrolled down by 40 pixels is drawn 40 higher: its offset is less than nothing.
+    let by = (-f32::from(offset.x), -f32::from(offset.y));
+    let id = window.window_handle().window_id();
     let is_elsewhere = SCROLLED.with_borrow_mut(|all| note_scrolled(all, id, by));
     let goes_with = |sticker: &Sticker| sticker.parallax.scroll_x != 0 || sticker.parallax.scroll_y != 0;
     let stuck = !cx.reduce_motion() && theme::stickers(cx).iter().any(goes_with);
@@ -927,6 +930,34 @@ mod tests {
             all.iter().all(|(window, _)| *window != id(1)),
             "the oldest are forgotten"
         );
+    }
+
+    /// A list that is scrolled down has an offset of less than nothing, and its files have gone up.
+    #[gpui_kit::test]
+    fn what_goes_with_the_files_goes_up_as_they_are_scrolled_down(cx: &mut TestAppContext) {
+        let _guard = testing::lock();
+        cx.update(testing::init);
+        let goes_half = Sticker {
+            parallax: style::Parallax {
+                scroll_x: -50,
+                scroll_y: 50,
+                ..style::Parallax::default()
+            },
+            ..Sticker::new(Motif::parse("cat").expect("a sign"))
+        };
+        let window = cx.add_empty_window();
+        window.update(|window, cx| {
+            let room = Bounds::new(point(px(0.), px(0.)), size(px(800.), px(600.)));
+            files_scrolled(point(px(-10.), px(-40.)), window, cx);
+            assert_eq!(
+                scrolled(window),
+                (10., 40.),
+                "as far as they went, and no less than nothing"
+            );
+            assert_eq!(gone_with(&goes_half, room, window), (5., -20.));
+            files_scrolled(point(px(0.), px(0.)), window, cx);
+            assert_eq!(gone_with(&goes_half, room, window), (0., 0.));
+        });
     }
 
     #[gpui_kit::test]
