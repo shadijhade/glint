@@ -1211,7 +1211,7 @@ pub static READINGS: [Reading; 8] = [
     },
     Reading {
         id: "bold",
-        label: english!("Bold"),
+        label: english!("Vivid"),
         mode: None,
         beside: &[
             ("backdrop", "solid"),

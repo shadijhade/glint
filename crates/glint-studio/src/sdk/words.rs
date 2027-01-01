@@ -14,6 +14,8 @@ pub use glint_model::format::plural_sentence;
 /// `text` in the interface's language, with its `{name}` parts filled from `vars`. [`crate::t`] writes that shorter.
 #[must_use]
 pub fn said(text: &str, vars: &[(&str, String)]) -> String {
+    #[cfg(test)]
+    let text = crate::making::options::before::as_it_was(text);
     let vars: Vec<(&str, &str)> = vars.iter().map(|(name, value)| (*name, value.as_str())).collect();
     i18n::t(i18n::current(), text, &vars).into_owned()
 }

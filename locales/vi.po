@@ -2600,7 +2600,6 @@ msgstr "Gần đây"
 #: crates/glint-explorer/src/explorer/types.rs
 #: crates/glint-model/src/columns.rs crates/glint-model/src/style/mood.rs
 #: crates/glint-studio/src/pages/icons.rs
-#: crates/glint-studio/src/pages/shapes.rs
 #: crates/glint-views/src/components/address_bar/mod.rs
 #: crates/glint-views/src/components/address_bar/roots.rs
 #: crates/glint-views/src/components/miniature/rail.rs
@@ -2807,9 +2806,7 @@ msgid "Folders"
 msgstr "Thư mục"
 
 #: crates/glint-kit/src/actions.rs crates/glint-kit/src/shortcuts/commands.rs
-#: crates/glint-model/src/menu_rows.rs crates/glint-studio/src/pages/pointed.rs
-#: crates/glint-studio/src/pages/shapes.rs
-#: crates/glint-ui/src/data_folder/row.rs
+#: crates/glint-model/src/menu_rows.rs crates/glint-ui/src/data_folder/row.rs
 #: crates/glint-views/src/components/answer_bar/draw.rs
 #: crates/glint-views/src/components/menus/folder.rs
 #: crates/glint-views/src/components/menus/item/rows.rs
@@ -3826,7 +3823,6 @@ msgstr "Tệp trước"
 
 #. a list has its folders and files in one order, with neither of them first.
 #: crates/glint-model/src/entries/sort.rs
-#: crates/glint-studio/src/pages/mixing.rs
 msgid "Mixed"
 msgstr "Trộn lẫn"
 
@@ -5251,7 +5247,6 @@ msgid "Living cells"
 msgstr "Tế bào sống"
 
 #: crates/glint-model/src/style/craft/blocks.rs
-#: crates/glint-studio/src/making/drawn/weave.rs
 #: crates/glint-views/src/components/settings/pages.rs
 #: crates/glint-views/src/components/style/knobs.rs
 msgid "Stripes"
@@ -5397,6 +5392,7 @@ msgstr ""
 
 #. a tool of a drawing pad.
 #: crates/glint-model/src/style/craft/pad/hand.rs
+#: crates/glint-studio/src/making/pixels/tools.rs
 msgid "Straight line"
 msgstr ""
 
@@ -5876,7 +5872,6 @@ msgid "Regular"
 msgstr "Thường"
 
 #: crates/glint-model/src/style/sculpt.rs
-#: crates/glint-studio/src/pages/placard.rs
 msgid "Wide"
 msgstr "Rộng"
 
@@ -6071,9 +6066,7 @@ msgid "Color"
 msgstr "Màu"
 
 #: crates/glint-model/src/style/shelf.rs
-#: crates/glint-studio/src/making/drawn/glass.rs
-#: crates/glint-studio/src/making/effects.rs
-#: crates/glint-studio/src/pages/background.rs
+#: crates/glint-studio/src/pages/finish.rs
 #: crates/glint-views/src/components/preview/picture.rs
 #: crates/glint-views/src/components/settings/appearance.rs
 #: crates/glint-views/src/components/theme_gallery/foot.rs
@@ -6082,6 +6075,7 @@ msgid "Light"
 msgstr "Sáng"
 
 #: crates/glint-model/src/style/shelf.rs
+#: crates/glint-studio/src/pages/finish.rs
 #: crates/glint-views/src/components/preview/picture.rs
 #: crates/glint-views/src/components/settings/appearance.rs
 #: crates/glint-views/src/components/theme_gallery/foot.rs
@@ -6233,7 +6227,6 @@ msgid "Keywords"
 msgstr "Từ khóa"
 
 #: crates/glint-model/src/style/syntax.rs
-#: crates/glint-studio/src/pages/icons.rs
 msgid "Texts"
 msgstr "Chuỗi"
 
@@ -6304,7 +6297,7 @@ msgstr "Pastel"
 msgid "By heat"
 msgstr "Theo nhiệt"
 
-#: crates/glint-model/src/style.rs crates/glint-studio/src/making/harmony.rs
+#: crates/glint-model/src/style.rs
 msgid "Square"
 msgstr "Vuông"
 
@@ -6436,7 +6429,7 @@ msgstr "Lá"
 msgid "Confetti"
 msgstr "Hoa giấy"
 
-#: crates/glint-model/src/style.rs crates/glint-studio/src/pages/files.rs
+#: crates/glint-model/src/style.rs
 #: crates/glint-views/src/dialogs/plugin/market/about.rs
 #: crates/glint-views/src/dialogs/plugin/market/rows.rs
 msgid "Your own"
@@ -6610,7 +6603,6 @@ msgid "Pill"
 msgstr "Viên nang"
 
 #: crates/glint-model/src/style.rs
-#: crates/glint-studio/src/making/pixels/tools.rs
 msgid "Line"
 msgstr "Đường kẻ"
 
@@ -7555,6 +7547,12 @@ msgstr "Độ không đều"
 msgid "Gaps"
 msgstr "Khe hở"
 
+#: crates/glint-studio/src/making/drawn/glass.rs
+#: crates/glint-studio/src/making/effects.rs
+#: crates/glint-studio/src/pages/background.rs
+msgid "Lighting"
+msgstr ""
+
 #: crates/glint-studio/src/making/drawn/halftone.rs
 msgid "Halftone dots"
 msgstr "Chấm bán sắc"
@@ -7706,9 +7704,8 @@ msgid "Sheets of paper with soft shadows"
 msgstr "Các lớp giấy có bóng mềm"
 
 #: crates/glint-studio/src/making/drawn/paper.rs
-#: crates/glint-views/src/components/preview/sheet.rs
-msgid "Sheets"
-msgstr "Các trang"
+msgid "Sheets of paper"
+msgstr ""
 
 #: crates/glint-studio/src/making/drawn/paper.rs
 msgid "How far the sheets reach"
@@ -7917,6 +7914,10 @@ msgstr "Độ rộng sợi"
 #: crates/glint-studio/src/making/drawn/weave.rs
 msgid "Threads that each one crosses"
 msgstr "Số sợi mỗi lần đan qua"
+
+#: crates/glint-studio/src/making/drawn/weave.rs
+msgid "Colored stripes"
+msgstr ""
 
 #: crates/glint-studio/src/making/effects/alive/lights.rs
 msgid "Small lights that come and go, each in its own time"
@@ -8506,6 +8507,10 @@ msgid "Three colors, equally far apart"
 msgstr "Ba màu cách đều nhau"
 
 #: crates/glint-studio/src/making/harmony.rs
+msgid "Four corners"
+msgstr ""
+
+#: crates/glint-studio/src/making/harmony.rs
 msgid "Four colors, equally far apart"
 msgstr "Bốn màu cách đều nhau"
 
@@ -8648,10 +8653,8 @@ msgstr "Màu thẫm"
 
 #: crates/glint-studio/src/making/palette.rs
 #: crates/glint-studio/src/making/photo.rs
-#: crates/glint-views/src/components/settings/text.rs
-#: crates/glint-views/src/components/theme_gallery/changes.rs
-msgid "Bold"
-msgstr "Đậm"
+msgid "Vivid"
+msgstr ""
 
 #: crates/glint-studio/src/making/photo.rs
 msgid "Faithful"
@@ -9051,9 +9054,8 @@ msgid ""
 msgstr ""
 
 #: crates/glint-studio/src/pages/agent.rs
-#: crates/glint-views/src/dialogs/cleanup/dialog/notices.rs
-msgid "Look again"
-msgstr "Tìm lại"
+msgid "Search again"
+msgstr ""
 
 #: crates/glint-studio/src/pages/agent.rs
 msgid ""
@@ -9980,6 +9982,11 @@ msgstr ""
 msgid "Icons"
 msgstr "Biểu tượng"
 
+#: crates/glint-studio/src/pages/files.rs
+#: crates/glint-studio/src/pages/own_icons.rs
+msgid "Your icons"
+msgstr ""
+
 #: crates/glint-studio/src/pages/find.rs
 msgid "Your own icons"
 msgstr ""
@@ -10108,21 +10115,9 @@ msgstr ""
 msgid "Some of it is hard to read in the light"
 msgstr ""
 
-#. one of three things to take hold of in the window: the light that shines into it from a corner or a side.
 #: crates/glint-studio/src/pages/finish.rs
-#: crates/glint-views/src/plugins/page/surface/handles.rs
-msgid "The light"
+msgid "Both modes"
 msgstr ""
-
-#: crates/glint-studio/src/pages/finish.rs
-msgid "The dark"
-msgstr ""
-
-#. the light and the dark side of a theme, both at once.
-#: crates/glint-studio/src/pages/finish.rs
-#: crates/glint-views/src/components/theme_gallery/stage.rs
-msgid "Both"
-msgstr "Cả hai"
 
 #: crates/glint-studio/src/pages/finish.rs
 msgid "Made for"
@@ -10451,6 +10446,10 @@ msgid "All files"
 msgstr "Tất cả tệp"
 
 #: crates/glint-studio/src/pages/icons.rs
+msgid "Text files"
+msgstr ""
+
+#: crates/glint-studio/src/pages/icons.rs
 msgid "Tables"
 msgstr ""
 
@@ -10686,6 +10685,10 @@ msgid "Others"
 msgstr "Ý tưởng khác"
 
 #: crates/glint-studio/src/pages/mixing.rs
+msgid "A mixture"
+msgstr ""
+
+#: crates/glint-studio/src/pages/mixing.rs
 msgid "This one"
 msgstr ""
 
@@ -10816,10 +10819,6 @@ msgstr "Biểu tượng"
 #: crates/glint-views/src/plugins/page/surface/pad/board.rs
 msgid "Your drawing"
 msgstr "Hình vẽ của bạn"
-
-#: crates/glint-studio/src/pages/own_icons.rs
-msgid "Your icons"
-msgstr ""
 
 #: crates/glint-studio/src/pages/own_icons.rs
 #: crates/glint-views/src/dialogs/batch_rename/engine.rs
@@ -11007,14 +11006,16 @@ msgid "Made in Glint"
 msgstr ""
 
 #: crates/glint-studio/src/pages/placard.rs
-msgid "Tall"
+msgid "Landscape"
 msgstr ""
 
-#. a title over choices: the shape of the rings that the colors go out in.
 #: crates/glint-studio/src/pages/placard.rs
-#: crates/glint-views/src/plugins/page/surface/fill.rs
-msgid "Shape"
-msgstr "Hình dạng"
+msgid "Portrait"
+msgstr ""
+
+#: crates/glint-studio/src/pages/placard.rs
+msgid "Orientation"
+msgstr ""
 
 #: crates/glint-studio/src/pages/placard.rs
 msgid "Save the picture"
@@ -11151,6 +11152,12 @@ msgstr ""
 
 #: crates/glint-studio/src/pages/pointed.rs
 msgid "Bold frame"
+msgstr ""
+
+#. a look whose files lie on the window itself, without a sheet or lines round them.
+#: crates/glint-studio/src/pages/pointed.rs
+#: crates/glint-studio/src/pages/shapes.rs
+msgid "Borderless"
 msgstr ""
 
 #: crates/glint-studio/src/pages/pointed.rs
@@ -11344,6 +11351,10 @@ msgstr ""
 
 #: crates/glint-studio/src/pages/shapes.rs
 msgid "Magazine"
+msgstr ""
+
+#: crates/glint-studio/src/pages/shapes.rs
+msgid "Art gallery"
 msgstr ""
 
 #. fonts of the window: words as in a letter, and numbers as from a typewriter.
@@ -18354,6 +18365,10 @@ msgid "This workbook is damaged, or isn't a workbook inside."
 msgstr "Sổ làm việc này bị hỏng, hoặc bên trong không phải sổ làm việc."
 
 #: crates/glint-views/src/components/preview/sheet.rs
+msgid "Sheets"
+msgstr "Các trang"
+
+#: crates/glint-views/src/components/preview/sheet.rs
 msgid "This sheet is empty."
 msgstr "Trang tính này trống."
 
@@ -22150,6 +22165,11 @@ msgstr "Do bạch kim rất quý nên sẽ dùng để lắp vô xương"
 msgid "Heavier letters are easier to read on a large screen, or from afar"
 msgstr "Chữ đậm hơn thì dễ đọc hơn trên màn hình lớn, hoặc từ xa"
 
+#: crates/glint-views/src/components/settings/text.rs
+#: crates/glint-views/src/components/theme_gallery/changes.rs
+msgid "Bold"
+msgstr "Đậm"
+
 #: crates/glint-views/src/components/settings/themes.rs
 msgid "Themes people made"
 msgstr "Chủ đề do mọi người tạo"
@@ -24569,6 +24589,11 @@ msgstr "Đường ngăn giữa hai bên"
 msgid "Light or dark"
 msgstr "Sáng hoặc tối"
 
+#. the light and the dark side of a theme, both at once.
+#: crates/glint-views/src/components/theme_gallery/stage.rs
+msgid "Both"
+msgstr "Cả hai"
+
 #: crates/glint-views/src/components/theme_gallery/stage.rs
 msgid "Beside mine"
 msgstr "So với của tôi"
@@ -25648,6 +25673,10 @@ msgstr "Đã tìm thấy"
 #: crates/glint-views/src/dialogs/cleanup/dialog/lines.rs
 msgid "{n} chosen"
 msgstr "đã chọn {n}"
+
+#: crates/glint-views/src/dialogs/cleanup/dialog/notices.rs
+msgid "Look again"
+msgstr "Tìm lại"
 
 #: crates/glint-views/src/dialogs/cleanup/dialog/notices.rs
 msgid "Couldn't look below “{folder}”: {reason}"
@@ -30159,6 +30188,11 @@ msgstr "Gỡ màu này"
 msgid "The colors between"
 msgstr "Các màu ở giữa"
 
+#. a title over choices: the shape of the rings that the colors go out in.
+#: crates/glint-views/src/plugins/page/surface/fill.rs
+msgid "Shape"
+msgstr "Hình dạng"
+
 #. how many points a grid has: so many down, and so many across.
 #: crates/glint-views/src/plugins/page/surface/fill.rs
 msgid "{rows} × {columns}"
@@ -30168,6 +30202,11 @@ msgstr "{rows} × {columns}"
 #: crates/glint-views/src/plugins/page/surface/fill.rs
 msgid "Points"
 msgstr "Số điểm"
+
+#. one of three things to take hold of in the window: the light that shines into it from a corner or a side.
+#: crates/glint-views/src/plugins/page/surface/handles.rs
+msgid "The light"
+msgstr ""
 
 #. one of three things to take hold of in the window: the wind that snow and leaves drift with.
 #: crates/glint-views/src/plugins/page/surface/handles.rs

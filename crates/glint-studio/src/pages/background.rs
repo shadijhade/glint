@@ -232,7 +232,7 @@ impl Side for Background {
 
     fn blocks(self: Rc<Self>) -> Vec<Block> {
         let (me, open) = (&self, self.open.get());
-        let labels = [t!("Window"), t!("Pattern"), t!("Header"), t!("Light")];
+        let labels = [t!("Window"), t!("Pattern"), t!("Header"), t!("Lighting")];
         let tabs = ui::tabs(
             TABS.iter().position(|one| *one == open).unwrap_or(0),
             labels.map(|label| (label, None)).to_vec(),

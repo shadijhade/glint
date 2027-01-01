@@ -265,7 +265,8 @@ impl Mixing {
         let one = before.map_or_else(|| Look::here(self.studio.work()), |mixed| mixed.one);
         let mixed = beside(one, other);
         *self.mixed.borrow_mut() = Some(mixed.clone());
-        self.mixes(Mixed { colors: 50.0, ..mixed }, t!("Mixed"), None).await?;
+        self.mixes(Mixed { colors: 50.0, ..mixed }, t!("A mixture"), None)
+            .await?;
         if is_over {
             self.studio.back().await?;
         }
@@ -384,7 +385,7 @@ impl Mixing {
             .title(|(part, _)| name_of_part(*part))
             .on_change(does!([me] |picked: Vec<(Part, Rc<Theme>)>| {
                 let given = picked.into_iter().map(|(part, _)| part).collect();
-                me.mixes_so(|mixed| mixed.given = given, t!("Mixed"), None).await
+                me.mixes_so(|mixed| mixed.given = given, t!("A mixture"), None).await
             }))
             .into()
     }
@@ -412,7 +413,7 @@ impl Side for Mixing {
             ui::slider(t!("Colors"), mixed.colors)
                 .more("unit", "%")
                 .on_number(does!([me] |colors: f64| {
-                    me.mixes_so(|mixed| mixed.colors = colors, t!("Mixed"), Some("mixed")).await
+                    me.mixes_so(|mixed| mixed.colors = colors, t!("A mixture"), Some("mixed")).await
                 }))
                 .into(),
             ui::button(t!("Mix with another look"), chooses).icon("images").into(),

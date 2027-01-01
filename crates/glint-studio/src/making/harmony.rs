@@ -69,7 +69,7 @@ pub static HARMONIES: [Harmony; 10] = [
     },
     Harmony {
         id: "square",
-        label: english!("Square"),
+        label: english!("Four corners"),
         detail: english!("Four colors, equally far apart"),
         turns: &[0.0, 180.0, 90.0, 270.0, 180.0],
     },

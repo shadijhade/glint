@@ -87,7 +87,8 @@ fn first_outlines() -> Vec<(&'static str, Json)> {
             json!({ "corners": "full", "lines": "bold", "depth": "none", "sheet": "islands", "buttons": "dots" }),
         ),
         (
-            english!("Open"),
+            // For translators: a look whose files lie on the window itself, without a sheet or lines round them.
+            english!("Borderless"),
             json!({ "corners": ["soft", "full"], "lines": "none", "depth": "none", "sheet": "open" }),
         ),
     ]
@@ -304,7 +305,7 @@ fn first_texts() -> Vec<(&'static str, Json)> {
         (english!("Old windows"), fonts("Tahoma", "Tahoma", "Lucida Console")),
         (english!("Magazine"), fonts("Georgia", "Corbel", "Consolas")),
         (
-            english!("Gallery"),
+            english!("Art gallery"),
             fonts("Franklin Gothic Medium", "Sylfaen", "Consolas"),
         ),
     ]

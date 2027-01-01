@@ -141,7 +141,7 @@ mod tests {
     fn a_poster_is_saved_in_the_shape_that_is_seen() {
         let (window, page) = finishing(Some(r"C:\Out"));
         page.press("A poster of it");
-        page.fill("Shape", "tall");
+        page.fill("Orientation", "tall");
         page.press("Save it as a drawing");
         let svg = window.around.files.borrow().text(r"C:\Out\Low Tide.svg");
         assert!(svg.starts_with("<svg "));

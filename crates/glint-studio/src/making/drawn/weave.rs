@@ -19,7 +19,7 @@ pub static WEAVE: Maker = Maker {
         slider("size", english!("Width of the threads"), 0.0, 100.0, 35.0),
         slider("over", english!("Threads that each one crosses"), 1.0, 3.0, 2.0),
         slider("gap", english!("Gaps"), 0.0, 100.0, 35.0),
-        slider("stripes", english!("Stripes"), 0.0, 5.0, 3.0),
+        slider("stripes", english!("Colored stripes"), 0.0, 5.0, 3.0),
     ],
     drawn: draw,
 };

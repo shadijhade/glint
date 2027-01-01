@@ -4,6 +4,7 @@
 #![expect(clippy::must_use_candidate, reason = "a test that asks for something looks at it")]
 
 use crate::making::theme::{Theme, plain, theme_of};
+use crate::making::times::at_time;
 use glint_model::plugins::wire::Failure;
 use serde_json::{Map, Value as Json, json};
 
@@ -51,6 +52,9 @@ const FOLLOW: [(&str, &str); 11] = [
     ("patternColor", "text"),
     ("weatherColor", "text"),
 ];
+
+/// The minute after midnight that it is: Glint says of a theme that goes with the day what its colors are now.
+const NOW: u16 = 2 * 60;
 
 /// What Glint looks like now, and the themes that are there.
 pub struct Look {
@@ -120,7 +124,10 @@ impl Look {
                 self.theme = theme;
                 Json::Null
             }
-            "colors" => Json::Object(colors_of(&theme(), params["dark"] == true)),
+            "colors" => {
+                let is_dark = params["dark"] == true;
+                Json::Object(colors_of(&at_time(&theme(), is_dark, NOW), is_dark))
+            }
             "options" => json!(self.options),
             "saved" => json!(self.saved),
             "save" => json!(self.saves(theme(), params["over"] == true)),

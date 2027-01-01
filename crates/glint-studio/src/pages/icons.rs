@@ -35,7 +35,7 @@ pub static FILES: [Icon; 19] = [
     icon("file-image", english!("Pictures"), "file-image"),
     icon("file-video", english!("Videos"), "file-play"),
     icon("file-audio", english!("Music"), "file-headphone"),
-    icon("file-text", english!("Texts"), "file-text"),
+    icon("file-text", english!("Text files"), "file-text"),
     icon("file-sheet", english!("Tables"), "file-spreadsheet"),
     icon("file-slides", english!("Slides"), "presentation"),
     icon("file-book", english!("Books"), "book-open"),

@@ -356,6 +356,40 @@ pub(crate) mod before {
         IS_ON.get()
     }
 
+    /// What the studio says otherwise than its script did, and what that said. Those words had another meaning elsewhere in
+    /// Glint, whose catalogs have one translation for each.
+    const SAID: [(&str, &str); 18] = [
+        ("Lighting", "Light"),
+        ("Light", "The light"),
+        ("Dark", "The dark"),
+        ("Both modes", "Both"),
+        ("Borderless", "Open"),
+        ("Landscape", "Wide"),
+        ("Portrait", "Tall"),
+        ("Orientation", "Shape"),
+        ("Vivid", "Bold"),
+        ("Your icons", "Your own"),
+        ("A mixture", "Mixed"),
+        ("Four corners", "Square"),
+        ("Sheets of paper", "Sheets"),
+        ("Colored stripes", "Stripes"),
+        ("Art gallery", "Gallery"),
+        ("Text files", "Texts"),
+        ("Search again", "Look again"),
+        ("Straight line", "Line"),
+    ];
+
+    /// `text` in the script's own words.
+    pub(crate) fn in_its_words(text: &str) -> &str {
+        let said = SAID.iter().find(|(now, _)| *now == text);
+        said.map_or(text, |(_, then)| then)
+    }
+
+    /// The same where there is only what the script knew, and else `text` itself.
+    pub(crate) fn as_it_was(text: &str) -> &str {
+        if is_on() { in_its_words(text) } else { text }
+    }
+
     /// As long as it is kept, there is only what the script knew.
     #[must_use]
     pub(crate) struct Before(bool);

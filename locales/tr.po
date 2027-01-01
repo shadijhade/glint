@@ -2629,7 +2629,6 @@ msgstr "Son öğeler"
 #: crates/glint-explorer/src/explorer/types.rs
 #: crates/glint-model/src/columns.rs crates/glint-model/src/style/mood.rs
 #: crates/glint-studio/src/pages/icons.rs
-#: crates/glint-studio/src/pages/shapes.rs
 #: crates/glint-views/src/components/address_bar/mod.rs
 #: crates/glint-views/src/components/address_bar/roots.rs
 #: crates/glint-views/src/components/miniature/rail.rs
@@ -2832,9 +2831,7 @@ msgid "Folders"
 msgstr "Klasörler"
 
 #: crates/glint-kit/src/actions.rs crates/glint-kit/src/shortcuts/commands.rs
-#: crates/glint-model/src/menu_rows.rs crates/glint-studio/src/pages/pointed.rs
-#: crates/glint-studio/src/pages/shapes.rs
-#: crates/glint-ui/src/data_folder/row.rs
+#: crates/glint-model/src/menu_rows.rs crates/glint-ui/src/data_folder/row.rs
 #: crates/glint-views/src/components/answer_bar/draw.rs
 #: crates/glint-views/src/components/menus/folder.rs
 #: crates/glint-views/src/components/menus/item/rows.rs
@@ -3851,7 +3848,6 @@ msgstr "Önce dosyalar"
 
 #. a list has its folders and files in one order, with neither of them first.
 #: crates/glint-model/src/entries/sort.rs
-#: crates/glint-studio/src/pages/mixing.rs
 msgid "Mixed"
 msgstr "Karışık"
 
@@ -5277,7 +5273,6 @@ msgid "Living cells"
 msgstr "Canlı hücreler"
 
 #: crates/glint-model/src/style/craft/blocks.rs
-#: crates/glint-studio/src/making/drawn/weave.rs
 #: crates/glint-views/src/components/settings/pages.rs
 #: crates/glint-views/src/components/style/knobs.rs
 msgid "Stripes"
@@ -5423,6 +5418,7 @@ msgstr "Köşeden köşeye yol"
 
 #. a tool of a drawing pad.
 #: crates/glint-model/src/style/craft/pad/hand.rs
+#: crates/glint-studio/src/making/pixels/tools.rs
 msgid "Straight line"
 msgstr "Düz çizgi"
 
@@ -5902,7 +5898,6 @@ msgid "Regular"
 msgstr "Normal"
 
 #: crates/glint-model/src/style/sculpt.rs
-#: crates/glint-studio/src/pages/placard.rs
 msgid "Wide"
 msgstr "Geniş"
 
@@ -6097,9 +6092,7 @@ msgid "Color"
 msgstr "Renk"
 
 #: crates/glint-model/src/style/shelf.rs
-#: crates/glint-studio/src/making/drawn/glass.rs
-#: crates/glint-studio/src/making/effects.rs
-#: crates/glint-studio/src/pages/background.rs
+#: crates/glint-studio/src/pages/finish.rs
 #: crates/glint-views/src/components/preview/picture.rs
 #: crates/glint-views/src/components/settings/appearance.rs
 #: crates/glint-views/src/components/theme_gallery/foot.rs
@@ -6108,6 +6101,7 @@ msgid "Light"
 msgstr "Açık"
 
 #: crates/glint-model/src/style/shelf.rs
+#: crates/glint-studio/src/pages/finish.rs
 #: crates/glint-views/src/components/preview/picture.rs
 #: crates/glint-views/src/components/settings/appearance.rs
 #: crates/glint-views/src/components/theme_gallery/foot.rs
@@ -6259,7 +6253,6 @@ msgid "Keywords"
 msgstr "Anahtar sözcükler"
 
 #: crates/glint-model/src/style/syntax.rs
-#: crates/glint-studio/src/pages/icons.rs
 msgid "Texts"
 msgstr "Metinler"
 
@@ -6330,7 +6323,7 @@ msgstr "Pastel"
 msgid "By heat"
 msgstr "Sıcaklığa göre"
 
-#: crates/glint-model/src/style.rs crates/glint-studio/src/making/harmony.rs
+#: crates/glint-model/src/style.rs
 msgid "Square"
 msgstr "Köşeli"
 
@@ -6462,7 +6455,7 @@ msgstr "Yapraklar"
 msgid "Confetti"
 msgstr "Konfeti"
 
-#: crates/glint-model/src/style.rs crates/glint-studio/src/pages/files.rs
+#: crates/glint-model/src/style.rs
 #: crates/glint-views/src/dialogs/plugin/market/about.rs
 #: crates/glint-views/src/dialogs/plugin/market/rows.rs
 msgid "Your own"
@@ -6636,7 +6629,6 @@ msgid "Pill"
 msgstr "Hap"
 
 #: crates/glint-model/src/style.rs
-#: crates/glint-studio/src/making/pixels/tools.rs
 msgid "Line"
 msgstr "Çizgi"
 
@@ -7589,6 +7581,12 @@ msgstr "Düzensizlik"
 msgid "Gaps"
 msgstr "Boşluklar"
 
+#: crates/glint-studio/src/making/drawn/glass.rs
+#: crates/glint-studio/src/making/effects.rs
+#: crates/glint-studio/src/pages/background.rs
+msgid "Lighting"
+msgstr "Işık"
+
 #: crates/glint-studio/src/making/drawn/halftone.rs
 msgid "Halftone dots"
 msgstr "Yarım ton noktalar"
@@ -7740,9 +7738,8 @@ msgid "Sheets of paper with soft shadows"
 msgstr "Yumuşak gölgeli kağıt yapraklar"
 
 #: crates/glint-studio/src/making/drawn/paper.rs
-#: crates/glint-views/src/components/preview/sheet.rs
-msgid "Sheets"
-msgstr "Sayfalar"
+msgid "Sheets of paper"
+msgstr "Kâğıt yaprakları"
 
 #: crates/glint-studio/src/making/drawn/paper.rs
 msgid "How far the sheets reach"
@@ -7951,6 +7948,10 @@ msgstr "İpliklerin genişliği"
 #: crates/glint-studio/src/making/drawn/weave.rs
 msgid "Threads that each one crosses"
 msgstr "Her ipliğin geçtiği iplik sayısı"
+
+#: crates/glint-studio/src/making/drawn/weave.rs
+msgid "Colored stripes"
+msgstr "Renkli çizgiler"
 
 #: crates/glint-studio/src/making/effects/alive/lights.rs
 msgid "Small lights that come and go, each in its own time"
@@ -8536,6 +8537,10 @@ msgid "Three colors, equally far apart"
 msgstr "Eşit aralıklı üç renk"
 
 #: crates/glint-studio/src/making/harmony.rs
+msgid "Four corners"
+msgstr "Kare"
+
+#: crates/glint-studio/src/making/harmony.rs
 msgid "Four colors, equally far apart"
 msgstr "Eşit aralıklı dört renk"
 
@@ -8678,10 +8683,8 @@ msgstr "Derin renk"
 
 #: crates/glint-studio/src/making/palette.rs
 #: crates/glint-studio/src/making/photo.rs
-#: crates/glint-views/src/components/settings/text.rs
-#: crates/glint-views/src/components/theme_gallery/changes.rs
-msgid "Bold"
-msgstr "Kalın"
+msgid "Vivid"
+msgstr "Canlı"
 
 #: crates/glint-studio/src/making/photo.rs
 msgid "Faithful"
@@ -9107,9 +9110,8 @@ msgstr ""
 "kez bağlamanız yeter."
 
 #: crates/glint-studio/src/pages/agent.rs
-#: crates/glint-views/src/dialogs/cleanup/dialog/notices.rs
-msgid "Look again"
-msgstr "Tekrar bak"
+msgid "Search again"
+msgstr "Tekrar ara"
 
 #: crates/glint-studio/src/pages/agent.rs
 msgid ""
@@ -10047,6 +10049,11 @@ msgstr "Satırlar ve döşemeler"
 msgid "Icons"
 msgstr "Simgeler"
 
+#: crates/glint-studio/src/pages/files.rs
+#: crates/glint-studio/src/pages/own_icons.rs
+msgid "Your icons"
+msgstr "Simgeleriniz"
+
 #: crates/glint-studio/src/pages/find.rs
 msgid "Your own icons"
 msgstr "Kendi simgeleriniz"
@@ -10175,20 +10182,8 @@ msgstr "Koyu modda bazı yerler zor okunuyor"
 msgid "Some of it is hard to read in the light"
 msgstr "Açık modda bazı yerler zor okunuyor"
 
-#. one of three things to take hold of in the window: the light that shines into it from a corner or a side.
 #: crates/glint-studio/src/pages/finish.rs
-#: crates/glint-views/src/plugins/page/surface/handles.rs
-msgid "The light"
-msgstr "Işık"
-
-#: crates/glint-studio/src/pages/finish.rs
-msgid "The dark"
-msgstr "Koyu mod"
-
-#. the light and the dark side of a theme, both at once.
-#: crates/glint-studio/src/pages/finish.rs
-#: crates/glint-views/src/components/theme_gallery/stage.rs
-msgid "Both"
+msgid "Both modes"
 msgstr "İkisi de"
 
 #: crates/glint-studio/src/pages/finish.rs
@@ -10518,6 +10513,10 @@ msgid "All files"
 msgstr "Tüm dosyalar"
 
 #: crates/glint-studio/src/pages/icons.rs
+msgid "Text files"
+msgstr "Metin dosyaları"
+
+#: crates/glint-studio/src/pages/icons.rs
 msgid "Tables"
 msgstr "E-tablolar"
 
@@ -10755,6 +10754,10 @@ msgid "Others"
 msgstr "Başka fikirler"
 
 #: crates/glint-studio/src/pages/mixing.rs
+msgid "A mixture"
+msgstr "Karışım"
+
+#: crates/glint-studio/src/pages/mixing.rs
 msgid "This one"
 msgstr "Bu görünüm"
 
@@ -10887,10 +10890,6 @@ msgstr "Simge"
 #: crates/glint-views/src/plugins/page/surface/pad/board.rs
 msgid "Your drawing"
 msgstr "Çiziminiz"
-
-#: crates/glint-studio/src/pages/own_icons.rs
-msgid "Your icons"
-msgstr "Simgeleriniz"
 
 #: crates/glint-studio/src/pages/own_icons.rs
 #: crates/glint-views/src/dialogs/batch_rename/engine.rs
@@ -11084,14 +11083,16 @@ msgid "Made in Glint"
 msgstr "Glint'te yapıldı"
 
 #: crates/glint-studio/src/pages/placard.rs
-msgid "Tall"
+msgid "Landscape"
+msgstr "Yatay"
+
+#: crates/glint-studio/src/pages/placard.rs
+msgid "Portrait"
 msgstr "Dikey"
 
-#. a title over choices: the shape of the rings that the colors go out in.
 #: crates/glint-studio/src/pages/placard.rs
-#: crates/glint-views/src/plugins/page/surface/fill.rs
-msgid "Shape"
-msgstr "Şekil"
+msgid "Orientation"
+msgstr "Yönlendirme"
 
 #: crates/glint-studio/src/pages/placard.rs
 msgid "Save the picture"
@@ -11230,6 +11231,12 @@ msgstr "Yuvarlak kart"
 #: crates/glint-studio/src/pages/pointed.rs
 msgid "Bold frame"
 msgstr "Kalın çerçeve"
+
+#. a look whose files lie on the window itself, without a sheet or lines round them.
+#: crates/glint-studio/src/pages/pointed.rs
+#: crates/glint-studio/src/pages/shapes.rs
+msgid "Borderless"
+msgstr "Çerçevesiz"
 
 #: crates/glint-studio/src/pages/pointed.rs
 msgid "Square islands"
@@ -11423,6 +11430,10 @@ msgstr "Eski Windows"
 #: crates/glint-studio/src/pages/shapes.rs
 msgid "Magazine"
 msgstr "Dergi"
+
+#: crates/glint-studio/src/pages/shapes.rs
+msgid "Art gallery"
+msgstr "Sanat galerisi"
 
 #. fonts of the window: words as in a letter, and numbers as from a typewriter.
 #: crates/glint-studio/src/pages/shapes.rs
@@ -18465,6 +18476,10 @@ msgid "This workbook is damaged, or isn't a workbook inside."
 msgstr "Bu çalışma kitabı hasarlı veya içeriği bir çalışma kitabı değil."
 
 #: crates/glint-views/src/components/preview/sheet.rs
+msgid "Sheets"
+msgstr "Sayfalar"
+
+#: crates/glint-views/src/components/preview/sheet.rs
 msgid "This sheet is empty."
 msgstr "Bu sayfa boş."
 
@@ -22296,6 +22311,11 @@ msgstr "Pijamalı hasta yağız şoföre çabucak güvendi"
 msgid "Heavier letters are easier to read on a large screen, or from afar"
 msgstr "Daha kalın harfler büyük ekranda veya uzaktan daha kolay okunur"
 
+#: crates/glint-views/src/components/settings/text.rs
+#: crates/glint-views/src/components/theme_gallery/changes.rs
+msgid "Bold"
+msgstr "Kalın"
+
 #: crates/glint-views/src/components/settings/themes.rs
 msgid "Themes people made"
 msgstr "Kullanıcıların yaptığı temalar"
@@ -24723,6 +24743,11 @@ msgstr "İki yarı arasındaki çizgi"
 msgid "Light or dark"
 msgstr "Açık veya koyu"
 
+#. the light and the dark side of a theme, both at once.
+#: crates/glint-views/src/components/theme_gallery/stage.rs
+msgid "Both"
+msgstr "İkisi de"
+
 #: crates/glint-views/src/components/theme_gallery/stage.rs
 msgid "Beside mine"
 msgstr "Karşılaştır"
@@ -25811,6 +25836,10 @@ msgstr "Bulundu"
 #: crates/glint-views/src/dialogs/cleanup/dialog/lines.rs
 msgid "{n} chosen"
 msgstr "{n} seçildi"
+
+#: crates/glint-views/src/dialogs/cleanup/dialog/notices.rs
+msgid "Look again"
+msgstr "Tekrar bak"
 
 #: crates/glint-views/src/dialogs/cleanup/dialog/notices.rs
 msgid "Couldn't look below “{folder}”: {reason}"
@@ -30335,6 +30364,11 @@ msgstr "Bu rengi kaldır"
 msgid "The colors between"
 msgstr "Aradaki renkler"
 
+#. a title over choices: the shape of the rings that the colors go out in.
+#: crates/glint-views/src/plugins/page/surface/fill.rs
+msgid "Shape"
+msgstr "Şekil"
+
 #. how many points a grid has: so many down, and so many across.
 #: crates/glint-views/src/plugins/page/surface/fill.rs
 msgid "{rows} × {columns}"
@@ -30344,6 +30378,11 @@ msgstr "{rows} × {columns}"
 #: crates/glint-views/src/plugins/page/surface/fill.rs
 msgid "Points"
 msgstr "Noktalar"
+
+#. one of three things to take hold of in the window: the light that shines into it from a corner or a side.
+#: crates/glint-views/src/plugins/page/surface/handles.rs
+msgid "The light"
+msgstr "Işık"
 
 #. one of three things to take hold of in the window: the wind that snow and leaves drift with.
 #: crates/glint-views/src/plugins/page/surface/handles.rs
@@ -30798,6 +30837,12 @@ msgstr "İzin ver…"
 msgid "The plugin “{name}” needs {engine}, which runs its code."
 msgstr ""
 "“{name}” eklentisi, kodunu çalıştıran {engine} programına ihtiyaç duyuyor."
+
+#~ msgid "The dark"
+#~ msgstr "Koyu mod"
+
+#~ msgid "Tall"
+#~ msgstr "Dikey"
 
 #~ msgid "The two below need it, and go off with it."
 #~ msgstr "Aşağıdaki iki seçenek buna bağlıdır ve bununla birlikte kapanır."

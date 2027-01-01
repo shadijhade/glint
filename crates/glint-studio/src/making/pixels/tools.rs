@@ -143,7 +143,7 @@ pub static TOOLS: [ToolChoice; 6] = [
     },
     ToolChoice {
         id: Tool::Line,
-        label: english!("Line"),
+        label: english!("Straight line"),
         icon: "slash",
     },
     ToolChoice {

@@ -473,7 +473,7 @@ mod tests {
         }
         let picks = picks.iter().map(|name| Some(path_of(name)));
         window.around.picks.borrow_mut().extend(picks);
-        page.tab("Your own");
+        page.tab("Your icons");
         (window, page)
     }
 

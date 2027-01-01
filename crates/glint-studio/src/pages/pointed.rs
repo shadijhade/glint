@@ -236,7 +236,7 @@ fn previews() -> Kind {
                 json!({ "sheet": "card", "cornerSheet": "slight", "lines": "bold", "depth": "hard" }),
             ),
             (
-                english!("Open"),
+                english!("Borderless"),
                 json!({ "sheet": "open", "lines": "none", "depth": "none" }),
             ),
             (

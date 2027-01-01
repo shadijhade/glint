@@ -178,7 +178,7 @@ pub fn files(studio: &Studio) -> Rc<dyn Side> {
     ];
     let own = Within {
         id: OWN_ICONS,
-        label: english!("Your own"),
+        label: english!("Your icons"),
         side: own_icons(studio),
     };
     shelved(studio, shelves, vec![own])

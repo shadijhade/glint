@@ -662,7 +662,7 @@ fn without_an_agent_there_are_the_ways_to_one_and_what_a_program_needs_is_copied
     let (window, page) = (&studio.window, &studio.page);
     page.press("Claude Code");
     assert!(window.around.opened.borrow()[0].starts_with("https:"));
-    page.press("Look again");
+    page.press("Search again");
     assert_eq!(page.notices().len(), 1);
     page.press("Connect another agent");
     page.fill("The program with your agent", "cursor");

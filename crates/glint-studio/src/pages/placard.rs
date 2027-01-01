@@ -53,11 +53,11 @@ impl Side for Placard {
         let (me, given, name) = (&self, &self.given, self.said.words().name);
         let svg: Rc<str> = self.drawn().into();
         let picture = Picture::of_bytes(svg.as_bytes());
-        let shapes = [(Shape::Wide, t!("Wide")), (Shape::Tall, t!("Tall"))];
+        let shapes = [(Shape::Wide, t!("Landscape")), (Shape::Tall, t!("Portrait"))];
         let shapes = shapes.map(|(shape, label)| (shape.name().to_owned(), label));
         vec![
             ui::picture(picture.clone(), name.clone()).into(),
-            ui::choice(t!("Shape"), self.shape.get().name(), shapes.to_vec())
+            ui::choice(t!("Orientation"), self.shape.get().name(), shapes.to_vec())
                 .on_text(does!([me] |shape: String| {
                     me.shape.set(Shape::of(&shape).unwrap_or(Shape::Wide));
                     Ok(())

@@ -62,8 +62,12 @@ impl How {
 ///
 /// When Glint can't read the theme.
 pub async fn seen_of(theme: &Theme, is_dark: bool) -> Done<Seen> {
-    // No color comes from a drawing, and those are large.
-    let small = with_style(theme, [("drawings", None), ("stickers", None)]);
+    // No color comes from a drawing, and those are large. And Glint says what the colors are now, where they go with the
+    // day: the look's own are wanted.
+    let small = with_style(
+        theme,
+        [("drawings", None), ("stickers", None), ("cycle", None), ("moods", None)],
+    );
     let mut seen = Seen::of_texts(&looks::colors(&small, is_dark).await?);
     for (key, whole) in PAPERS.into_iter().filter_map(|key| Some((key, whole_key(key)?))) {
         let paper = seen.get(key).filter(|paper| colors_of(paper).len() > 1).cloned();

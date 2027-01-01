@@ -16,7 +16,7 @@ pub static PAPER: Maker = Maker {
     detail: english!("Sheets of paper with soft shadows"),
     uses: &[Use::Scene, Use::Head],
     sliders: &[
-        slider("sheets", english!("Sheets"), 2.0, 10.0, 7.0),
+        slider("sheets", english!("Sheets of paper"), 2.0, 10.0, 7.0),
         slider("wavy", english!("Waves"), 0.0, 100.0, 50.0),
         slider("shadow", english!("Shadow"), 0.0, 100.0, 50.0),
         slider("reach", english!("How far the sheets reach"), 0.0, 100.0, 50.0),

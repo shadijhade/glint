@@ -182,7 +182,7 @@ pub static KINDS: [Kind; 8] = [
     kind("pastel", english!("Pastel"), Some(false), [66.0, 55.0, 40.0]),
     kind("dusk", english!("Dusk"), Some(true), [62.0, 45.0, 100.0]),
     kind("deep", english!("Deep color"), None, [70.0, 20.0, 0.0]),
-    kind("bold", english!("Bold"), None, [100.0, 60.0, 0.0]),
+    kind("bold", english!("Vivid"), None, [100.0, 60.0, 0.0]),
 ];
 
 /// How strong the colors of these are at most.
@@ -838,6 +838,7 @@ mod tests {
     use crate::making::color::{contrast, is_color, middle};
     use crate::making::harmony::{HARMONIES, arranged};
     use crate::making::js;
+    use crate::making::options::before::in_its_words;
     use crate::making::seen::seen_of;
     use crate::making::theme::{FILLS, PLAIN, plain, with_colors};
     use serde_json::Value as Json;
@@ -1200,7 +1201,8 @@ mod tests {
                     ..USUAL.on(is_dark).with(kind.wish)
                 };
                 let text = json_of(&palette_from(&five(), whole));
-                lines.push(format!("kind {} {} {is_dark} {text}", kind.id, kind.label));
+                let label = in_its_words(kind.label);
+                lines.push(format!("kind {} {label} {is_dark} {text}", kind.id));
             }
         }
         let roles = ROLES.map(|role| format!("{}: {}", role.id.name(), role.label));

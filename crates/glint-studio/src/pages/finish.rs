@@ -193,9 +193,9 @@ impl Finish {
     fn sides(self: &Rc<Self>) -> Block {
         let me = self;
         let of = [
-            (MadeFor::Light, t!("The light")),
-            (MadeFor::Dark, t!("The dark")),
-            (MadeFor::Both, t!("Both")),
+            (MadeFor::Light, t!("Light")),
+            (MadeFor::Dark, t!("Dark")),
+            (MadeFor::Both, t!("Both modes")),
         ];
         let of = of.map(|(side, label)| (side.name().to_owned(), label));
         let choice = ui::choice(t!("Made for"), self.said.words().side.name(), of.to_vec());

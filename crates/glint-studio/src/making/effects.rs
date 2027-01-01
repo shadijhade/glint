@@ -106,7 +106,7 @@ impl Effect {
 
 /// What the effects are sorted into, in the order in which they are shown: each group, and what it is called.
 pub const GROUPS: [(Group, &str); 6] = [
-    (Group::Light, english!("Light")),
+    (Group::Light, english!("Lighting")),
     (Group::Mood, english!("Mood")),
     (Group::Print, english!("Printed and drawn")),
     (Group::Screen, english!("Screens")),

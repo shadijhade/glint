@@ -246,7 +246,7 @@ impl Agents {
                 "Glint finds Claude Code, Gemini CLI and opencode by itself. Others you connect once."
             )),
             apart(vec![
-                ui::button(t!("Look again"), look).icon("refresh-cw").into(),
+                ui::button(t!("Search again"), look).icon("refresh-cw").into(),
                 self.connecting(),
             ]),
         ]

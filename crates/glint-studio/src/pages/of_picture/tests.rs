@@ -96,7 +96,7 @@ fn the_small_windows_have_the_color_under_the_dot_once_the_hand_rests() {
 #[test]
 fn another_color_has_the_reading_that_was_chosen_and_undo_brings_back_both() {
     let (window, page) = chosen();
-    let bold = page.list("ways").number("Bold");
+    let bold = page.list("ways").number("Vivid");
     page.list("ways").tick(bold);
     let theme = window.theme();
     page.list("colors").tick(2);

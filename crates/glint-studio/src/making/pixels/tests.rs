@@ -10,6 +10,7 @@ use super::{
 };
 use crate::making::chance::{Dice, dice, hash_of};
 use crate::making::js;
+use crate::making::options::before::in_its_words;
 use crate::making::photo::Pixels;
 use glint_model::num::{nearest_f64, saturating_i64, saturating_usize};
 use serde_json::{Value as Json, json};
@@ -890,7 +891,8 @@ fn each_tool_leaves_on_a_pad_what_it_leaves_in_the_script() {
     }
     for tool in TOOLS {
         assert_eq!(Tool::of(tool.id.name()), Some(tool.id));
-        lines.push(format!("tool {} | {} | {}", tool.id.name(), tool.label, tool.icon));
+        let label = in_its_words(tool.label);
+        lines.push(format!("tool {} | {label} | {}", tool.id.name(), tool.icon));
     }
     assert_eq!([Mirror::of("pen"), Mirror::of("")], [None, None]);
     assert_eq!([Tool::of("none"), Tool::of("Pen")], [None, None]);

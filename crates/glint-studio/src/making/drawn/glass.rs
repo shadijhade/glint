@@ -20,7 +20,7 @@ pub static GLASS: Maker = Maker {
         slider("size", english!("Size of the pieces"), 0.0, 100.0, 45.0),
         slider("loose", english!("Unevenness"), 0.0, 100.0, 80.0),
         slider("gap", english!("Gaps"), 0.0, 100.0, 35.0),
-        slider("light", english!("Light"), 0.0, 100.0, 60.0),
+        slider("light", english!("Lighting"), 0.0, 100.0, 60.0),
     ],
     drawn: draw,
 };
