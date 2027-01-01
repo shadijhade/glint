@@ -1,0 +1,28 @@
+[package]
+name = "glint-data-peek"
+description = "Data Peek: a plugin of Glint's own makers whose code is this program, which shows tables of data and answers questions about them in SQL"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+# The program that the plugin's `plugin.json` names as its code (`"native"`).
+[[bin]]
+name = "glint-data-peek"
+path = "src/main.rs"
+
+[dependencies]
+glint-num = { path = "../../glint-num" }
+glint-plugin = { path = "../../glint-plugin" }
+serde_json = { workspace = true, features = ["preserve_order", "float_roundtrip"] }
+# Texts in the encodings of older programs: a CSV can have any.
+encoding_rs = "0.8"
+# Goes through the lines and the quotes of texts that can have gigabytes.
+memchr.workspace = true
+
+[dev-dependencies]
+glint-plugin = { path = "../../glint-plugin", features = ["test-support"] }
