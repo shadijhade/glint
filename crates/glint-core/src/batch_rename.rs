@@ -455,6 +455,33 @@ fn check(active: &[(PathBuf, PathBuf)], names: Names) -> Result<(), Error> {
     Ok(())
 }
 
+/// A name in `folder` that nothing has, which begins with `start`.
+fn free_name(folder: &Path, start: &str) -> PathBuf {
+    let mut attempt = 0u32;
+    loop {
+        let candidate = folder.join(format!("{start}-{attempt}.tmp"));
+        if !candidate.exists() {
+            return candidate;
+        }
+        attempt += 1;
+    }
+}
+
+/// Gives the item at `path` the name that it has in `to`, for a drive that takes the two for one, as they differ in case alone.
+///
+/// # Errors
+///
+/// When it has no folder, or Windows won't rename it. It has the name that it had then.
+pub(crate) fn by_way_of_another_name(path: &Path, to: &Path) -> io::Result<()> {
+    let folder = path.parent().ok_or(io::ErrorKind::InvalidInput)?;
+    let (pid, batch_id) = (std::process::id(), BATCH_COUNTER.fetch_add(1, Ordering::Relaxed));
+    let between = free_name(folder, &format!(".glint-ren-{pid}-{batch_id}"));
+    move_no_replace(path, &between)?;
+    move_no_replace(&between, to).inspect_err(|_| {
+        fsx::tidy(move_no_replace(&between, path));
+    })
+}
+
 /// Moves every source to a temporary sibling name (the first phase), returning each item's own, temporary and new
 /// names.
 ///
@@ -471,15 +498,7 @@ fn stage(active: &[(PathBuf, PathBuf)]) -> Result<Vec<(PathBuf, PathBuf, PathBuf
         let parent = from_path
             .parent()
             .ok_or_else(|| Error::NoFolder(into_text(from_path.as_os_str())))?;
-        let mut attempt = 0u32;
-        let temp_path = loop {
-            let candidate = parent.join(format!(".glint-ren-{pid}-{batch_id}-{idx}-{attempt}.tmp"));
-            if !candidate.exists() {
-                break candidate;
-            }
-            attempt += 1;
-        };
-
+        let temp_path = free_name(parent, &format!(".glint-ren-{pid}-{batch_id}-{idx}"));
         if let Err(error) = move_no_replace(from_path, &temp_path) {
             // Roll back all Phase 1 moves completed so far.
             let left = put_back(&staged, 0);
@@ -527,6 +546,7 @@ fn rename_staged(staged: &[(PathBuf, PathBuf, PathBuf)]) -> Result<usize, Error>
 mod tests {
     use super::*;
     use std::fs;
+    use std::os::windows::fs::OpenOptionsExt;
 
     #[test]
     fn an_item_a_program_holds_open_says_which_program() {
@@ -739,6 +759,34 @@ mod tests {
         assert_eq!(fs::read_to_string(dir.join("renamed.txt")).unwrap(), "kept");
         assert!(!dir.join(&file).exists());
 
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    /// Bug: on a USB stick a name kept its case, and nothing was said.
+    #[test]
+    fn an_item_gets_the_case_of_the_name_by_way_of_another() {
+        let dir = std::env::temp_dir().join(format!("glint-rename-case-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(dir.join("Album")).unwrap();
+        fs::write(dir.join("IMG.JPG"), "picture").unwrap();
+        let names = || {
+            let found = fs::read_dir(&dir).unwrap().map(|found| found.unwrap().file_name());
+            let mut names: Vec<_> = found.map(|name| name.into_string().unwrap()).collect();
+            names.sort();
+            names
+        };
+        by_way_of_another_name(&dir.join("IMG.JPG"), &dir.join("img.jpg")).unwrap();
+        by_way_of_another_name(&dir.join("Album"), &dir.join("album")).unwrap();
+        assert_eq!(names(), ["album", "img.jpg"]);
+        // One that a program holds open keeps the name that it has.
+        let held = fs::OpenOptions::new()
+            .read(true)
+            .share_mode(1)
+            .open(dir.join("img.jpg"))
+            .unwrap();
+        assert!(by_way_of_another_name(&dir.join("img.jpg"), &dir.join("IMG.jpg")).is_err());
+        drop(held);
+        assert_eq!(names(), ["album", "img.jpg"]);
         let _ = fs::remove_dir_all(&dir);
     }
 

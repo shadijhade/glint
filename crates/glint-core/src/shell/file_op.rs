@@ -10,7 +10,7 @@ use crate::marks::carry::{Uncarried, carry, given, taken};
 use crate::queue::rename_into;
 use crate::recycle::{Recycled, by_rename};
 use crate::{archive, fsx};
-use glint_model::paths::{into_text, is_device_path};
+use glint_model::paths::{into_text, is_device_path, path_key};
 use glint_win::security::inheritance::FolderRights;
 use glint_win::text::{exact_path, is_misread};
 use std::collections::HashSet;
@@ -292,6 +292,42 @@ pub async fn file_op(window: Window, op: FileOp, mover: Mover) -> Result<Perform
     .await?
 }
 
+/// Has Windows' copy engine rename the item at `path` to `name`, and does it by way of another name where that changed nothing:
+/// exFAT and FAT32 take a name in another case for the one that is there.
+///
+/// # Errors
+///
+/// Any error from the engine, or when Windows can't rename the item by way of another name.
+fn rename(owner: isize, path: PathBuf, name: OsString) -> Result<Performed, Error> {
+    let to = path.with_file_name(&name);
+    let has_other_case = path != to && path_key(&into_text(&path)) == path_key(&into_text(&to));
+    let op = FileOp::Rename {
+        path: path.clone(),
+        name,
+    };
+    let performed = imp::file_op(owner, op)?;
+    if !(has_other_case && performed.completed && is_called(&path)) {
+        return Ok(performed);
+    }
+    crate::batch_rename::by_way_of_another_name(&path, &to).map_err(|error| Error::Item {
+        path: text(&path),
+        error: windows::core::Error::from(error).into(),
+    })?;
+    Ok(Performed {
+        items: vec![Done {
+            from: path,
+            to: Some(to),
+        }],
+        ..performed
+    })
+}
+
+/// Whether there is an item that is called as `path` says, to the letter.
+fn is_called(path: &Path) -> bool {
+    let entries = path.parent().and_then(|folder| fsx::read_dir(folder).ok());
+    entries.is_some_and(|entries| entries.iter().any(|entry| Some(&*entry.name) == path.file_name()))
+}
+
 /// Renames the item at `path` to `to` when Windows' copy engine can't: it drops the dots and spaces that end a name, and
 /// would rename another item, or find none. A name that is taken is an error, not a question.
 ///
@@ -454,6 +490,7 @@ pub(crate) fn transfer(owner: isize, op: FileOp, mover: Mover) -> Result<Perform
             return rename_exact(path, to);
         }
         (_, FileOp::Rename { path, name }) if is_taken(&path, &name) => return Err(Error::NameTaken(into_text(&name))),
+        (_, FileOp::Rename { path, name }) => return rename(owner, path, name),
         (_, op) => return imp::file_op(owner, op),
     };
     let mut performed = do_rest(owner, done, rest)?;
