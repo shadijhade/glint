@@ -267,7 +267,8 @@ impl Glint {
             .collect()
     }
 
-    /// The person stops the next thing on a page that says how far it is, once so much of it is `done`.
+    /// The person stops the next thing on a page that says how far it is, once so much of it is `done`. One that only has
+    /// words for that has done nothing yet, so that 0 stops it too.
     pub fn stops_at(&self, done: f64) {
         self.stops_at.set(Some(done));
     }
@@ -426,9 +427,10 @@ impl Glint {
             Said::Call { id, method, params } => self.asked_for(id, method, params, &bytes),
             Said::Tell { method, params } if method == "show" => self.shows(&params, bytes),
             Said::Tell { method, params } => {
-                let goes = (method == "progress").then(|| (params["page"].as_u64(), params["done"].as_f64()));
+                let goes =
+                    (method == "progress").then(|| (params["page"].as_u64(), params["done"].as_f64().unwrap_or(0.0)));
                 self.told.borrow_mut().push((method, params));
-                if let Some((Some(page), Some(done))) = goes {
+                if let Some((Some(page), done)) = goes {
                     self.goes(page, done);
                 }
             }

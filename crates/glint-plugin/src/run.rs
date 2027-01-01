@@ -100,6 +100,11 @@ thread_local! {
     };
 }
 
+/// Whether this thread is at its end, so that nothing goes on here any more.
+pub(crate) fn has_ended() -> bool {
+    RUNS.try_with(|_| ()).is_err()
+}
+
 /// From now on `bell` is rung whenever another thread has woken a work of this one.
 pub fn ring(bell: impl Fn() + Send + 'static) {
     RUNS.with(|runs| *runs.ready.bell.lock().unwrap_or_else(PoisonError::into_inner) = Some(Box::new(bell)));

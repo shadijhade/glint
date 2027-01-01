@@ -32,7 +32,7 @@ const PART: usize = 64 << 10;
 
 /// The parts of a text file, each with whole lines.
 pub struct Lines<'a> {
-    pieces: PiecesAhead<'a>,
+    pieces: PiecesAhead,
     pause: Pause<'a>,
     size: f64,
     done: u64,

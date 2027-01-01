@@ -355,8 +355,8 @@ impl Pieces {
 }
 
 /// The same for a work on another thread: while it looks at one piece, the next one is on its way.
-pub struct PiecesAhead<'a> {
-    home: &'a Home,
+pub struct PiecesAhead {
+    home: Home,
     path: String,
     at: u64,
     /// How many bytes there are to be, and how many of them in a piece.
@@ -365,7 +365,7 @@ pub struct PiecesAhead<'a> {
     next: Option<Coming<Arc<[u8]>>>,
 }
 
-impl PiecesAhead<'_> {
+impl PiecesAhead {
     /// The next piece, and `None` at the file's end.
     ///
     /// # Errors
@@ -410,16 +410,16 @@ impl Home {
 
     /// The bytes of `item` from `at` on, one piece after another.
     #[must_use]
-    pub fn pieces(&self, item: &Item, at: u64) -> PiecesAhead<'_> {
+    pub fn pieces(&self, item: &Item, at: u64) -> PiecesAhead {
         self.parts(item, at, u64::MAX, PIECE as u64)
     }
 
     /// So many bytes of `item` from `at` on, in parts of this `size`, which is not more than that of a piece. The last one
     /// can be shorter.
     #[must_use]
-    pub fn parts(&self, item: &Item, at: u64, length: u64, size: u64) -> PiecesAhead<'_> {
+    pub fn parts(&self, item: &Item, at: u64, length: u64, size: u64) -> PiecesAhead {
         let mut parts = PiecesAhead {
-            home: self,
+            home: self.clone(),
             path: item.path.clone(),
             at,
             left: length,
@@ -985,6 +985,10 @@ impl Drop for Writing {
 
 /// Tells Glint that nobody wants something any more that it has begun for the plugin. Nobody waits for that.
 pub(crate) fn forgets(method: &'static str, params: Json) {
+    // At the end of the thread nobody is left to tell it.
+    if run::has_ended() {
+        return;
+    }
     let forgets = even_so(async move { ask(method, params).await });
     run::spawn(async move {
         let _ = forgets.await;

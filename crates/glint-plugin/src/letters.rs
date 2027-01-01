@@ -21,6 +21,12 @@ pub fn is_capital(letter: char) -> bool {
     is_in(&CAPITALS, letter)
 }
 
+/// Whether it is a small letter: `\p{Ll}`.
+#[must_use]
+pub fn is_small(letter: char) -> bool {
+    letter.is_lowercase() && !is_in(&SMALL_SIGNS, letter)
+}
+
 /// Whether it only says how letters are laid out, and is not seen itself: `\p{Cf}`.
 #[must_use]
 pub fn is_format(letter: char) -> bool {
@@ -1806,6 +1812,38 @@ static CAPITALS: [(u32, u32); 655] = [
     (0x1e900, 0x1e921),
 ];
 
+/// What only looks like a small letter, as raised ones and those in a circle do: `\p{Lowercase}` that is no `\p{Ll}`.
+static SMALL_SIGNS: [(u32, u32); 28] = [
+    (0xaa, 0xaa),
+    (0xba, 0xba),
+    (0x2b0, 0x2b8),
+    (0x2c0, 0x2c1),
+    (0x2e0, 0x2e4),
+    (0x345, 0x345),
+    (0x37a, 0x37a),
+    (0x10fc, 0x10fc),
+    (0x1d2c, 0x1d6a),
+    (0x1d78, 0x1d78),
+    (0x1d9b, 0x1dbf),
+    (0x2071, 0x2071),
+    (0x207f, 0x207f),
+    (0x2090, 0x209c),
+    (0x2170, 0x217f),
+    (0x24d0, 0x24e9),
+    (0x2c7c, 0x2c7d),
+    (0xa69c, 0xa69d),
+    (0xa770, 0xa770),
+    (0xa7f1, 0xa7f4),
+    (0xa7f8, 0xa7f9),
+    (0xab5c, 0xab5f),
+    (0xab69, 0xab69),
+    (0x0001_0780, 0x0001_0780),
+    (0x0001_0783, 0x0001_0785),
+    (0x0001_0787, 0x0001_07b0),
+    (0x0001_07b2, 0x0001_07ba),
+    (0x0001_e030, 0x0001_e06d),
+];
+
 /// What says how letters are laid out, and is not seen itself (Unicode's general category Cf).
 static FORMATS: [(u32, u32); 21] = [
     (0xad, 0xad),
@@ -2001,6 +2039,12 @@ mod tests {
         let mut mixed = (*state ^ (*state >> 15)).wrapping_mul(*state | 1);
         mixed ^= mixed.wrapping_add((mixed ^ (mixed >> 7)).wrapping_mul(mixed | 0x3d));
         f64::from(mixed ^ (mixed >> 14)) / 4_294_967_296.0
+    }
+
+    #[test]
+    fn small_letters_are_no_signs_that_look_like_them() {
+        let small: String = "aZß1ªᵃⓐﬀé_ⅷя".chars().filter(|letter| is_small(*letter)).collect();
+        assert_eq!(small, "aßﬀéя");
     }
 
     fn points_of(text: &str) -> String {

@@ -50,7 +50,7 @@ enum From<'a> {
 
 /// The bytes of a file, as far as they are read and not gone through.
 struct Bytes<'a> {
-    pieces: PiecesAhead<'a>,
+    pieces: PiecesAhead,
     pause: Pause<'a>,
     size: f64,
     done: u64,

@@ -5,7 +5,7 @@ use super::js;
 use super::now::app;
 use super::sides;
 use super::words::Value;
-use glint_num::saturating_i64;
+use glint_num::{nearest_f64, saturating_i64};
 use glint_win::locale::{Locale, Seconds, Setting};
 use std::fmt::Write as _;
 use std::sync::OnceLock;
@@ -191,6 +191,18 @@ pub fn date(milliseconds: f64, clock: Clock) -> String {
         Ok(time) => format!("{day} {time}"),
         Err(_) => day,
     }
+}
+
+/// By how many milliseconds this PC's clock is ahead of UTC at a moment, which is so many `milliseconds` since 1970. It is below
+/// 0 west of Greenwich. Before the year 1601, which Windows knows nothing of, it is as it was then.
+#[must_use]
+pub fn ahead_at(milliseconds: f64) -> f64 {
+    /// The second day of 1601.
+    const FIRST: f64 = -11_644_387_200_000.0;
+    let when = glint_win::time::local_time(saturating_i64(milliseconds.max(FIRST)));
+    when.ok()
+        .and_then(|when| glint_win::time::utc_offset_ms(&when).ok())
+        .map_or(0.0, nearest_f64)
 }
 
 /// Those of `values` that say something, as they stand in a sentence.

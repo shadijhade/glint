@@ -20,6 +20,10 @@ use std::thread;
 /// The most threads: what comes of the work has to fit into the memory too.
 const MOST: usize = 8;
 
+/// The most bytes of a thread's stack: what is nested deeply is read in as many steps into one another. It takes no memory
+/// before that is needed.
+const STACK: usize = 32 << 20;
+
 type Job = Box<dyn FnOnce() + Send>;
 
 /// The threads, which wait for what there is to do.
@@ -75,6 +79,10 @@ impl Pool {
     }
 
     /// Has one of the threads do the `job`, a new one if all of them have something to do.
+    ///
+    /// # Panics
+    ///
+    /// When there is none yet, and Windows gives none: nobody would do the job.
     fn does(&'static self, job: Job) {
         let most = thread::available_parallelism().map_or(1, usize::from).min(MOST);
         let mut jobs = self.jobs();
@@ -83,9 +91,11 @@ impl Pool {
             self.comes.notify_one();
             return;
         }
-        jobs.count += 1;
-        drop(jobs);
-        thread::spawn(move || self.works());
+        match thread::Builder::new().stack_size(STACK).spawn(move || self.works()) {
+            Ok(_) => jobs.count += 1,
+            // Those that there are do it later.
+            Err(fault) => assert!(jobs.count > 0, "Windows gives the plugin no thread: {fault}"),
+        }
     }
 
     fn works(&self) -> ! {
@@ -233,6 +243,7 @@ impl Between {
 }
 
 /// The plugin's own thread, for a work that is done [`apart`] from it. Only there Glint can be asked for something.
+#[derive(Clone)]
 pub struct Home(Arc<Between>);
 
 /// Something that the plugin's own thread was asked for.
