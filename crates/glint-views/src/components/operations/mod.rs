@@ -409,6 +409,8 @@ pub(in crate::components) fn frame_button(
         .id(id)
         .test_support()
         .window_control_area(area)
+        // The row behind it is the window's caption, which Windows would be told of in the place of the button.
+        .block_mouse_except_scroll()
         .flex()
         .flex_none()
         .h_full()

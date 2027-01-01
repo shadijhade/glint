@@ -44,7 +44,7 @@ use glint_model::style::{Color, Style};
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{App, AppContext as _, ClipboardItem, TestAppContext, VisualTestContext};
 #[cfg(test)]
-use gpui_kit::{ElementId, Hsla, Modifiers, Pixels, Point, Window, point, px};
+use gpui_kit::{ElementId, Hsla, Modifiers, Pixels, Point, Window, WindowControlArea, point, px};
 use std::ops::Deref;
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
@@ -257,6 +257,38 @@ pub fn take_down_not_copied(cx: &mut VisualTestContext) -> bool {
     cx.update(WindowExt::remove_notification::<NotCopied>);
     settle_notifications(cx);
     notices(cx) < before
+}
+
+/// Asserts that Windows takes the buttons `minimize` and `close` in the first row `title` of a window for its own, edge
+/// to edge, and moves the window by the rest of the row.
+#[cfg(test)]
+pub fn assert_frame_buttons(
+    cx: &mut VisualTestContext,
+    title: &'static str,
+    minimize: &'static str,
+    close: &'static str,
+) {
+    let [row, minimize, close] = [title, minimize, close].map(|id| bounds_of(cx, id));
+    let y = row.center().y;
+    for (x, area) in [
+        (row.left() + px(1.), WindowControlArea::Drag),
+        (row.center().x, WindowControlArea::Drag),
+        (minimize.left() - px(1.), WindowControlArea::Drag),
+        (minimize.left() + px(1.), WindowControlArea::Min),
+        (minimize.center().x, WindowControlArea::Min),
+        (minimize.right() - px(1.), WindowControlArea::Min),
+        (close.left() + px(1.), WindowControlArea::Close),
+        (close.center().x, WindowControlArea::Close),
+        (close.right() - px(1.), WindowControlArea::Close),
+    ] {
+        cx.simulate_mouse_move(point(x, y), None, Modifiers::none());
+        let there = cx.update(|window, _| window.window_control_at_mouse());
+        assert_eq!(
+            there,
+            Some(area),
+            "at {x:?} of {row:?}, with {minimize:?} and {close:?}"
+        );
+    }
 }
 
 /// What the clipboard holds as text.

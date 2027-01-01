@@ -262,6 +262,22 @@ fn is_checked(visual: &mut VisualTestContext, id: &'static str) -> bool {
 }
 
 #[gpui_kit::test]
+fn its_first_row_moves_the_window_but_for_the_two_buttons(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    cx.update(testing::init);
+    let scratch = Scratch::new("properties-first-row");
+    let notes = scratch.join("Notes.txt");
+    fs::write(&notes, "a note").expect("the file is written");
+    let (mut visual, _) = open(cx, &[&notes]);
+    testing::assert_frame_buttons(
+        &mut visual,
+        "properties-title",
+        "properties-minimize",
+        "properties-close",
+    );
+}
+
+#[gpui_kit::test]
 fn a_box_changes_the_file_at_once_and_escape_closes_the_window(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     cx.update(testing::init);
