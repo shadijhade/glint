@@ -72,6 +72,9 @@ namespace GlintE2E
         [DllImport("user32.dll")] static extern bool IsIconic(IntPtr hwnd);
         [DllImport("user32.dll")] static extern bool IsZoomed(IntPtr hwnd);
         [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr hwnd, out RECT rect);
+        [DllImport("user32.dll")] static extern bool GetClientRect(IntPtr hwnd, out RECT rect);
+        [DllImport("user32.dll")] static extern bool ClientToScreen(IntPtr hwnd, ref POINT pt);
+        [DllImport("user32.dll")] static extern uint GetDpiForWindow(IntPtr hwnd);
         [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr hwnd, IntPtr after, int x, int y, int w, int h, uint flags);
         [DllImport("user32.dll")] static extern bool ShowWindow(IntPtr hwnd, int cmd);
         [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
@@ -175,6 +178,18 @@ namespace GlintE2E
             RECT r;
             if (!GetWindowRect(h, out r)) return new int[] { 0, 0, 0, 0 };
             return new int[] { r.Left, r.Top, r.Right, r.Bottom };
+        }
+
+        /// A point in the first row that Glint draws in its small windows (Properties, copies), which is 36 pixels high and
+        /// ends with buttons 44 wide: the middle of the one `nth` from the end, or what lies before them.
+        public static int[] FirstRow(IntPtr h, int nth)
+        {
+            RECT r;
+            POINT p = new POINT();
+            GetClientRect(h, out r);
+            ClientToScreen(h, ref p);
+            double scale = GetDpiForWindow(h) / 96.0;
+            return new int[] { p.X + r.Right - (int)((22 + 44 * nth) * scale), p.Y + (int)(18 * scale) };
         }
 
         public static void Place(IntPtr h, int x, int y, int w, int hgt)

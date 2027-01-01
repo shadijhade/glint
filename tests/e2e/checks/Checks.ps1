@@ -357,6 +357,39 @@ Add-Check 'quick-look' 'Space opens Quick Look on the selected file, an arrow mo
     Assert-Eventually { -not (Get-QuickLook) } 'Escape closes it'
 }
 
+# ------------------------------------------------------------------------------------------------ Properties
+
+Add-Check 'properties-buttons' 'Alt+Enter opens Properties in a window of its own, which its first row moves, and the buttons at its end minimize and close' {
+    Select-Row 'alpha.txt'
+    Send-Key 'alt+enter'
+    Assert-Eventually { @(Get-AppWindows | Where-Object { $_.Title -eq 'Properties: alpha.txt' }).Count -eq 1 } 'Alt+Enter opens the properties of alpha.txt'
+    $window = @(Get-AppWindows | Where-Object { $_.Title -eq 'Properties: alpha.txt' })[0]
+    $h = $window.Handle
+    Set-Foreground $window
+
+    $row = [GlintE2E.Win]::FirstRow($h, 4)
+    $before = [GlintE2E.Win]::Rect($h)
+    Invoke-DragPoints -X1 $row[0] -Y1 $row[1] -X2 ($row[0] - 90) -Y2 ($row[1] + 60) -Inside
+    Assert-Eventually { $r = [GlintE2E.Win]::Rect($h); ($before[0] - $r[0]) -gt 60 -and ($r[1] - $before[1]) -gt 40 } 'the window moves along when its first row is dragged'
+
+    $minimize = [GlintE2E.Win]::FirstRow($h, 1)
+    Invoke-ClickAt $minimize[0] $minimize[1]
+    Assert-Eventually { [GlintE2E.Win]::Minimized($h) } 'the minimize button minimizes it'
+    Set-Foreground $window
+    Assert-Eventually { -not [GlintE2E.Win]::Minimized($h) } 'and it comes back'
+
+    # The pointer comes to the button from what the window shows, goes back there, and is on the same point again, each time
+    # in one move.
+    $close = [GlintE2E.Win]::FirstRow($h, 0)
+    foreach ($away in 80, 0, 80) {
+        [GlintE2E.Win]::MoveTo($close[0] - $away / 2, $close[1] + $away)
+        Start-Sleep -Milliseconds 300
+    }
+    Invoke-ClickAt $close[0] $close[1]
+    Assert-Eventually { -not [GlintE2E.Win]::Exists($h) } 'the close button closes it'
+    Assert-Eventually { Test-SelectedIs 'alpha.txt' } 'and the list has its selection still'
+}
+
 # ------------------------------------------------------------------------------------------------ command bar
 
 

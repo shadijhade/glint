@@ -85,6 +85,7 @@ lines say which.
 | `drop-after-key` | The same drop also works after a key was pressed in Glint |
 | `drag-from-behind` | With a File Explorer window lying over Glint, a file dragged out of Glint into that window arrives there and Glint stays behind it; a plain click on the file brings Glint to the front, once the button is let go |
 | `quick-look` | Space opens Quick Look named after the file and showing its text, the right arrow moves to the next item, Space and Escape close it |
+| `properties-buttons` | Alt+Enter opens the file's properties in a window of their own. A drag of its first row moves it, and the buttons at the row's end minimize and close it, also when the pointer was there before, went to what the window shows, and is back on the same point in one move |
 | `command-bar` | The buttons: New folder, Copy (onto the real clipboard) and Paste (Windows names the copy), Rename (and Escape), Grid and List (the layout really changes), the palette opened from the dock and a command run from it, the View and Tools menus |
 | `zoom-layout` | Ctrl and the real wheel over a folder's row lay the folder out in tiles (the grid, at its smallest), and a notch back out is the list again; the folder and its items stay as they were each time, and out from the list goes nowhere (0.13.0 opened the folder under the pointer, and went to the one above) |
 | `dual-pane-compare` | Ctrl+Shift+D shows two named panes, a second pane can be taken elsewhere, Ctrl+Shift+M marks "Only here" items in both and unmarks, Ctrl+Shift+D closes the second pane |
