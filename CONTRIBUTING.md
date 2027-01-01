@@ -184,6 +184,8 @@ Releases are built and signed on GitHub, and only the maintainer makes them.
 
 The workflow's **dry-run** option builds and signs everything without making a release. A published release's files can't be changed, and the updater never installs an older version, so a broken release is fixed by a newer one.
 
+A plugin whose code is a program, as the Theme Studio's is ([docs/plugins.md](docs/plugins.md#how-plugins-run)), is built and signed on GitHub too, by the [Plugins](.github/workflows/plugins.yml) workflow: run it on `master` with the plugin and its new version, `theme-studio@2.0.1`. Then `node scripts/plugin-programs.mjs take <the run's number> <the folder with glint-plugins>` puts the program and its signature into the plugin's folder there, and a push to glint-plugins publishes it.
+
 What installed copies rely on, and so every release has to keep, is in [docs/architecture/updates.md](docs/architecture/updates.md#what-every-release-carries).
 
 ## Licensing

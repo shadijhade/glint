@@ -1,0 +1,152 @@
+name: Plugins
+run-name: "Plugins: ${{ inputs.plugins }}"
+
+# Builds and signs the programs of Glint's own plugins (docs/plugins.md, "How plugins run"), so that nobody has to sign on
+# a PC of their own. It publishes nothing: `node scripts/plugin-programs.mjs take` puts what it signed into glint-plugins,
+# and a push there does.
+#
+#   ci      waits until ci.yml has passed on this commit
+#   build   builds the programs and checks that Windows 10 has what they import
+#   sign    signs them with the update key and attests where they were built
+#
+# Secrets, in the last job alone. The code of other people's crates runs in the build, and never beside the key:
+#
+#   TAURI_SIGNING_PRIVATE_KEY, TAURI_SIGNING_PRIVATE_KEY_PASSWORD   the update key, which Glint checks these programs with
+
+on:
+  workflow_dispatch:
+    inputs:
+      plugins:
+        description: "Each plugin with its new version, a space between them: theme-studio@2.0.1"
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: plugins
+  cancel-in-progress: false
+
+env:
+  GH_REPO: ${{ github.repository }}
+
+jobs:
+  ci:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    permissions:
+      actions: read
+      checks: read
+    steps:
+      - name: Wait for CI on this commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ "$GITHUB_REF" != refs/heads/master ]; then
+            echo "::error::Programs are signed from master, not from $GITHUB_REF_NAME"
+            exit 1
+          fi
+          run=$(gh run list --workflow ci.yml --commit "$GITHUB_SHA" --limit 1 --json databaseId --jq '.[].databaseId')
+          if [ -z "$run" ]; then
+            echo "::error::CI hasn't run on $GITHUB_SHA"
+            exit 1
+          fi
+          if ! gh run watch "$run" --exit-status --interval 30 > /dev/null; then
+            echo "::error::CI didn't pass on this commit: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$run"
+            exit 1
+          fi
+
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 120
+    steps:
+      # Pinned actions and no build cache, as in release.yml: nothing that another run wrote ends up in a program.
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "22"
+
+      - name: Install Rust stable
+        uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable
+        with:
+          toolchain: stable
+
+      - name: Build the programs
+        shell: pwsh
+        env:
+          PLUGINS: ${{ inputs.plugins }}
+        run: node scripts/plugin-programs.mjs build "$env:PLUGINS" programs
+
+      - name: Upload the programs
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: programs
+          path: programs/
+          if-no-files-found: error
+          retention-days: 7
+
+  sign:
+    needs: [ci, build]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      id-token: write # the attestation
+      attestations: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "22"
+
+      - name: Download the programs
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: programs
+          path: programs
+
+      - name: Sign the programs
+        env:
+          PLUGINS: ${{ inputs.plugins }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: node scripts/plugin-programs.mjs sign "$PLUGINS" programs signed
+
+      # Anyone can check it: gh attestation verify <program> --repo shadijhade/glint
+      - name: Attest where the programs were built
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: signed/*/*.exe
+
+      - name: Upload the signed programs
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: signed-plugins
+          path: signed/
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Say how they get into glint-plugins
+        run: |
+          cat >> "$GITHUB_STEP_SUMMARY" <<EOF
+          Signed, and not published yet. With Glint's code and glint-plugins on a PC:
+
+          \`\`\`
+          node scripts/plugin-programs.mjs take $GITHUB_RUN_ID <the folder with glint-plugins>
+          \`\`\`
+
+          \`\`\`
+          $(sha256sum signed/*/*.exe)
+          \`\`\`
+          EOF
