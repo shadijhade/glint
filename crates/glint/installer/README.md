@@ -76,6 +76,10 @@ All under the current user:
   `HKCU\Software\shado`, and `Glint.exe data-folder remove` deletes the data in a folder that the person chose for it
   and the passwords in Windows Credential Manager (`data_folder/uninstall.rs` in glint-core). A silent or passive
   uninstall (`/S`, `/P`) always keeps the data.
+- In a folder that only an administrator can change, the uninstaller asks Windows for the approval before it changes
+  anything, in a silent run too. An administrator's run of it, with `/ONLYFILES`, which only the uninstaller itself
+  passes (`admin.nsh`), then deletes the files and the instant search service, and all the rest is still done as the
+  user. When it isn't approved, everything stays as it was, Windows still lists Glint, and it ends with the code 2.
 
 No file associations or deep links are registered at install time: the Tauri build registered none either.
 File Explorer's entries and the default-folder-handler are written by the app from its settings

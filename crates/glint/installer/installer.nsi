@@ -89,6 +89,7 @@ Var UpdateMode
 Var NoShortcutMode
 Var WixMode
 Var OldMainBinaryName
+Var KeepData ; 1 or 0, and nothing where the uninstaller's first page isn't shown (/S, /P): the data stays then
 
 ; Glint: what /UNPACK does before, after and in place of the rest.
 !include "${__FILEDIR__}\portable.nsh"
@@ -148,8 +149,8 @@ Page custom PageReinstall PageLeaveReinstall
 Function PageReinstall
   ; Glint: a portable copy's update has nothing to do with what is installed.
   ${IfThen} $UnpackInto != "" ${|} Abort ${|}
-  ; Glint: the uninstaller runs as the person, and can't delete files that only an administrator can change. They are
-  ; replaced (admin.nsh).
+  ; Glint: files that only an administrator can change are replaced (admin.nsh). Uninstalling them first would take two
+  ; approvals.
   Call GlintNeedsAdmin
   Pop $R0
   ${IfThen} $R0 = 1 ${|} Abort ${|}
@@ -387,7 +388,6 @@ FunctionEnd
 ; Uninstaller Pages
 ; 1. Confirm uninstall page
 Var KeepDataCheckbox
-Var KeepData ; 1 or 0, and nothing where this page isn't shown (/S, /P): the data stays then
 !define /ifndef SS_NOPREFIX 0x80
 
 ; Puts a control with TEXT on the page: its window in $3. $1 is the page and $2 its DPI, and the numbers are pixels at
@@ -604,9 +604,21 @@ Function un.onInit
   ${IfNot} ${Errors}
     StrCpy $UpdateMode 1
   ${EndIf}
+
+  ${GetOptions} $CMDLINE "/ONLYFILES" $OnlyFiles
+  ${IfNot} ${Errors}
+    StrCpy $OnlyFiles 1
+  ${EndIf}
+
+  StrCpy $GlintToAsk "$INSTDIR\${MAINBINARYNAME}.exe"
 FunctionEnd
 
 Section Uninstall
+  ${If} $OnlyFiles = 1
+    Call un.GlintOnlyFiles ; and the uninstaller with it
+  ${EndIf}
+  ; Before anything is changed, as it can end here.
+  Call un.GlintFilesAsAdmin
 
   !insertmacro NSIS_HOOK_PREUNINSTALL
 
@@ -624,32 +636,7 @@ Section Uninstall
     ${IfThen} $0 != "" ${|} MessageBox MB_ICONEXCLAMATION "$(dataStays)" ${|}
   ${EndIf}
 
-  ; Delete the app directory and its content from disk
-  ; Copy main executable
-  Delete "$INSTDIR\${MAINBINARYNAME}.exe"
-
-  ; Delete resources
-  Delete "$INSTDIR\LICENSE.txt"
-  Delete "$INSTDIR\THIRD_PARTY_LICENSES.md"
-  Delete "$INSTDIR\THIRD_PARTY_CRATES.md"
-
-  ; Delete external binaries
-  Delete "$INSTDIR\rg.exe"
-  Delete "$INSTDIR\fd.exe"
-  ; pdu.exe: a Glint from before pdu's engine was built in (0.12 and earlier) left it here
-  Delete "$INSTDIR\pdu.exe"
-
-  ; Delete the instant search service's copy and its signatures (the service Windows runs is
-  ; uninstalled in NSIS_HOOK_PREUNINSTALL; this is the copy beside the app), and the copy under its former name
-  Delete "$INSTDIR\glint-index.exe"
-  Delete "$INSTDIR\glint-index.exe.sig"
-  Delete "$INSTDIR\shadui-index.exe"
-  Delete "$INSTDIR\shadui-index.exe.sig"
-
-  ; Delete uninstaller
-  Delete "$INSTDIR\uninstall.exe"
-
-  RMDir "$INSTDIR"
+  Call un.GlintDeleteFiles
 
   ; Remove shortcuts if not updating
   ${If} $UpdateMode <> 1
@@ -722,6 +709,42 @@ Section Uninstall
   ${EndIf}
 SectionEnd
 
+; Deletes the program's files from $INSTDIR, and the folder when nothing else is in it.
+Function un.GlintDeleteFiles
+  StrCpy $0 40 ; GLINT_DELETE's tries, for all of the files together
+
+  ; Delete main executable
+  !insertmacro GLINT_DELETE "${MAINBINARYNAME}.exe"
+
+  ; Delete resources
+  !insertmacro GLINT_DELETE "LICENSE.txt"
+  !insertmacro GLINT_DELETE "THIRD_PARTY_LICENSES.md"
+  !insertmacro GLINT_DELETE "THIRD_PARTY_CRATES.md"
+
+  ; Delete external binaries
+  !insertmacro GLINT_DELETE "rg.exe"
+  !insertmacro GLINT_DELETE "fd.exe"
+  ; pdu.exe: a Glint from before pdu's engine was built in (0.12 and earlier) left it here
+  !insertmacro GLINT_DELETE "pdu.exe"
+
+  ; Delete the instant search service's copy and its signatures (the service Windows runs is
+  ; uninstalled by GLINT_REMOVE_SERVICE; this is the copy beside the app), and the copy under its former name
+  !insertmacro GLINT_DELETE "glint-index.exe"
+  !insertmacro GLINT_DELETE "glint-index.exe.sig"
+  !insertmacro GLINT_DELETE "shadui-index.exe"
+  !insertmacro GLINT_DELETE "shadui-index.exe.sig"
+
+  ; Delete what an update left that was cut short (portable.nsh)
+  !insertmacro GLINT_EACH_UNPACKED GLINT_DELETE_LEFT
+  RMDir "$INSTDIR\${UNPACKFOLDER}"
+
+  ; Delete uninstaller. It stays when it runs from there, as the setup program has it do (_?=).
+  StrCpy $0 4
+  !insertmacro GLINT_DELETE "uninstall.exe"
+
+  RMDir "$INSTDIR"
+FunctionEnd
+
 ; Glint: asks it what the uninstaller doesn't know about its data (data_folder/uninstall.rs in glint-core). Push "where" or
 ; "remove", call, and pop the answer. No register changes.
 Function un.GlintAskAboutData
@@ -730,7 +753,7 @@ Function un.GlintAskAboutData
   Push $2 ; a line of it
   InitPluginsDir
   Delete "$PLUGINSDIR\data-folder.txt"
-  ExecWait '"$INSTDIR\${MAINBINARYNAME}.exe" data-folder $0 "$PLUGINSDIR\data-folder.txt"'
+  ExecWait '"$GlintToAsk" data-folder $0 "$PLUGINSDIR\data-folder.txt"'
   StrCpy $0 ""
   ClearErrors
   FileOpen $1 "$PLUGINSDIR\data-folder.txt" r

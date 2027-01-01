@@ -182,6 +182,22 @@ Var OldDesktopShortcut
   System::Call 'shell32::SHChangeNotify(i 0x08000000, i 0, p 0, p 0)'
 !macroend
 
+; The service, under its current names or its former ones: its uninstall removes either. Windows asks for the approval, unless
+; this runs as administrator already.
+!macro GLINT_REMOVE_SERVICE
+  nsExec::ExecToStack 'sc.exe query GlintIndex'
+  Pop $0
+  Pop $1
+  ${If} $0 != 0
+    nsExec::ExecToStack 'sc.exe query ShadUIRipgrepIndex'
+    Pop $0
+    Pop $1
+  ${EndIf}
+  ${If} $0 == 0
+    ExecShellWait "runas" "$INSTDIR\glint-index.exe" "uninstall" SW_HIDE
+  ${EndIf}
+!macroend
+
 ; Uninstalling the app removes File Explorer's entries for it, starting with Windows, what glint://
 ; links and Live Portals left, and the service and its index files (an update keeps them all).
 !macro NSIS_HOOK_PREUNINSTALL
@@ -201,20 +217,11 @@ Var OldDesktopShortcut
     ${If} $R0 == $R1
       DeleteRegKey HKCU "Software\Classes\glint"
     ${EndIf}
-    ; The live portals of 0.15 to 0.18 and the remotes shown in File Explorer (retired.rs): no program would be left to fill
-    ; their placeholders in.
-    ExecWait '"$INSTDIR\${MAINBINARYNAME}.exe" portals remove'
-    ; The service, under its current names or its former ones: its uninstall removes either.
-    nsExec::ExecToStack 'sc.exe query GlintIndex'
-    Pop $0
-    Pop $1
-    ${If} $0 != 0
-      nsExec::ExecToStack 'sc.exe query ShadUIRipgrepIndex'
-      Pop $0
-      Pop $1
-    ${EndIf}
-    ${If} $0 == 0
-      ExecShellWait "runas" "$INSTDIR\glint-index.exe" "uninstall" SW_HIDE
+    ${If} $FilesAreGone <> 1 ; else this was done before an administrator deleted them (admin.nsh)
+      ; The live portals of 0.15 to 0.18 and the remotes shown in File Explorer (retired.rs): no program would be left to
+      ; fill their placeholders in.
+      ExecWait '"$INSTDIR\${MAINBINARYNAME}.exe" portals remove'
+      !insertmacro GLINT_REMOVE_SERVICE
     ${EndIf}
     ; The name Windows shows on Glint's own notifications (the app writes it when it first shows one).
     DeleteRegKey HKCU "Software\Classes\AppUserModelId\${BUNDLEID}"
