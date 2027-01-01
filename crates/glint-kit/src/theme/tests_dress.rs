@@ -238,6 +238,12 @@ fn lines_are_as_plain_as_was_chosen_and_a_field_is_always_seen() {
         as_color(dress_with(true, &style).of(Region::Sheet).stroke).hex(),
         "#ff8800"
     );
+    // Lines are thin, and there are many: of a blend they have the color half way.
+    style.dark.line = Some(fill("srgb(#102030, #808080, #f0e0d0)"));
+    assert_eq!(
+        as_color(dress_with(true, &style).of(Region::Sheet).stroke).hex(),
+        "#808080"
+    );
     style.lines = Lines::None;
     assert!(dress_with(true, &style).of(Region::Sheet).stroke.a.abs() < f32::EPSILON);
 }

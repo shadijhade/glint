@@ -149,7 +149,7 @@ impl Dress {
         if let Some(selection) = palette.selection {
             select(&mut t, selection.first());
         }
-        let line = palette.line.map(Fill::first);
+        let line = palette.line.map(Fill::middle);
         let mut sheet = thin(veil(ruled(t, style.lines, line), style), style);
         // A sheet of more colors than one has them where all of it is drawn, and is one color to everything else.
         sheet.ground = match palette.sheet {
@@ -199,7 +199,7 @@ fn on_its_own(fill: Fill, stands_alone: bool, on: &Written, palette: &Palette, s
         select(&mut t, selection.first());
     }
     t.ground = fill.into();
-    ruled(t, style.lines, palette.line.map(Fill::first))
+    ruled(t, style.lines, palette.line.map(Fill::middle))
 }
 
 /// What is selected in `selection`: as much of it as leaves what is written there readable.

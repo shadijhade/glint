@@ -59,21 +59,18 @@ pub struct Facts {
     hue: Hue,
 }
 
-/// The picture behind the window that is worked out, in the `dark` or in the light, where there is something of it to see.
-fn backdrop_in(style: &Style, dark: bool) -> Option<BackdropFx> {
-    let own = style.resolved_for(dark).backdrop.clone();
-    own.filter(|backdrop| !backdrop.strength.is_none())
+/// The picture behind the window that is worked out in `worn`, where there is something of it to see.
+fn backdrop_in(worn: &Style) -> Option<&BackdropFx> {
+    worn.backdrop.as_ref().filter(|backdrop| !backdrop.strength.is_none())
 }
 
-/// Whether something moves in `style` in the `dark` or in the light.
-fn moves_in(style: &Style, dark: bool) -> bool {
+/// Whether something moves in the `dark` or in the light in `worn`, which is a style as it is in that mode.
+fn moves_in(worn: &Style, dark: bool) -> bool {
     let is_alive = |sticker: &Sticker| sticker.moves != Moves::Still || (sticker.fps > 0 && !sticker.frames.is_empty());
-    let sticks = style
-        .stickers
-        .iter()
-        .any(|sticker| sticker.is_in(dark) && is_alive(sticker));
-    let flies = !style.sky_in(dark).is_none() || style.emitters.are_in(dark);
-    sticks || flies || backdrop_in(style, dark).is_some_and(|backdrop| backdrop.moves())
+    let mut stickers = worn.stickers.iter();
+    let sticks = stickers.any(|sticker| sticker.is_in(dark) && is_alive(sticker));
+    let flies = !worn.sky_in(dark).is_none() || worn.emitters.are_in(dark);
+    sticks || flies || backdrop_in(worn).is_some_and(BackdropFx::moves)
 }
 
 impl Facts {
@@ -88,13 +85,15 @@ impl Facts {
         };
         let (style, shades) = (&theme.style, theme.shades());
         let mut words = Vec::new();
-        let moves = [by_day && moves_in(style, false), by_night && moves_in(style, true)];
+        let mut moves = [false; 2];
         // What only the other mode has nobody sees.
         for (is_made, dark, mode) in [(by_day, false, english!("Light")), (by_night, true, english!("Dark"))] {
             if !is_made {
                 continue;
             }
-            let (sky, scene) = (style.sky_in(dark), style.scene_in(dark));
+            let worn = style.resolved_for(dark);
+            moves[usize::from(dark)] = moves_in(&worn, dark);
+            let (sky, scene) = (worn.sky_in(dark), worn.scene_in(dark));
             words.push(mode);
             if !sky.is_none() {
                 words.push(sky.weather.name());
@@ -102,7 +101,7 @@ impl Facts {
             if !scene.is_none() && scene.scene != Scene::Own {
                 words.push(scene.scene.name());
             }
-            if let Some(BackdropSource::Preset(preset)) = backdrop_in(style, dark).map(|backdrop| backdrop.what) {
+            if let Some(BackdropSource::Preset(preset)) = backdrop_in(&worn).map(|backdrop| &backdrop.what) {
                 words.push(preset.name());
             }
         }
@@ -933,6 +932,7 @@ mod tests {
         // What is said for the dark alone counts there, and what is there in the light alone doesn't.
         assert!(moves(json!({ "dark": { "backdropFx": "nebula" } })));
         assert!(!moves(json!({ "light": { "backdropFx": "nebula" } })));
+        assert!(!moves(json!({ "weather": "rain", "dark": { "weatherStrength": 0 } })));
         assert!(moves(json!({ "emitters": [{ "draw": "disk" }] })));
         assert!(!moves(json!({ "emitters": [{ "draw": "disk", "mode": "light" }] })));
         let cat = |more: serde_json::Value| {

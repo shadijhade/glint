@@ -658,13 +658,6 @@ export interface LookOption {
     of?: string[];
 }
 
-/**
- * The look of Glint's window, for a plugin with `{ "looks": true }` in its `"may"`. All of it works in what shows a page
- * and in what a page calls, as Glint draws it.
- *
- * A theme is only what something looks like: there is no file, no program and no web address in it. So the themes of
- * others can be worn too.
- */
 /** A handle on {@link looks.wheel}. */
 export interface WheelHandle {
     /** How far it is from the left of the wheel, from 0 to 1. Its color is the wheel's at that place. */
@@ -697,6 +690,13 @@ export interface WheelMore {
     relight?: (light: number, filled: Filled) => unknown;
 }
 
+/**
+ * The look of Glint's window, for a plugin with `{ "looks": true }` in its `"may"`. All of it works in what shows a page
+ * and in what a page calls, as Glint draws it.
+ *
+ * A theme is only what something looks like: there is no file, no program and no web address in it. So the themes of
+ * others can be worn too.
+ */
 export const looks: {
     /** The look that there is, and whether its dark side is seen. */
     now(): Promise<{ theme: Theme; isDark: boolean }>;
