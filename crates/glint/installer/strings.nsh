@@ -23,5 +23,8 @@ LangString keepData ${LANG_ENGLISH} "&Keep my ${PRODUCTNAME} data, such as the s
 LangString keepDataNot ${LANG_ENGLISH} "If you don't keep it, everything that ${PRODUCTNAME} saved is deleted for good."
 LangString keepDataWhere ${LANG_ENGLISH} "That includes its data in:$\r$\n$0"
 LangString dataStays ${LANG_ENGLISH} "${PRODUCTNAME} couldn't delete all of your data:$\r$\n$\r$\n$0"
+; A folder that only an administrator can change, which is $INSTDIR.
+LangString asAdmin ${LANG_ENGLISH} "Waiting for an administrator to approve changes in $INSTDIR"
+LangString asAdminRefused ${LANG_ENGLISH} "Only an administrator can change this folder:$\r$\n$\r$\n$INSTDIR$\r$\n$\r$\nIt wasn't approved, so nothing was changed. Try again and choose Yes when Windows asks."
 ; The update of a portable copy, whose folder is $INSTDIR.
 LangString notUpdated ${LANG_ENGLISH} "${PRODUCTNAME} couldn't be updated in this folder:$\r$\n$\r$\n$INSTDIR$\r$\n$\r$\nThe version that you had is still there. Check that the drive has enough free space and isn't write-protected, and that nobody else has this ${PRODUCTNAME} open. Then try again."

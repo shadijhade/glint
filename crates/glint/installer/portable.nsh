@@ -73,6 +73,11 @@ Function GlintEndUnpacking
   !insertmacro CheckIfAppIsRunning "$INSTDIR\${MAINBINARYNAME}.exe" "${PRODUCTNAME}"
   !insertmacro GLINT_CLOSE_TOOLS
   !insertmacro GLINT_EACH_UNPACKED GLINT_PUT_IN_PLACE
+  ; Only for an installed Glint in a folder that the person can't change (admin.nsh): a portable copy has none.
+  ${GetOptions} $CMDLINE "/UNINSTALLER" $R0
+  ${IfNot} ${Errors}
+    WriteUninstaller "$INSTDIR\uninstall.exe"
+  ${EndIf}
   RMDir "$INSTDIR\${UNPACKFOLDER}"
   SetErrorLevel 0
   Call .onInstSuccess

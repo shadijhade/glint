@@ -99,7 +99,7 @@ if (nsisHome) {
 }
 
 // 3. What the installer is made of: its own files, the art, the icon.
-const own = ["installer.nsi", "hooks.nsh", "look.nsh", "tools.nsh", "utils.nsh", "strings.nsh", "portable.nsh"];
+const own = ["installer.nsi", "hooks.nsh", "look.nsh", "tools.nsh", "utils.nsh", "strings.nsh", "portable.nsh", "admin.nsh"];
 for (const file of own) if (!existsSync(join(installerDir, file))) problem(`crates/glint/installer/${file} is missing.`);
 const art = [];
 for (const kind of ["header", "sidebar"]) for (const scale of [100, 125, 150, 175, 200, 225, 250, 300]) art.push(`${kind}-${scale}.bmp`);

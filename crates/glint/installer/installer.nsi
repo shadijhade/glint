@@ -92,6 +92,8 @@ Var OldMainBinaryName
 
 ; Glint: what /UNPACK does before, after and in place of the rest.
 !include "${__FILEDIR__}\portable.nsh"
+; Glint: the files in a folder that only an administrator can change.
+!include "${__FILEDIR__}\admin.nsh"
 
 Name "${PRODUCTNAME}"
 ; Glint: its name and version where NSIS would name itself.
@@ -146,6 +148,11 @@ Page custom PageReinstall PageLeaveReinstall
 Function PageReinstall
   ; Glint: a portable copy's update has nothing to do with what is installed.
   ${IfThen} $UnpackInto != "" ${|} Abort ${|}
+  ; Glint: the uninstaller runs as the person, and can't delete files that only an administrator can change. They are
+  ; replaced (admin.nsh).
+  Call GlintNeedsAdmin
+  Pop $R0
+  ${IfThen} $R0 = 1 ${|} Abort ${|}
 
   ; Uninstall previous WiX installation if exists.
   ;
@@ -463,8 +470,14 @@ Section Install
   SetOutPath $INSTDIR
 
   ${If} $UnpackInto == ""
+    ; Before anything is changed, as it can end here.
+    Call GlintFilesAsAdmin
+
     !insertmacro NSIS_HOOK_PREINSTALL
 
+    ${If} $FilesAreThere = 1
+      Goto files_are_there
+    ${EndIf}
     !insertmacro CheckIfAppIsRunning "$INSTDIR\${MAINBINARYNAME}.exe" "${PRODUCTNAME}"
     ; rg and fd a closed Glint left running (hooks.nsh)
     !insertmacro GLINT_CLOSE_TOOLS
@@ -506,6 +519,8 @@ Section Install
 
   ; Create uninstaller
   WriteUninstaller "$INSTDIR\uninstall.exe"
+
+  files_are_there:
 
   ; Save $INSTDIR in registry for future installations
   WriteRegStr SHCTX "${MANUPRODUCTKEY}" "" $INSTDIR
