@@ -70,7 +70,7 @@ use crate::plugins::{self, Columns, PluginMarks, Signs};
 use crate::theme::{self, Tokens};
 use crate::{state, t};
 use glint_model::columns::{ColumnId, FolderKind, GridTrack, grid_tracks};
-use glint_model::entries::{FileEntry, FoldersAt, Sort};
+use glint_model::entries::{FileEntry, FoldersAt, Sort, is_hidden};
 use glint_model::groups::GroupBy;
 use glint_model::location::Location;
 use glint_model::num::{nearest_f32, saturating_usize};
@@ -439,11 +439,12 @@ pub(crate) struct Peek {
 }
 
 impl Peek {
-    /// What `listed` holds, in the head's words and colors.
-    fn of(path: &Location, listed: &explorer::Listed) -> Peek {
+    /// What `listed` holds, in the head's words and colors. As there, hidden items count only while they are shown.
+    fn of(path: &Location, listed: &explorer::Listed, show_hidden: bool) -> Peek {
         use crate::components::pane_head::{line_of, shares};
-        use crate::components::status_bar::summary::spectrum_sized;
-        let kinds = spectrum_sized(&listed.entries, None);
+        use crate::components::status_bar::summary::spectrum_sized_filtered;
+        let kinds = spectrum_sized_filtered(&listed.entries, None, !show_hidden);
+        let counted = listed.entries.iter().filter(|entry| show_hidden || !is_hidden(entry));
         let band = kinds
             .iter()
             .zip(shares(&kinds))
@@ -454,7 +455,7 @@ impl Peek {
             .collect();
         Peek {
             path: path.clone(),
-            facts: line_of(listed.entries.len(), &kinds),
+            facts: line_of(counted.count(), &kinds),
             band,
         }
     }
@@ -471,8 +472,9 @@ impl Peek {
 pub(crate) struct Peeks {
     known: Vec<(SeenListing, Rc<Peek>)>,
     list: Rc<Vec<Peek>>,
-    /// The explorer's [`Explorer::prefetch_generation`] when `list` was made; None before the first read.
-    generation: Option<u64>,
+    /// The explorer's [`Explorer::prefetch_generation`] when `list` was made, and whether hidden items were shown; None
+    /// before the first read.
+    made_of: Option<(u64, bool)>,
     /// How many times the explorer's peeks were walked and sorted (what a test says the frames cost).
     #[cfg(test)]
     walks: usize,
@@ -481,12 +483,15 @@ pub(crate) struct Peeks {
 impl Peeks {
     /// The peeks as the explorer has them now, newest first: the same list as last frame's when nothing changed,
     /// and then nothing is walked, sorted or allocated: a frame asks one number.
-    pub(crate) fn read(&mut self, explorer: &Explorer) -> Rc<Vec<Peek>> {
-        let generation = explorer.prefetch_generation();
-        if self.generation == Some(generation) {
+    pub(crate) fn read(&mut self, explorer: &Explorer, show_hidden: bool) -> Rc<Vec<Peek>> {
+        let made_of = Some((explorer.prefetch_generation(), show_hidden));
+        if self.made_of == made_of {
             return self.list.clone();
         }
-        self.generation = Some(generation);
+        if self.made_of.is_some_and(|(_, shown)| shown != show_hidden) {
+            self.known.clear();
+        }
+        self.made_of = made_of;
         #[cfg(test)]
         {
             self.walks += 1;
@@ -501,7 +506,10 @@ impl Peeks {
                     .find(|(seen, peek)| seen.is(&listed.entries) && peek.path == *path);
                 (
                     SeenListing::of(&listed.entries),
-                    known.map_or_else(|| Rc::new(Peek::of(path, listed)), |(_, peek)| peek.clone()),
+                    known.map_or_else(
+                        || Rc::new(Peek::of(path, listed, show_hidden)),
+                        |(_, peek)| peek.clone(),
+                    ),
                 )
             })
             .collect();
@@ -1459,7 +1467,7 @@ impl FileList {
         let settings = state::settings(cx);
         let thumbnails = settings.preview.list_thumbnails;
         let stripe = settings.list.stripes.then(|| theme::stripe(t));
-        let peeks = self.peeks.read(explorer);
+        let peeks = self.peeks.read(explorer, settings.show_hidden);
         // The rows' pictures on their way from the grid's tiles: drawn again each frame until they are in.
         let morph = self.morph.take().and_then(|morph| {
             let along = morph.progress(cx.background_executor().now())?;

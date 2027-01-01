@@ -420,7 +420,7 @@ impl FileGrid {
         cx: &mut Context<Self>,
     ) -> Rc<tile::Frame> {
         let (fresh, fresh_turn) = self.eased.read(pane.tab_id, &pane.selection, cx);
-        let peeks = self.peeks.read(self.explorer.read(cx));
+        let peeks = self.peeks.read(self.explorer.read(cx), state::settings(cx).show_hidden);
         // The tiles on their way from the list's rows: drawn again each frame until they are in.
         let morph = self.morph.take().and_then(|morph| {
             let along = morph.progress(cx.background_executor().now())?;

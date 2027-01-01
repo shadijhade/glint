@@ -14907,6 +14907,10 @@ msgid "Both Windows and Unix line endings (CRLF and LF)"
 msgstr ""
 
 #: crates/glint-views/src/components/preview/text/unsaved.rs
+msgid "Changed in the preview and not saved: {names}"
+msgstr ""
+
+#: crates/glint-views/src/components/preview/text/unsaved.rs
 msgid "Save {name} anyway?"
 msgstr ""
 
@@ -14944,10 +14948,6 @@ msgstr ""
 
 #: crates/glint-views/src/components/preview/text/unsaved.rs
 msgid "Save your changes first?"
-msgstr ""
-
-#: crates/glint-views/src/components/preview/text/unsaved.rs
-msgid "Changed in the preview and not saved: {names}"
 msgstr ""
 
 #: crates/glint-views/src/components/preview/text.rs

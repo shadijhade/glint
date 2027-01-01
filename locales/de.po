@@ -15557,6 +15557,10 @@ msgid "Both Windows and Unix line endings (CRLF and LF)"
 msgstr "Windows- und Unix-Zeilenenden gemischt (CRLF und LF)"
 
 #: crates/glint-views/src/components/preview/text/unsaved.rs
+msgid "Changed in the preview and not saved: {names}"
+msgstr "In der Vorschau geändert und nicht gespeichert: {names}"
+
+#: crates/glint-views/src/components/preview/text/unsaved.rs
 msgid "Save {name} anyway?"
 msgstr "{name} trotzdem speichern?"
 
@@ -15595,10 +15599,6 @@ msgstr "Nicht speichern"
 #: crates/glint-views/src/components/preview/text/unsaved.rs
 msgid "Save your changes first?"
 msgstr "Zuerst Ihre Änderungen speichern?"
-
-#: crates/glint-views/src/components/preview/text/unsaved.rs
-msgid "Changed in the preview and not saved: {names}"
-msgstr "In der Vorschau geändert und nicht gespeichert: {names}"
 
 #: crates/glint-views/src/components/preview/text.rs
 msgid "Wrap long lines"
