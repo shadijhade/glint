@@ -12,6 +12,7 @@ use std::ops::ControlFlow;
 use std::os::windows::ffi::OsStringExt as _;
 use std::panic::{AssertUnwindSafe, catch_unwind, resume_unwind};
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, PoisonError};
 use std::time::{Duration, Instant};
 use windows::Win32::Foundation::{HINSTANCE, HWND, LPARAM, WPARAM};
@@ -153,34 +154,56 @@ impl Staged for TreeDialog {
 /// to answer than Glint waits for it.
 static TURNS: Mutex<()> = Mutex::new(());
 
+/// The dialog that a program shows on this thread's desktop. It is waited for until `is_over` says that the program has
+/// gone on: Windows can be late with it on a busy PC, and the program waits for as long as nobody closes it.
+///
+/// # Panics
+///
+/// When the program has gone on without one.
+fn dialog_of<D: Staged>(is_over: &AtomicBool) -> D {
+    loop {
+        let had_none = is_over.load(Ordering::Relaxed);
+        let mut found = None;
+        each_top_level(|window| {
+            found = D::at(window);
+            match found {
+                Some(_) => ControlFlow::Break(()),
+                None => ControlFlow::Continue(()),
+            }
+        });
+        if let Some(dialog) = found {
+            return dialog;
+        }
+        assert!(!had_none, "the program shows no dialog");
+        std::thread::sleep(Duration::from_millis(10));
+    }
+}
+
 /// Has `program` show a dialog on a desktop that nobody sees, and `user` use it from another thread. Gives what
 /// `program` does.
 fn staged<D: Staged, T: Send>(program: impl FnOnce() -> T + Send, user: impl FnOnce(D) + Send) -> T {
     let _turn = TURNS.lock().unwrap_or_else(PoisonError::into_inner);
+    let is_over = AtomicBool::new(false);
     std::thread::scope(|threads| {
         let program = threads.spawn(|| {
             let unseen = leave_the_screen();
+            let is_over = &is_over;
             threads.spawn(move || {
                 unseen.join();
-                let dialog = wait("the dialog", || {
-                    let mut found = None;
-                    each_top_level(|window| {
-                        found = D::at(window);
-                        match found {
-                            Some(_) => ControlFlow::Break(()),
-                            None => ControlFlow::Continue(()),
-                        }
-                    });
-                    found
-                });
-                dialog.settle();
+                let dialog: D = dialog_of(is_over);
+                let ended = catch_unwind(AssertUnwindSafe(|| {
+                    dialog.settle();
+                    user(dialog);
+                }));
                 // A test that fails closes its dialog, whose program waits for that.
-                if let Err(failed) = catch_unwind(AssertUnwindSafe(|| user(dialog))) {
+                if let Err(failed) = ended {
                     close(&dialog);
                     resume_unwind(failed);
                 }
             });
-            program()
+            let done = catch_unwind(AssertUnwindSafe(program));
+            is_over.store(true, Ordering::Relaxed);
+            done.unwrap_or_else(|failed| resume_unwind(failed))
         });
         match program.join() {
             Ok(done) => done,
@@ -201,8 +224,7 @@ pub fn used<T: Send>(program: impl FnOnce() -> T + Send, user: impl FnOnce(FileD
 
 /// Closes `dialog` without an answer, and first what it says in a box in front of it, which keeps it from closing.
 fn close(dialog: &impl Staged) {
-    let since = Instant::now();
-    while dialog.window().is_window() && since.elapsed() < SOON {
+    while dialog.window().is_window() {
         // These fail only for a window that has gone. A box that only says something may have no Cancel.
         if let Some(said) = dialog.question() {
             let _ = press_button(said.window(), IDCANCEL.0);
