@@ -100,9 +100,8 @@ pub(crate) fn start(cx: &mut App, request: launch::Request) {
     let first = explorer::explorer(cx).update(cx, |explorer, cx| explorer.init_explorer(targets, cx));
     glint_core::startup::mark("first folders asked for");
     let reveal = reveal_after_a_moment(cx, secondary_window.is_none() && !request.tray);
-    // The main Glint ending ends this window (Quit; a main window hidden in the tray is still running), once what is
-    // copied or moved here is done.
-    secondary::follow_main_process(cx, |cx| once_nothing_copies(cx, |cx| cx.quit()));
+    // The main Glint ending ends this window (Quit; a main window hidden in the tray is still running).
+    secondary::follow_main_process(cx, go_with_the_main_one);
     start_after_first_folder(cx, first, reveal, services, request.tray);
 
     if request.quick_search && services.contains(&Service::QuickSearchWindow) {
@@ -550,8 +549,8 @@ fn closes(window: &mut Window, cx: &mut App) -> bool {
     false
 }
 
-/// Quits, as the tray's menu asks. What was typed in a preview and isn't saved is asked about first, in the main window.
-fn quit_from_tray(cx: &mut App) {
+/// Quits. What was typed in a preview and isn't saved is asked about first, in the main window.
+fn quit_asking_first(cx: &mut App) {
     match main_window(cx) {
         Some(main) if unsaved::is_any(cx) => {
             core_bridge::post_to_ui(reveal_main);
@@ -581,6 +580,12 @@ fn once_nothing_copies(cx: &mut App, then: impl FnOnce(&mut App) + 'static) {
         cx.update(then);
     })
     .detach();
+}
+
+/// A second window goes as the main Glint ends: once what is copied or moved in it is done, and as the person says when
+/// something that was typed in it isn't saved.
+fn go_with_the_main_one(cx: &mut App) {
+    once_nothing_copies(cx, quit_asking_first);
 }
 
 /// The question before quitting while a copy is still running: the window closes (and Glint quits) only on yes. What
@@ -699,7 +704,7 @@ fn confirm_quit_for_update(cx: &mut App, go: Box<dyn FnOnce(&mut App)>) {
     );
 }
 
-/// [`confirm_quit_for_update`] once no operation runs: a copy still in the queue asks first.
+/// [`confirm_quit_for_update`] once no operation runs: a text that isn't saved and a copy still in the queue ask first.
 fn ask_quit_for_update(cx: &mut App, go: Box<dyn FnOnce(&mut App)>) {
     let go = Rc::new(std::cell::RefCell::new(Some(go)));
     let run = {
@@ -711,7 +716,7 @@ fn ask_quit_for_update(cx: &mut App, go: Box<dyn FnOnce(&mut App)>) {
         }
     };
     match main_window(cx) {
-        Some(main) if copying(cx) => {
+        Some(main) if copying(cx) || unsaved::is_any(cx) => {
             // The main window is gone only as Glint quits. `go` is then dropped unasked, as on no.
             main.update(cx, move |_, window, cx| {
                 ask_before_quitting(window, cx, Rc::new(move |_, cx| run(cx)));
@@ -731,7 +736,7 @@ fn start_updater(cx: &mut App, in_tray: bool) {
         confirm_quit: Rc::new(confirm_quit_for_update),
         quit: Rc::new(|cx| cx.quit()),
         // A restart nobody asked for waits for these.
-        busy: Rc::new(copying),
+        busy: Rc::new(|cx| copying(cx) || unsaved::is_any(cx)),
     };
     let source = crate::updater::http_source(glint_core::tools::install_tls_provider);
     let auto = state::settings(cx).app.auto_update;

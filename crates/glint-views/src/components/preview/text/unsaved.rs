@@ -310,6 +310,29 @@ pub fn is_any(cx: &App) -> bool {
     !unsaved(cx).is_empty()
 }
 
+/// `typed` was typed in a preview of the file at `path` that is gone and isn't saved, for the tests of what asks about it.
+///
+/// # Panics
+///
+/// When the file can't be read.
+#[cfg(any(test, feature = "test-support"))]
+pub fn typed_in(path: &str, typed: &str, window: AnyWindowHandle, cx: &mut App) {
+    let entry = crate::testing::entry_of(path);
+    let opened = text_edit::open(entry.path.clone(), None);
+    let (saved, file) = glint_core::host::async_runtime::block_on(opened).expect("a text that can be edited");
+    let left = Left {
+        id: cx.new(|_| ()).entity_id(),
+        entry,
+        file,
+        saved: saved.into(),
+        text: typed.to_owned().into(),
+        encoding: None,
+        saving: false,
+        window,
+    };
+    cx.default_global::<Texts>().left.push(left);
+}
+
 /// Does `then`, which ends Glint or puts its window away, once nothing is unsaved: at once, or as the person says.
 pub fn ask_before(window: &mut Window, cx: &mut App, then: Then) {
     let texts = unsaved(cx);

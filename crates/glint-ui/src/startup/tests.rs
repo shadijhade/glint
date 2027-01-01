@@ -9,8 +9,9 @@ use crate::components::settings::transfer::Transfer;
 use crate::explorer::fake::{FakeDisk, file, path_with_unit};
 use crate::explorer::{ClipboardMode, Notice, ReadingNote, init_with};
 use crate::persistence::{Part, SettingsFile};
-use crate::testing;
+use crate::testing::{self, Scratch};
 use glint_core::index::Elsewhere;
+use glint_model::paths::into_text;
 use glint_model::store::{AppState, FolderViewPatch, ViewMode};
 use gpui_kit::{TestAppContext, VisualTestContext};
 use std::cell::RefCell;
@@ -564,6 +565,68 @@ fn restart_now_pressed_twice_during_a_file_operation_asks_once(cx: &mut TestAppC
         cx.update(|cx| !cx.has_global::<UpdateWaiting>()),
         "nothing waits any more"
     );
+}
+
+/// "two" is typed in a preview of a file in `folder` that holds "one", and isn't saved.
+fn typed_and_not_saved(w: &mut World, folder: &Scratch) {
+    let path = folder.join("a.txt");
+    std::fs::write(&path, "one").expect("the file is written");
+    let path = into_text(&path);
+    w.window
+        .update(|window, cx| unsaved::typed_in(&path, "two", window.window_handle(), cx));
+}
+
+/// Bug: an update that somebody asked for closed Glint over a text that wasn't saved.
+#[gpui_kit::test]
+fn an_update_asks_first_while_a_text_isnt_saved(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut w = world(cx);
+    let folder = Scratch::new("update-unsaved");
+    let in_file = || std::fs::read_to_string(folder.join("a.txt")).expect("the file is there");
+    // How often the update went ahead, and a token that tells when it was let go.
+    let went = Rc::new(std::cell::Cell::new(0));
+    let held = Rc::new(());
+    let restart_now = |w: &mut World| {
+        let (went, held) = (went.clone(), held.clone());
+        let go = move |_: &mut App| {
+            drop(held);
+            went.set(went.get() + 1);
+        };
+        w.cx.update(|cx| confirm_quit_for_update(cx, Box::new(go)));
+        w.settle();
+    };
+
+    typed_and_not_saved(&mut w, &folder);
+    restart_now(&mut w);
+    assert!(w.has("Save your changes first?"));
+    w.press("Cancel");
+    assert_eq!((went.get(), Rc::strong_count(&held)), (0, 1), "it was let go");
+
+    restart_now(&mut w);
+    w.press("Save");
+    testing::settle(&mut w.window, "the text is saved", |_| went.get() == 1);
+    assert_eq!(in_file(), "two");
+
+    typed_and_not_saved(&mut w, &folder);
+    restart_now(&mut w);
+    w.press("Don't save");
+    assert_eq!((went.get(), in_file().as_str()), (2, "one"));
+
+    restart_now(&mut w);
+    assert!(!w.dialog());
+    assert_eq!(went.get(), 3, "nothing is in its way any more");
+}
+
+/// Bug: the first window closing took along what was typed in another one.
+#[gpui_kit::test]
+fn a_window_that_goes_with_the_first_one_asks_about_a_text_that_isnt_saved(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut w = world(cx);
+    let folder = Scratch::new("second-window-unsaved");
+    typed_and_not_saved(&mut w, &folder);
+    w.cx.update(go_with_the_main_one);
+    w.settle();
+    assert!(w.has("Save your changes first?"));
 }
 
 #[test]
