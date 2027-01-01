@@ -21,7 +21,7 @@ mod general;
 pub mod instant;
 pub mod integration;
 mod keyboard;
-mod labels;
+pub(crate) mod labels;
 mod language;
 pub(crate) mod level;
 pub(crate) mod menu_rows;

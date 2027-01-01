@@ -15,6 +15,7 @@ mod blend;
 mod emblem;
 mod film;
 mod focus;
+mod folder_icon;
 mod frame;
 mod light;
 mod looks;
@@ -37,6 +38,7 @@ pub(crate) use blend::fill_over_all;
 pub use blend::{blend, blend_over_all};
 pub use emblem::{Emblem, drive_letter, is_system_drive};
 pub use film::film;
+pub use folder_icon::{folder_icon, folder_icon_pictures};
 pub use frame::{Frame, frame, frame_edges, has_frame};
 pub use light::Light;
 pub use looks::dressed;
@@ -110,6 +112,8 @@ enum Shape {
     FolderBack,
     /// Its pocket, in front.
     FolderFront,
+    /// The icon that one folder was given ([`folder_icon()`]), which is the same in every theme.
+    FolderIcon,
     Page,
     /// A sculpted place or hardware emblem, themed and optionally lit as the active place.
     Emblem {
@@ -503,13 +507,18 @@ fn folder_gradients(color: Hsla) -> String {
 }
 
 fn folder_svg(px: u16, color: Hsla, mark: Option<&str>) -> String {
-    let defs = folder_gradients(color);
     // A known folder's glyph, pressed into the front.
     let mark = mark
         .map(|inside| placed(inside, 16.5, 20.5, 15., 2.3, 0.92))
         .unwrap_or_default();
+    closed_folder(px, "0 0 48 48", color, &mark)
+}
+
+/// A closed folder in `color` with `mark` on its front, in a picture `px` pixels wide: the part of its 48 units that is `seen`.
+fn closed_folder(px: u16, seen: &str, color: Hsla, mark: &str) -> String {
+    let defs = folder_gradients(color);
     format!(
-        "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"{px}\" height=\"{px}\" viewBox=\"0 0 48 48\"><defs>{defs}</defs>\
+        "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"{px}\" height=\"{px}\" viewBox=\"{seen}\"><defs>{defs}</defs>\
          {FOLDER_BACK}\
          <rect x=\"4\" y=\"17\" width=\"40\" height=\"23.5\" rx=\"4.5\" fill=\"url(#f)\"/>\
          <path d=\"M8.5 17.7H39.5\" stroke=\"#fff\" stroke-opacity=\".55\" stroke-width=\"1.1\" stroke-linecap=\"round\"/>\
@@ -576,6 +585,7 @@ fn picture(key: Key, color: Hsla, cx: &App) -> Option<Arc<RenderImage>> {
             Shape::Folder => folder_svg(key.device, color, inside.as_deref()),
             Shape::FolderBack => folder_back_svg(key.device, color),
             Shape::FolderFront => folder_front_svg(key.device, color),
+            Shape::FolderIcon => folder_icon::svg(key.device, color, inside.as_deref()),
             Shape::Page => page_svg(key.device, color, inside.as_deref()),
             Shape::Emblem { emblem, dark, active } => emblem::svg(key.device, emblem, color, dark, active),
         }

@@ -4495,6 +4495,12 @@ msgstr "Abrir em"
 msgid "Marks"
 msgstr "Marcações"
 
+#. a row of a folder's right-click menu, which opens a dialog where the folder gets an icon of its own.
+#: crates/glint-model/src/menu_rows.rs
+#: crates/glint-views/src/components/menus/item/more.rs
+msgid "Folder icon…"
+msgstr "Ícone da pasta…"
+
 #: crates/glint-model/src/menu_rows.rs
 #: crates/glint-views/src/components/menus/item/more.rs
 msgid "Rename items in this folder…"
@@ -5914,7 +5920,7 @@ msgid "Name"
 msgstr "Nome"
 
 #: crates/glint-model/src/style/shelf.rs
-#: crates/glint-views/src/dialogs/plugin/market/make.rs
+#: crates/glint-views/src/components/icon_choice.rs
 #: crates/glint-views/src/plugins/page/surface/blocks.rs
 #: crates/glint-views/src/plugins/page/surface/day.rs
 #: crates/glint-views/src/plugins/page/surface/places.rs
@@ -10009,6 +10015,7 @@ msgstr "Selecionar uma pasta"
 #: crates/glint-views/src/components/sidebar/workspaces.rs
 #: crates/glint-views/src/components/style/saving.rs
 #: crates/glint-views/src/dialogs/comment.rs
+#: crates/glint-views/src/dialogs/folder_icon.rs
 #: crates/glint-views/src/dialogs/remote.rs
 #: crates/glint-views/src/dialogs/tags/dialog.rs
 msgid "Save"
@@ -12677,6 +12684,23 @@ msgid ""
 msgstr ""
 "Cada destino tem uma indicação com letras. Digite-as para ir até ele ou "
 "pressione Esc para cancelar."
+
+#: crates/glint-views/src/components/icon_choice.rs
+msgid "Look for a sign"
+msgstr "Procurar um símbolo"
+
+#: crates/glint-views/src/components/icon_choice.rs
+msgid "No sign is called that. Their names are in English."
+msgstr "Nenhum símbolo tem esse nome. Os nomes estão em inglês."
+
+#. the icon of a folder without a small picture (a sign) on it.
+#: crates/glint-views/src/components/icon_choice.rs
+msgid "No sign"
+msgstr "Sem símbolo"
+
+#: crates/glint-views/src/components/icon_choice.rs
+msgid "Sign"
+msgstr "Símbolo"
 
 #: crates/glint-views/src/components/menus/alone.rs
 msgid "Show Glint's menu"
@@ -15507,11 +15531,6 @@ msgstr "Detalhes do erro"
 msgid "Couldn't change the attributes"
 msgstr "Não foi possível alterar os atributos"
 
-#. the title of a notice, when a folder couldn't be given another icon.
-#: crates/glint-views/src/components/properties/mod.rs
-msgid "Couldn't change the icon"
-msgstr "Não foi possível alterar o ícone"
-
 #. a box that some of the selected files have checked, as "Hidden (2 of 5)".
 #: crates/glint-views/src/components/properties/mod.rs
 msgid "{box} ({n} of {all})"
@@ -15522,13 +15541,14 @@ msgstr "{box} ({n} de {all})"
 msgid "Windows no longer warns before it opens"
 msgstr "O Windows não avisa mais antes de abrir"
 
-#. a button that opens Windows' own window to choose a folder's icon, where File Explorer has "Change Icon...".
+#. a button that opens a dialog in which a folder is given an icon of its own.
 #: crates/glint-views/src/components/properties/mod.rs
 msgid "Change icon…"
 msgstr "Alterar ícone…"
 
 #. a button that has a folder look like every other one again.
 #: crates/glint-views/src/components/properties/mod.rs
+#: crates/glint-views/src/dialogs/folder_icon.rs
 msgid "Remove icon"
 msgstr "Remover ícone"
 
@@ -23231,6 +23251,33 @@ msgstr "{n} linha sem alteração"
 msgid "{n} unchanged lines"
 msgstr "{n} linhas sem alteração"
 
+#. the title of a dialog in which a folder is given an icon of its own.
+#: crates/glint-views/src/dialogs/folder_icon.rs
+msgid "Folder icon"
+msgstr "Ícone da pasta"
+
+#. the title of a notice, when a folder couldn't be given another icon.
+#: crates/glint-views/src/dialogs/folder_icon.rs
+msgid "Couldn't change the icon"
+msgstr "Não foi possível alterar o ícone"
+
+#: crates/glint-views/src/dialogs/folder_icon.rs
+msgid "This folder can't have an icon of its own."
+msgstr "Esta pasta não pode ter um ícone próprio."
+
+#. under the choice of a folder's icon.
+#: crates/glint-views/src/dialogs/folder_icon.rs
+msgid ""
+"File Explorer shows it too. It goes along when the folder is moved or copied."
+msgstr ""
+"O Explorador de Arquivos também o mostra. Ele acompanha a pasta quando ela é "
+"movida ou copiada."
+
+#. a button that opens Windows' own window, to choose an icon that is in a file.
+#: crates/glint-views/src/dialogs/folder_icon.rs
+msgid "From a file…"
+msgstr "De um arquivo…"
+
 #: crates/glint-views/src/dialogs/history/chrome.rs
 #: crates/glint-views/src/dialogs/history.rs
 msgid "Part of a name or a path…"
@@ -24218,10 +24265,6 @@ msgid "Previous picture"
 msgstr "Imagem anterior"
 
 #: crates/glint-views/src/dialogs/plugin/market/make.rs
-msgid "Look for a sign"
-msgstr "Procurar um símbolo"
-
-#: crates/glint-views/src/dialogs/plugin/market/make.rs
 msgid "Your name, or one that people know you by"
 msgstr "Seu nome ou apelido"
 
@@ -24258,14 +24301,6 @@ msgid ""
 msgstr ""
 "O Glint cria um plugin pequeno que já funciona, para você modificar. Depois, "
 "você pode adicionar mais."
-
-#: crates/glint-views/src/dialogs/plugin/market/make.rs
-msgid "No sign is called that. Their names are in English."
-msgstr "Nenhum símbolo tem esse nome. Os nomes estão em inglês."
-
-#: crates/glint-views/src/dialogs/plugin/market/make.rs
-msgid "Sign"
-msgstr "Símbolo"
 
 #: crates/glint-views/src/dialogs/plugin/market/make.rs
 msgid "Download and make"

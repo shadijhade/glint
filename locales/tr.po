@@ -4476,6 +4476,12 @@ msgstr "Şurada aç:"
 msgid "Marks"
 msgstr "İşaretler"
 
+#. a row of a folder's right-click menu, which opens a dialog where the folder gets an icon of its own.
+#: crates/glint-model/src/menu_rows.rs
+#: crates/glint-views/src/components/menus/item/more.rs
+msgid "Folder icon…"
+msgstr "Klasör simgesi…"
+
 #: crates/glint-model/src/menu_rows.rs
 #: crates/glint-views/src/components/menus/item/more.rs
 msgid "Rename items in this folder…"
@@ -5894,7 +5900,7 @@ msgid "Name"
 msgstr "Ad"
 
 #: crates/glint-model/src/style/shelf.rs
-#: crates/glint-views/src/dialogs/plugin/market/make.rs
+#: crates/glint-views/src/components/icon_choice.rs
 #: crates/glint-views/src/plugins/page/surface/blocks.rs
 #: crates/glint-views/src/plugins/page/surface/day.rs
 #: crates/glint-views/src/plugins/page/surface/places.rs
@@ -9983,6 +9989,7 @@ msgstr "Klasör seçin"
 #: crates/glint-views/src/components/sidebar/workspaces.rs
 #: crates/glint-views/src/components/style/saving.rs
 #: crates/glint-views/src/dialogs/comment.rs
+#: crates/glint-views/src/dialogs/folder_icon.rs
 #: crates/glint-views/src/dialogs/remote.rs
 #: crates/glint-views/src/dialogs/tags/dialog.rs
 msgid "Save"
@@ -12647,6 +12654,23 @@ msgid ""
 msgstr ""
 "Atlayabileceğiniz her öğenin bir harf rozeti vardır. Oraya gitmek için bu "
 "harfleri yazın. Esc iptal eder."
+
+#: crates/glint-views/src/components/icon_choice.rs
+msgid "Look for a sign"
+msgstr "Sembol ara"
+
+#: crates/glint-views/src/components/icon_choice.rs
+msgid "No sign is called that. Their names are in English."
+msgstr "Bu adda bir sembol yok. Adlar İngilizcedir."
+
+#. the icon of a folder without a small picture (a sign) on it.
+#: crates/glint-views/src/components/icon_choice.rs
+msgid "No sign"
+msgstr "Sembol yok"
+
+#: crates/glint-views/src/components/icon_choice.rs
+msgid "Sign"
+msgstr "Sembol"
 
 #: crates/glint-views/src/components/menus/alone.rs
 msgid "Show Glint's menu"
@@ -15475,11 +15499,6 @@ msgstr "Hata ayrıntıları"
 msgid "Couldn't change the attributes"
 msgstr "Öznitelikler değiştirilemedi"
 
-#. the title of a notice, when a folder couldn't be given another icon.
-#: crates/glint-views/src/components/properties/mod.rs
-msgid "Couldn't change the icon"
-msgstr "Simge değiştirilemedi"
-
 #. a box that some of the selected files have checked, as "Hidden (2 of 5)".
 #: crates/glint-views/src/components/properties/mod.rs
 msgid "{box} ({n} of {all})"
@@ -15490,13 +15509,14 @@ msgstr "{box} ({n}/{all})"
 msgid "Windows no longer warns before it opens"
 msgstr "Windows artık açmadan önce uyarmaz"
 
-#. a button that opens Windows' own window to choose a folder's icon, where File Explorer has "Change Icon...".
+#. a button that opens a dialog in which a folder is given an icon of its own.
 #: crates/glint-views/src/components/properties/mod.rs
 msgid "Change icon…"
 msgstr "Simge değiştir…"
 
 #. a button that has a folder look like every other one again.
 #: crates/glint-views/src/components/properties/mod.rs
+#: crates/glint-views/src/dialogs/folder_icon.rs
 msgid "Remove icon"
 msgstr "Simgeyi kaldır"
 
@@ -23207,6 +23227,33 @@ msgstr "{n} değişmeyen satır"
 msgid "{n} unchanged lines"
 msgstr "{n} değişmeyen satır"
 
+#. the title of a dialog in which a folder is given an icon of its own.
+#: crates/glint-views/src/dialogs/folder_icon.rs
+msgid "Folder icon"
+msgstr "Klasör simgesi"
+
+#. the title of a notice, when a folder couldn't be given another icon.
+#: crates/glint-views/src/dialogs/folder_icon.rs
+msgid "Couldn't change the icon"
+msgstr "Simge değiştirilemedi"
+
+#: crates/glint-views/src/dialogs/folder_icon.rs
+msgid "This folder can't have an icon of its own."
+msgstr "Bu klasörün kendine ait bir simgesi olamaz."
+
+#. under the choice of a folder's icon.
+#: crates/glint-views/src/dialogs/folder_icon.rs
+msgid ""
+"File Explorer shows it too. It goes along when the folder is moved or copied."
+msgstr ""
+"Dosya Gezgini de gösterir. Klasör taşındığında veya kopyalandığında simge de "
+"onunla gider."
+
+#. a button that opens Windows' own window, to choose an icon that is in a file.
+#: crates/glint-views/src/dialogs/folder_icon.rs
+msgid "From a file…"
+msgstr "Dosyadan…"
+
 #: crates/glint-views/src/dialogs/history/chrome.rs
 #: crates/glint-views/src/dialogs/history.rs
 msgid "Part of a name or a path…"
@@ -24188,10 +24235,6 @@ msgid "Previous picture"
 msgstr "Önceki resim"
 
 #: crates/glint-views/src/dialogs/plugin/market/make.rs
-msgid "Look for a sign"
-msgstr "Sembol ara"
-
-#: crates/glint-views/src/dialogs/plugin/market/make.rs
 msgid "Your name, or one that people know you by"
 msgstr "Adınız ya da tanındığınız bir ad"
 
@@ -24229,14 +24272,6 @@ msgid ""
 msgstr ""
 "Glint, çalışan küçük bir eklenti yazar; siz de onu değiştirirsiniz. Sonradan "
 "daha fazlası eklenebilir."
-
-#: crates/glint-views/src/dialogs/plugin/market/make.rs
-msgid "No sign is called that. Their names are in English."
-msgstr "Bu adda bir sembol yok. Adlar İngilizcedir."
-
-#: crates/glint-views/src/dialogs/plugin/market/make.rs
-msgid "Sign"
-msgstr "Sembol"
 
 #: crates/glint-views/src/dialogs/plugin/market/make.rs
 msgid "Download and make"

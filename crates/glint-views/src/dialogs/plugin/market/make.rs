@@ -3,6 +3,7 @@
 
 use super::model::Market;
 use super::rows::above_buttons;
+use crate::components::icon_choice::{self, Signs, as_written, toggled};
 use crate::components::settings::widgets;
 use crate::dialogs::{field, hint};
 use crate::kit::prelude::*;
@@ -26,7 +27,7 @@ const TROUBLE_REMS: f32 = 3.;
 /// How large its icon is shown.
 const ICON: Rems = rems(5.5);
 
-/// The signs that are offered while nobody looks for another. There are more than a thousand.
+/// The signs that are offered while nobody looks for another.
 const SIGNS: [IconName; 30] = [
     IconName::WandSparkles,
     IconName::Eye,
@@ -60,6 +61,9 @@ const SIGNS: [IconName; 30] = [
     IconName::Bug,
 ];
 
+/// How many rows they take in the dialog.
+const ROWS: f32 = 2.;
+
 /// Asks what the new plugin is to be, and makes it.
 pub(super) fn ask(market: Entity<Market>, window: &mut Window, cx: &mut App) {
     let view = cx.new(|cx| Make::new(market, window, cx));
@@ -85,8 +89,7 @@ struct Make {
     sign: Option<IconName>,
     /// The color under it, by its place among all, once the person has chosen one.
     ground: Option<usize>,
-    /// Another sign is looked for with this.
-    looked_for: Entity<InputState>,
+    signs: Signs,
     /// Makes the plugin.
     makes: Option<Task<()>>,
     /// Why it couldn't be made.
@@ -98,10 +101,7 @@ struct Make {
 impl Make {
     fn new(market: Entity<Market>, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let typed_before = author_of_others(cx);
-        let [name, folder, looked_for] = [(); 3].map(|()| cx.new(|cx| InputState::new(window, cx)));
-        looked_for.update(cx, |input, cx| {
-            input.set_placeholder(t!("Look for a sign"), window, cx);
-        });
+        let [name, folder] = [(); 2].map(|()| cx.new(|cx| InputState::new(window, cx)));
         let author = cx.new(|cx| {
             let mut author = InputState::new(window, cx).placeholder(t!("Your name, or one that people know you by"));
             author.set_value(typed_before.unwrap_or_default(), window, cx);
@@ -115,12 +115,6 @@ impl Make {
                 cx.notify();
             }),
             cx.observe(&engine, |_, _, cx| cx.notify()),
-            cx.subscribe(&looked_for, |_, _, event: &InputEvent, cx| {
-                if matches!(event, InputEvent::Change) {
-                    cx.notify();
-                }
-            }),
-            escape_clears(&looked_for, cx),
         ];
         for input in [&name, &folder, &author] {
             subscriptions.push(cx.subscribe_in(input, window, Self::hears));
@@ -135,7 +129,7 @@ impl Make {
             begins: Begins::Command,
             sign: None,
             ground: None,
-            looked_for,
+            signs: Signs::new("make", &SIGNS, false, window, cx),
             makes: None,
             trouble: None,
             scrolled: ScrollHandle::new(),
@@ -341,114 +335,28 @@ impl Make {
 
     /// The colors and the signs of its icon.
     fn looks(&self, t: &theme::Tokens, cx: &Context<Self>) -> Div {
-        let ring = t.ring;
-        let ground = self.ground();
-        let grounds = Ground::ALL.iter().enumerate().map(|(nth, one)| {
-            let name = i18n::translate(one.name);
-            let tip = name.clone();
-            let is_chosen = one == ground;
-            div()
-                .id(("make-ground", nth))
-                .role(Role::RadioButton)
-                .aria_label(name)
-                .aria_toggled(toggled(is_chosen))
-                .test_support()
-                .tab_index(0)
-                .flex_none()
-                .size(space(7.))
-                .p(px(2.))
-                .rounded_full()
-                .border_2()
-                .border_color(if is_chosen { t.primary } else { transparent_black() })
-                .focus_visible(move |style| style.border_color(ring))
-                .cursor_pointer()
-                .tooltip(move |window, cx| tooltip(tip.clone(), window, cx))
-                .on_click(cx.listener(move |this, _, _, cx| {
-                    this.ground = Some(nth);
-                    cx.notify();
-                }))
-                .child(div().size_full().rounded_full().bg(color_of(one)))
-        });
-        let grounds = row_start()
-            .id("make-grounds")
-            .role(Role::RadioGroup)
-            .aria_label(t!("Color"))
-            .test_support()
-            .flex_wrap()
-            .gap(space(1.))
-            .children(grounds);
-        let looked_for = self.looked_for.read(cx).value();
-        let offered = if looked_for.trim().is_empty() {
-            SIGNS.map(|sign| (art::name_of_sign(sign), sign)).to_vec()
-        } else {
-            art::signs_like(&looked_for, SIGNS.len())
-        };
-        let nothing = offered
-            .is_empty()
-            .then(|| hint(t!("No sign is called that. Their names are in English."), t));
-        let signs = offered
-            .into_iter()
-            .map(|(name, sign)| self.sign_to_choose(&name, sign, t, cx));
-        let signs = row_start()
-            .id("make-signs")
-            .role(Role::RadioGroup)
-            .aria_label(t!("Sign"))
-            .test_support()
-            .flex_wrap()
-            // As high as all of them, so that nothing moves while another is looked for.
-            .min_h(space(17.))
-            .items_start()
-            .gap(space(0.75))
-            .children(signs)
-            .children(nothing);
-        let search = Input::new(&self.looked_for)
-            .small()
-            .prefix(icon(IconName::Search).size_3p5().text_color(t.muted_foreground))
-            .cleanable(true)
-            .aria_label(t!("Look for a sign"));
-        let search = div().w(space(48.)).flex_none().child(search);
-        part(t!("Icon"), Some(search.into_any_element()))
+        let grounds = Ground::ALL
+            .iter()
+            .map(|ground| (i18n::translate(ground.name), color_of(ground)));
+        let chosen = Ground::ALL.iter().position(|ground| ground == self.ground());
+        let grounds = icon_choice::colors(
+            "make",
+            grounds,
+            chosen,
+            |this: &mut Self, nth, _| this.ground = Some(nth),
+            t,
+            cx,
+        );
+        let signs = self.signs.to_choose(
+            Some(self.sign()),
+            ROWS,
+            |this: &mut Self, sign, _| this.sign = sign,
+            t,
+            cx,
+        );
+        part(t!("Icon"), Some(self.signs.search(t).into_any_element()))
             .child(grounds)
             .child(signs)
-    }
-
-    fn sign_to_choose(
-        &self,
-        name: &str,
-        sign: IconName,
-        t: &theme::Tokens,
-        cx: &Context<Self>,
-    ) -> impl IntoElement + use<> {
-        let is_chosen = sign == self.sign();
-        let (over, ring) = (t.accent, t.ring);
-        // Its name is one of Lucide's, of several words at times.
-        let called = SharedString::from(name.replace('-', " "));
-        let tip = called.clone();
-        div()
-            .id(widgets::id(&["make-sign", name]))
-            .role(Role::RadioButton)
-            .aria_label(called)
-            .aria_toggled(toggled(is_chosen))
-            .test_support()
-            .tab_index(0)
-            .flex()
-            .flex_none()
-            .items_center()
-            .justify_center()
-            .size(space(8.))
-            .rounded(theme::size::RADIUS)
-            .border_1()
-            .border_color(if is_chosen { t.primary } else { transparent_black() })
-            .when(is_chosen, |sign| sign.bg(t.primary.opacity(0.08)))
-            .hover(move |style| style.bg(over))
-            .focus_visible(move |style| style.border_color(ring))
-            .cursor_pointer()
-            .tooltip(move |window, cx| tooltip(tip.clone(), window, cx))
-            .on_click(cx.listener(move |this, _, _, cx| {
-                this.sign = Some(sign);
-                cx.notify();
-            }))
-            .child(as_written(sign).size_4().text_color(t.foreground))
     }
 }
 
@@ -466,19 +374,10 @@ fn author_of_others(cx: &mut App) -> Option<String> {
     others.find_map(|plugin| plugin.about.author.clone())
 }
 
-fn toggled(is_chosen: bool) -> Toggled {
-    if is_chosen { Toggled::True } else { Toggled::False }
-}
-
 /// The color of `ground`, from the top down.
 fn color_of(ground: &Ground) -> Background {
     let [top, bottom] = [ground.top, ground.bottom].map(rgb);
     linear_gradient(180., linear_color_stop(top, 0.), linear_color_stop(bottom, 1.))
-}
-
-/// `sign` with the lines that it is written with into the plugin's icon, whichever were chosen for Glint's own signs.
-fn as_written(sign: IconName) -> Svg {
-    svg().flex_none().path(sign.path())
 }
 
 /// An icon with this `sign`, `side` large, as [`make::icon`] writes it.

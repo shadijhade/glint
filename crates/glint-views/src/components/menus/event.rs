@@ -111,6 +111,8 @@ pub enum MenuEvent {
     /// "Export marks…": everything marked below this folder.
     ExportMarks { folder: String },
 
+    /// "Folder icon…" of a folder.
+    FolderIcon { folder: PathBuf },
     /// "Folder sizes".
     FolderSizes,
     /// "Disk usage" of a folder that isn't the one open: it opens, as the map of what fills it.

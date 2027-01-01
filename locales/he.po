@@ -4443,6 +4443,12 @@ msgstr "פתח ב"
 msgid "Marks"
 msgstr "סימונים"
 
+#. a row of a folder's right-click menu, which opens a dialog where the folder gets an icon of its own.
+#: crates/glint-model/src/menu_rows.rs
+#: crates/glint-views/src/components/menus/item/more.rs
+msgid "Folder icon…"
+msgstr "סמל התיקייה…"
+
 #: crates/glint-model/src/menu_rows.rs
 #: crates/glint-views/src/components/menus/item/more.rs
 msgid "Rename items in this folder…"
@@ -5859,7 +5865,7 @@ msgid "Name"
 msgstr "שם"
 
 #: crates/glint-model/src/style/shelf.rs
-#: crates/glint-views/src/dialogs/plugin/market/make.rs
+#: crates/glint-views/src/components/icon_choice.rs
 #: crates/glint-views/src/plugins/page/surface/blocks.rs
 #: crates/glint-views/src/plugins/page/surface/day.rs
 #: crates/glint-views/src/plugins/page/surface/places.rs
@@ -9919,6 +9925,7 @@ msgstr "בחר תיקייה"
 #: crates/glint-views/src/components/sidebar/workspaces.rs
 #: crates/glint-views/src/components/style/saving.rs
 #: crates/glint-views/src/dialogs/comment.rs
+#: crates/glint-views/src/dialogs/folder_icon.rs
 #: crates/glint-views/src/dialogs/remote.rs
 #: crates/glint-views/src/dialogs/tags/dialog.rs
 msgid "Save"
@@ -12612,6 +12619,23 @@ msgid ""
 "Escape cancels."
 msgstr ""
 "לכל פריט שניתן לקפוץ אליו יש תג אותיות. הקלד אותן כדי לעבור לשם. Esc מבטל."
+
+#: crates/glint-views/src/components/icon_choice.rs
+msgid "Look for a sign"
+msgstr "מצא סימן"
+
+#: crates/glint-views/src/components/icon_choice.rs
+msgid "No sign is called that. Their names are in English."
+msgstr "אין סימן בשם זה. שמות הסימנים באנגלית."
+
+#. the icon of a folder without a small picture (a sign) on it.
+#: crates/glint-views/src/components/icon_choice.rs
+msgid "No sign"
+msgstr "ללא סימן"
+
+#: crates/glint-views/src/components/icon_choice.rs
+msgid "Sign"
+msgstr "סימן"
 
 #: crates/glint-views/src/components/menus/alone.rs
 msgid "Show Glint's menu"
@@ -15562,11 +15586,6 @@ msgstr "פרטי השגיאה"
 msgid "Couldn't change the attributes"
 msgstr "לא ניתן היה לשנות את התכונות"
 
-#. the title of a notice, when a folder couldn't be given another icon.
-#: crates/glint-views/src/components/properties/mod.rs
-msgid "Couldn't change the icon"
-msgstr "לא ניתן היה לשנות את הסמל"
-
 #. a box that some of the selected files have checked, as "Hidden (2 of 5)".
 #: crates/glint-views/src/components/properties/mod.rs
 msgid "{box} ({n} of {all})"
@@ -15577,13 +15596,14 @@ msgstr "{box} ({n} מתוך {all})"
 msgid "Windows no longer warns before it opens"
 msgstr "Windows כבר לא מזהיר לפני הפתיחה"
 
-#. a button that opens Windows' own window to choose a folder's icon, where File Explorer has "Change Icon...".
+#. a button that opens a dialog in which a folder is given an icon of its own.
 #: crates/glint-views/src/components/properties/mod.rs
 msgid "Change icon…"
 msgstr "שינוי סמל…"
 
 #. a button that has a folder look like every other one again.
 #: crates/glint-views/src/components/properties/mod.rs
+#: crates/glint-views/src/dialogs/folder_icon.rs
 msgid "Remove icon"
 msgstr "הסרת הסמל"
 
@@ -23375,6 +23395,32 @@ msgctxt "two"
 msgid "{n} unchanged lines"
 msgstr "{n} שורות ללא שינוי"
 
+#. the title of a dialog in which a folder is given an icon of its own.
+#: crates/glint-views/src/dialogs/folder_icon.rs
+msgid "Folder icon"
+msgstr "סמל התיקייה"
+
+#. the title of a notice, when a folder couldn't be given another icon.
+#: crates/glint-views/src/dialogs/folder_icon.rs
+msgid "Couldn't change the icon"
+msgstr "לא ניתן היה לשנות את הסמל"
+
+#: crates/glint-views/src/dialogs/folder_icon.rs
+msgid "This folder can't have an icon of its own."
+msgstr "לתיקייה זו לא יכול להיות סמל משלה."
+
+#. under the choice of a folder's icon.
+#: crates/glint-views/src/dialogs/folder_icon.rs
+msgid ""
+"File Explorer shows it too. It goes along when the folder is moved or copied."
+msgstr ""
+"גם סייר הקבצים מציג אותו, והוא עובר עם התיקייה כשמעבירים או מעתיקים אותה."
+
+#. a button that opens Windows' own window, to choose an icon that is in a file.
+#: crates/glint-views/src/dialogs/folder_icon.rs
+msgid "From a file…"
+msgstr "מקובץ…"
+
 #: crates/glint-views/src/dialogs/history/chrome.rs
 #: crates/glint-views/src/dialogs/history.rs
 msgid "Part of a name or a path…"
@@ -24356,10 +24402,6 @@ msgid "Previous picture"
 msgstr "התמונה הקודמת"
 
 #: crates/glint-views/src/dialogs/plugin/market/make.rs
-msgid "Look for a sign"
-msgstr "מצא סימן"
-
-#: crates/glint-views/src/dialogs/plugin/market/make.rs
 msgid "Your name, or one that people know you by"
 msgstr "שמך, או שם שאנשים מכירים אותך בו"
 
@@ -24395,14 +24437,6 @@ msgid ""
 "Glint writes a small one that works, for you to change. More can come to it "
 "later."
 msgstr "Glint כותב תוסף קטן שעובד, ואתה משנה אותו. אפשר להוסיף לו עוד בהמשך."
-
-#: crates/glint-views/src/dialogs/plugin/market/make.rs
-msgid "No sign is called that. Their names are in English."
-msgstr "אין סימן בשם זה. שמות הסימנים באנגלית."
-
-#: crates/glint-views/src/dialogs/plugin/market/make.rs
-msgid "Sign"
-msgstr "סימן"
 
 #: crates/glint-views/src/dialogs/plugin/market/make.rs
 msgid "Download and make"

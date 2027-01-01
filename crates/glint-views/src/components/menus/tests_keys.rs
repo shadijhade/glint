@@ -136,6 +136,7 @@ fn event_key(event: &MenuEvent) -> Option<String> {
         MenuEvent::ImportMarks { .. } => "do:import-marks",
         MenuEvent::ExportMarks { .. } => "do:export-marks",
         MenuEvent::CheckSums { .. } => "do:check-sums",
+        MenuEvent::FolderIcon { .. } => "do:folder-icon",
         MenuEvent::FolderSizes => "do:folder-sizes",
         MenuEvent::DiskUsage { .. } => "do:disk-usage",
         MenuEvent::NewTextDocument => "do:new-text-document",

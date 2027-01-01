@@ -226,6 +226,7 @@ impl Workspace {
             MenuEvent::CheckSums { path } => dialogs::check_sums::open(window, cx, path.clone()),
             MenuEvent::Compare { left, right } => dialogs::compare_files::open(window, cx, left.clone(), right.clone()),
             // Doing things to files and folders.
+            MenuEvent::FolderIcon { folder } => dialogs::folder_icon::open(folder.clone(), window, cx, |_, _| {}),
             MenuEvent::FolderSizes => Self::explorer(cx, toggle_sizes),
             MenuEvent::DiskUsage { folder } => Self::open_disk_usage(folder, cx),
             MenuEvent::Share { paths } => Self::windows_share(paths.to_vec(), window, cx),

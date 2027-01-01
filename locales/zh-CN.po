@@ -4301,6 +4301,12 @@ msgstr "在…中打开"
 msgid "Marks"
 msgstr "标记"
 
+#. a row of a folder's right-click menu, which opens a dialog where the folder gets an icon of its own.
+#: crates/glint-model/src/menu_rows.rs
+#: crates/glint-views/src/components/menus/item/more.rs
+msgid "Folder icon…"
+msgstr "文件夹图标…"
+
 #: crates/glint-model/src/menu_rows.rs
 #: crates/glint-views/src/components/menus/item/more.rs
 msgid "Rename items in this folder…"
@@ -5717,7 +5723,7 @@ msgid "Name"
 msgstr "名称"
 
 #: crates/glint-model/src/style/shelf.rs
-#: crates/glint-views/src/dialogs/plugin/market/make.rs
+#: crates/glint-views/src/components/icon_choice.rs
 #: crates/glint-views/src/plugins/page/surface/blocks.rs
 #: crates/glint-views/src/plugins/page/surface/day.rs
 #: crates/glint-views/src/plugins/page/surface/places.rs
@@ -9714,6 +9720,7 @@ msgstr "选择文件夹"
 #: crates/glint-views/src/components/sidebar/workspaces.rs
 #: crates/glint-views/src/components/style/saving.rs
 #: crates/glint-views/src/dialogs/comment.rs
+#: crates/glint-views/src/dialogs/folder_icon.rs
 #: crates/glint-views/src/dialogs/remote.rs
 #: crates/glint-views/src/dialogs/tags/dialog.rs
 msgid "Save"
@@ -12251,6 +12258,23 @@ msgid ""
 "Every item you can jump to has a badge of letters. Type them to go there. "
 "Escape cancels."
 msgstr "每个可跳转的项目都有字母徽标。输入即可前往。Esc 取消。"
+
+#: crates/glint-views/src/components/icon_choice.rs
+msgid "Look for a sign"
+msgstr "查找符号"
+
+#: crates/glint-views/src/components/icon_choice.rs
+msgid "No sign is called that. Their names are in English."
+msgstr "没有叫这个名字的符号。符号名称均为英文。"
+
+#. the icon of a folder without a small picture (a sign) on it.
+#: crates/glint-views/src/components/icon_choice.rs
+msgid "No sign"
+msgstr "无符号"
+
+#: crates/glint-views/src/components/icon_choice.rs
+msgid "Sign"
+msgstr "符号"
 
 #: crates/glint-views/src/components/menus/alone.rs
 msgid "Show Glint's menu"
@@ -15029,11 +15053,6 @@ msgstr "错误详情"
 msgid "Couldn't change the attributes"
 msgstr "无法更改文件特性"
 
-#. the title of a notice, when a folder couldn't be given another icon.
-#: crates/glint-views/src/components/properties/mod.rs
-msgid "Couldn't change the icon"
-msgstr "无法更改图标"
-
 #. a box that some of the selected files have checked, as "Hidden (2 of 5)".
 #: crates/glint-views/src/components/properties/mod.rs
 msgid "{box} ({n} of {all})"
@@ -15044,13 +15063,14 @@ msgstr "{box}（{all} 个中的 {n} 个）"
 msgid "Windows no longer warns before it opens"
 msgstr "Windows 不再在打开前发出警告"
 
-#. a button that opens Windows' own window to choose a folder's icon, where File Explorer has "Change Icon...".
+#. a button that opens a dialog in which a folder is given an icon of its own.
 #: crates/glint-views/src/components/properties/mod.rs
 msgid "Change icon…"
 msgstr "更改图标…"
 
 #. a button that has a folder look like every other one again.
 #: crates/glint-views/src/components/properties/mod.rs
+#: crates/glint-views/src/dialogs/folder_icon.rs
 msgid "Remove icon"
 msgstr "移除图标"
 
@@ -22383,6 +22403,31 @@ msgstr "{n} 行未更改"
 msgid "{n} unchanged lines"
 msgstr "{n} 行未更改"
 
+#. the title of a dialog in which a folder is given an icon of its own.
+#: crates/glint-views/src/dialogs/folder_icon.rs
+msgid "Folder icon"
+msgstr "文件夹图标"
+
+#. the title of a notice, when a folder couldn't be given another icon.
+#: crates/glint-views/src/dialogs/folder_icon.rs
+msgid "Couldn't change the icon"
+msgstr "无法更改图标"
+
+#: crates/glint-views/src/dialogs/folder_icon.rs
+msgid "This folder can't have an icon of its own."
+msgstr "此文件夹不能有自己的图标。"
+
+#. under the choice of a folder's icon.
+#: crates/glint-views/src/dialogs/folder_icon.rs
+msgid ""
+"File Explorer shows it too. It goes along when the folder is moved or copied."
+msgstr "文件资源管理器中也会显示。移动或复制文件夹时，图标会一起带走。"
+
+#. a button that opens Windows' own window, to choose an icon that is in a file.
+#: crates/glint-views/src/dialogs/folder_icon.rs
+msgid "From a file…"
+msgstr "从文件选择…"
+
 #: crates/glint-views/src/dialogs/history/chrome.rs
 #: crates/glint-views/src/dialogs/history.rs
 msgid "Part of a name or a path…"
@@ -23317,10 +23362,6 @@ msgid "Previous picture"
 msgstr "上一张图片"
 
 #: crates/glint-views/src/dialogs/plugin/market/make.rs
-msgid "Look for a sign"
-msgstr "查找符号"
-
-#: crates/glint-views/src/dialogs/plugin/market/make.rs
 msgid "Your name, or one that people know you by"
 msgstr "你的名字，或大家熟悉的昵称"
 
@@ -23354,14 +23395,6 @@ msgid ""
 "Glint writes a small one that works, for you to change. More can come to it "
 "later."
 msgstr "Glint 会写好一个能用的小示例，供你修改。以后还可以添加更多。"
-
-#: crates/glint-views/src/dialogs/plugin/market/make.rs
-msgid "No sign is called that. Their names are in English."
-msgstr "没有叫这个名字的符号。符号名称均为英文。"
-
-#: crates/glint-views/src/dialogs/plugin/market/make.rs
-msgid "Sign"
-msgstr "符号"
 
 #: crates/glint-views/src/dialogs/plugin/market/make.rs
 msgid "Download and make"

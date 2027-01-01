@@ -296,7 +296,7 @@ pub(super) fn dib_to_png(dib: &[u8]) -> Option<Vec<u8>> {
 }
 
 /// The PNG of a picture whose pixels are `rgba`, four bytes each, from the top.
-pub(super) fn png_of(width: u32, height: u32, rgba: &[u8], compression: png::Compression) -> Option<Vec<u8>> {
+pub(crate) fn png_of(width: u32, height: u32, rgba: &[u8], compression: png::Compression) -> Option<Vec<u8>> {
     let mut png = Vec::new();
     let mut encoder = png::Encoder::new(&mut png, width, height);
     encoder.set_color(png::ColorType::Rgba);

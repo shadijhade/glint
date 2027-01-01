@@ -234,7 +234,7 @@ impl Files {
     fn of(&self, shape: Shape, device: u16) -> Option<&'static str> {
         let sized = |files: [&'static str; 2]| files[usize::from(device < SMALL)];
         Some(match shape {
-            Shape::Logo => return None,
+            Shape::Logo | Shape::FolderIcon => return None,
             Shape::Folder => sized(self.folder),
             Shape::FolderBack => self.folder_back,
             Shape::FolderFront => self.folder_front,
@@ -259,7 +259,9 @@ pub(super) fn svg(key: &Key, cx: &App) -> Option<String> {
     let file = files(icons)?.of(key.shape, key.device)?;
     let mark = match key.shape {
         Shape::Emblem { emblem, .. } => Some(emblem.fallback_icon()),
-        Shape::Folder | Shape::FolderBack | Shape::FolderFront | Shape::Page | Shape::Logo => key.mark,
+        Shape::Folder | Shape::FolderBack | Shape::FolderFront | Shape::FolderIcon | Shape::Page | Shape::Logo => {
+            key.mark
+        }
     };
     let sign: Cow<'_, str> = match mark {
         None => Cow::default(),

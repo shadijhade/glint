@@ -148,6 +148,8 @@ menu_rows! {
     SlashedPath = "slashedPath", english!("Copy path with forward slashes");
     OpenIn = "openIn", english!("Open in");
     Marks = "marks", english!("Marks");
+    // For translators: a row of a folder's right-click menu, which opens a dialog where the folder gets an icon of its own.
+    FolderIcon = "folderIcon", english!("Folder icon…");
     RenameFolder = "renameFolder", english!("Rename items in this folder…");
     RenameOneAs = "renameOneAs", english!("Rename as");
     GroupOne = "groupOne", english!("Put in a new folder");
@@ -344,6 +346,7 @@ const FOLDERS: &[Slot] = {
         Slot::Line,
         when(R::OpenIn, OPENERS),
         always(R::Marks),
+        when(R::FolderIcon, ONE_FOLDER),
         when(R::RenameFolder, ONE_FOLDER),
         when(R::RenameOneAs, QUICK_RENAME),
         when(R::GroupOne, ONE_FOLDER),

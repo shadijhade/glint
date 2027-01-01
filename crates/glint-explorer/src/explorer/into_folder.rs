@@ -3,7 +3,7 @@
 //! Each is several steps on the disk that Ctrl+Z takes back as one. The items go through Windows' file engine from here,
 //! never through the copy queue: a job of the queue is an Undo step of its own, and what goes one folder down or up stays
 //! on its drive, where a move is only a rename. A folder goes to the Recycle Bin only when a listing finds nothing in it,
-//! hidden files included, but for the one that has its items' marks (`.glint-marks`).
+//! hidden files included, but for the one that has its items' marks (`.glint-marks`) and those that say how it looks.
 
 use super::create::new_folder_name;
 use super::errors::FileOpError;
@@ -18,6 +18,7 @@ use super::undo_types::{UndoAction, UndoWhat};
 use glint_core::cleanup::off_limits;
 use glint_core::fsx;
 use glint_core::shell::Mover;
+use glint_core::thumbs::folder_icon;
 use glint_model::better_names::in_common;
 use glint_model::entries::{FileEntry, attr, child_path};
 use glint_model::location::Location;
@@ -49,9 +50,10 @@ fn name_for(items: &[&FileEntry]) -> String {
 }
 
 /// Whether `item` counts as something in its folder. The file with the marks of a folder's items doesn't: a move takes
-/// each item's marks along, and Windows would ask whether that file replaces the one of the folder they go to.
+/// each item's marks along, and Windows would ask whether that file replaces the one of the folder they go to. Nor do those
+/// that say how the folder looks: the one they would go to would look so.
 fn counts(item: &FileEntry) -> bool {
-    item.dir || !item.name.eq_ignore_ascii_case(BESIDE_NAME)
+    item.dir || !(item.name.eq_ignore_ascii_case(BESIDE_NAME) || folder_icon::is_of_the_look(&item.name))
 }
 
 /// Moves `folder` to the Recycle Bin if nothing in it [counts]. One that can't be listed stays, and so does one listed

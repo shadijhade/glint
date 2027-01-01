@@ -650,6 +650,26 @@ fn the_file_with_a_folders_marks_goes_where_the_folder_goes(cx: &mut TestAppCont
     assert_eq!(r.disk.ops().len(), before);
 }
 
+/// What gives a folder an icon of its own doesn't go up into the one it is in, which would get that icon, or be asked whether
+/// it takes the place of its own.
+#[gpui_kit::test]
+fn what_says_how_a_folder_looks_goes_where_the_folder_goes(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let r = rig(cx);
+    let (ini, icon) = ("desktop.ini", ".glint-folder-3b82f6-star.ico");
+    r.disk.folder(PICS, vec![folder(PICS, "photos"), hidden(PICS, ini)]);
+    let look = [hidden(PHOTOS, icon), hidden(PHOTOS, ini)];
+    r.disk
+        .folder(PHOTOS, [&look[..], &[file(PHOTOS, "a.jpg", 1, 1)]].concat());
+    r.take_out(cx, PICS, "photos");
+    assert_eq!(r.disk.names(PICS), ["a.jpg", ini]);
+    assert_eq!(r.disk.bin_names(), ["photos"]);
+    assert_eq!((r.moved(), r.failed()), (Some((1, PICS.into())), vec![]));
+    r.undo(cx);
+    assert_eq!(r.disk.names(PICS), ["photos", ini]);
+    assert_eq!(r.disk.names(PHOTOS), [icon, "a.jpg", ini]);
+}
+
 /// Marks that a drive can't keep stay behind, as with every move, and the person is told.
 #[gpui_kit::test]
 fn marks_that_stay_behind_are_told(cx: &mut TestAppContext) {

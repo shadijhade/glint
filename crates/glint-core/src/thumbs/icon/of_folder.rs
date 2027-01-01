@@ -6,6 +6,7 @@
 //!
 //! All other folders have one icon in Windows, which a person can have in Glint too ([`icon_of_folders`]).
 
+mod drawn;
 pub mod giving;
 
 use super::file::Which;

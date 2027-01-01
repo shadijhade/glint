@@ -49,7 +49,7 @@ const MAX_NAME: usize = 64;
 
 /// The twelve colors a label can be given: today's seven (Tailwind's 500s, as the color tags are) and five more.
 /// A fixed palette: there is no free color.
-pub(super) const PALETTE: [u32; 12] = [
+pub(crate) const PALETTE: [u32; 12] = [
     0x00ef_4444,
     0x00f9_7316,
     0x00ea_b308,
@@ -65,7 +65,7 @@ pub(super) const PALETTE: [u32; 12] = [
 ];
 
 /// What a palette color is called, for the button that chooses it.
-pub(super) fn color_name(color: u32) -> SharedString {
+pub(crate) fn color_name(color: u32) -> SharedString {
     match color {
         0x00ef_4444 => t!("Red"),
         0x00f9_7316 => t!("Orange"),

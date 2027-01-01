@@ -22,18 +22,16 @@ use crate::components::preview::details::{DetailsCard, Reading, has_details};
 use crate::components::preview::marks::{MARKS_FOR, MarksBlock};
 use crate::components::preview::shell::{Unblocked, unblocks};
 use crate::components::preview::sources::{Media, sources};
-use crate::explorer::try_explorer;
 use crate::kit::prelude::*;
 use crate::kit::{label_and_value, one_line, page_scroll, rtl_line};
 use crate::platform::launch::bring_to_front;
-use crate::platform::pickers;
 use crate::theme::{self, Region};
 use crate::{core_bridge, dialogs, i18n, t};
 use glint_core::aware::file;
 use glint_core::host::async_runtime::spawn_blocking;
 use glint_core::properties::{self, Contents, Item};
 use glint_core::shell::Error;
-use glint_core::thumbs::folder_icon::{self, Place};
+use glint_core::thumbs::folder_icon;
 use glint_model::aware::{Kind, Origin, Signer, want_for};
 use glint_model::entries::{attr, is_online_only};
 use glint_model::file_types::type_label;
@@ -44,7 +42,7 @@ use glint_win::security::{Rights, rights};
 use glint_win::shell::DetailGroup;
 use gpui_kit::{Div, FocusHandle, KeyDownEvent, Subscription, Task, WindowControlArea};
 use rows::Section;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
@@ -323,58 +321,39 @@ impl Properties {
         .detach();
     }
 
-    /// Has the person choose an icon for the folder, in Windows' own window for it.
-    fn choose_icon(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let now = self.known.folder.as_ref().and_then(|folder| folder.icon.clone());
-        let now = now
-            .zip(self.known.basics.only())
-            .map(|(icon, Item { entry, .. })| Place {
-                // One in the folder is named from there.
-                file: entry.path.join(icon.file),
-                index: icon.index,
-            });
-        // Where File Explorer's window begins too, with its folder marked.
-        let first = || Place {
-            file: r"%SystemRoot%\System32\shell32.dll".into(),
-            index: 3,
-        };
-        let chosen = pickers::icon(core_bridge::hwnd_of(window), now.unwrap_or_else(first));
-        cx.spawn_in(window, async move |this, cx| {
-            if let Some(icon) = pickers::chosen(chosen, cx).await {
-                this.update_in(cx, |this, window, cx| this.give_icon(Some(icon), window, cx))
-                    .ok();
-            }
-        })
-        .detach();
-    }
-
-    /// Gives the folder this icon, or with `None` the plain look. Ctrl+Z in the main window takes it back.
-    fn give_icon(&mut self, icon: Option<Place>, window: &mut Window, cx: &mut Context<Self>) {
+    /// Asks how the folder is to look.
+    fn change_icon(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some(folder) = self.known.basics.only().map(|item| item.entry.path.clone()) else {
             return;
         };
-        let given = spawn_blocking(move || (folder_icon::give(&folder, icon.as_ref()), folder_icon::of(&folder)));
-        cx.spawn_in(window, async move |this, cx| {
-            let Ok((given, now)) = given.await else { return };
-            this.update_in(cx, |this, window, cx| {
-                match given {
-                    Ok(change) => {
-                        if let Some((change, explorer)) = change.zip(try_explorer(cx)) {
-                            explorer.update(cx, |explorer, cx| explorer.remember_icon(change, cx));
-                        }
-                    }
-                    Err(reason) => {
-                        // For translators: the title of a notice, when a folder couldn't be given another icon.
-                        let failed = Notification::error(reason.to_string()).title(t!("Couldn't change the icon"));
-                        window.push_notification(failed, cx);
-                    }
-                }
-                this.known.folder = now;
-                this.look_again(false, window, cx);
-            })
-            .ok();
-        })
-        .detach();
+        let this = cx.weak_entity();
+        dialogs::folder_icon::open(folder, window, cx, move |window, cx| {
+            this.update(cx, |this, cx| this.look_at_icon(window, cx)).ok();
+        });
+    }
+
+    /// Has the folder look like every other one again. Ctrl+Z in the main window takes it back.
+    fn remove_icon(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(folder) = self.known.basics.only().map(|item| item.entry.path.clone()) else {
+            return;
+        };
+        let this = cx.weak_entity();
+        let remove = |folder: &Path| folder_icon::give(folder, None);
+        dialogs::folder_icon::change(folder, remove, window, cx, move |_, window, cx| {
+            this.update(cx, |this, cx| this.look_at_icon(window, cx)).ok();
+        });
+    }
+
+    /// Looks again which icon the folder has.
+    fn look_at_icon(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if let Some(path) = self.known.basics.only().map(|item| item.entry.path.clone()) {
+            self.ask_for(
+                move || folder_icon::of(&path),
+                |known, folder| known.folder = folder,
+                cx,
+            );
+        }
+        self.look_again(false, window, cx);
     }
 
     /// The items that a box for the attribute `bit` is about. Of a folder, being read-only says something else.
@@ -546,17 +525,16 @@ impl Properties {
         let choose = Button::new("properties-change-icon")
             .outline()
             .xsmall()
-            // For translators: a button that opens Windows' own window to choose a folder's icon, where File Explorer has
-            // "Change Icon...".
+            // For translators: a button that opens a dialog in which a folder is given an icon of its own.
             .label(t!("Change icon…"))
-            .on_click(cx.listener(|this, _, window, cx| this.choose_icon(window, cx)));
+            .on_click(cx.listener(|this, _, window, cx| this.change_icon(window, cx)));
         let remove = Button::new("properties-remove-icon")
             .outline()
             .xsmall()
             // For translators: a button that has a folder look like every other one again.
             .label(t!("Remove icon"))
             .disabled(!has_one)
-            .on_click(cx.listener(|this, _, window, cx| this.give_icon(None, window, cx)));
+            .on_click(cx.listener(|this, _, window, cx| this.remove_icon(window, cx)));
         let sign = icon(IconName::Folder).size_4().flex_none();
         let buttons = align_row(2.).flex_wrap().px(space(1.5)).child(sign);
         Some(buttons.child(choose).child(remove))

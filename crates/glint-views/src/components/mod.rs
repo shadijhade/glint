@@ -20,6 +20,7 @@ pub mod gallery_months;
 pub(crate) mod group_titles;
 pub(crate) mod held_files;
 pub mod hop;
+pub(crate) mod icon_choice;
 pub mod keyed;
 pub(crate) mod letters;
 pub(crate) mod mark_sign;

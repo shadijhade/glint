@@ -144,6 +144,7 @@ fn icon_of(row: MenuRow) -> IconName {
         R::TakeOut => I::FolderUp,
         R::Compress | R::AsArchive => I::FileArchive,
         R::Compare => I::GitCompareArrows,
+        R::FolderIcon => I::Palette,
         R::RenameMany | R::RenameManyAs | R::RenameFolder | R::RenameOneAs | R::NamePin => I::PenLine,
         R::More | R::WindowsMenu => I::Ellipsis,
         R::Properties => I::Info,

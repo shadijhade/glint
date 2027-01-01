@@ -217,6 +217,17 @@ impl Facts<'_> {
         if changes {
             more.row(Row::Marks, marks_menu(paths, &c.data));
         }
+        if let Some(e) = folder_one.filter(|e| changes && !is_recycled(e)) {
+            more.row(
+                Row::FolderIcon,
+                Entry::ask(
+                    t!("Folder icon…"),
+                    IconName::Palette,
+                    MenuEvent::FolderIcon { folder: e.path.clone() },
+                )
+                .node(),
+            );
+        }
         if one.is_some() && !c.find && changes {
             more.row(
                 Row::RenameFolder,

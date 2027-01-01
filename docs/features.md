@@ -129,6 +129,8 @@ Where Windows makes none, Glint makes its own: a PDF's first page, drawn by Wind
 
 **Folders show the icon you gave them** in File Explorer (**Properties → Customize → Change Icon**), or that a program such as OneDrive gave them: in the list and the grid, in the sidebar, on the tabs, in This PC and wherever else a folder is shown. It goes before the color of the folder's label and the pictures on it, and a label still colors the row and the name. An icon that is small stands on Glint's folder. Windows' own folders, such as Documents, keep Glint's look until you choose an icon for them. One that you change in Windows is there when you come back to Glint, or press `F5`. Nothing is downloaded for an icon, and none is read from another computer than the one the folder is on.
 
+**A folder can have an icon of its own**: **More → Folder icon…** in its right-click menu, or **Change icon…** in its Properties. Choose a color and a sign, out of more than a thousand, or take an icon **From a file…**. Glint draws it at every size and keeps it in the folder, hidden, where File Explorer looks for it. So File Explorer shows it too, and it goes along when the folder is moved or copied. **Remove icon**, or `Ctrl+Z`, makes it a folder like every other one again. Windows' own folders, such as Documents, keep theirs.
+
 Bigger tiles ask for bigger thumbnails, one screen pixel to one (Huge at 125% scaling asks for about 320 px), up to 1,024 px, the largest Windows makes. Windows keeps each thumbnail at a few sizes (96, 256 and 768 px among them) and answers with a smaller one when it lacks the size asked for, so those are made at the size the tile needs: a photo first seen in the list (32 px there) isn't stuck that small in the grid.
 
 ## Photos view

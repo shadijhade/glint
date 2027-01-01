@@ -3,7 +3,6 @@
 
 use super::*;
 use crate::explorer::fake::{file, folder};
-use crate::platform::pickers::fake;
 use crate::testing::{self, Scratch, by_id, click, has, has_id, notices, settle};
 use glint_core::fsx::{Unreported, unreported};
 use glint_model::entries::FileEntry;
@@ -298,26 +297,23 @@ fn a_folder_is_given_an_icon_and_is_a_plain_one_again(cx: &mut TestAppContext) {
     let scratch = Scratch::new("properties-icon");
     let trip = scratch.join("Trip");
     fs::create_dir(&trip).expect("the folder is made");
-    let icon = || folder_icon::of(&trip).and_then(|folder| folder.icon);
+    let icon = || folder_icon::of(&trip).and_then(|folder| folder.drawn());
     let (mut visual, _) = open(cx, &[&trip]);
     let can_remove = |visual: &mut VisualTestContext| by_id(visual, "properties-remove-icon").disabled() != Some(true);
     settle(&mut visual, "the buttons are there", |visual| {
         has_id(visual, "properties-change-icon")
     });
     assert!(!can_remove(&mut visual), "it has none");
-    // One that was cancelled changes nothing, and one in the folder is named from there.
-    let own = trip.join("own, blue.ico");
-    fake::answer_with(vec![Ok(Vec::new()), Ok(vec![format!("{},0", own.display())])]);
+    // It is chosen in a dialog over this window.
     click(&mut visual, "properties-change-icon");
-    visual.run_until_parked();
-    assert_eq!(icon(), None);
-    click(&mut visual, "properties-change-icon");
+    settle(&mut visual, "the folder was looked at", |visual| {
+        has_id(visual, "folder-icon-save") && by_id(visual, "folder-icon-save").disabled() != Some(true)
+    });
+    click(&mut visual, "folder-icon-save");
     settle(&mut visual, "it has an icon", can_remove);
-    let own = Place {
-        file: "own, blue.ico".into(),
-        index: 0,
-    };
-    assert_eq!(icon(), Some(own));
+    assert!(icon().is_some());
+    // The dialog lies over the buttons until it has gone.
+    testing::settle_notifications(&mut visual);
     click(&mut visual, "properties-remove-icon");
     settle(&mut visual, "it has none any more", |visual| !can_remove(visual));
     assert_eq!(icon(), None);
