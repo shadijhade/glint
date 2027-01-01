@@ -18,6 +18,9 @@ use std::sync::Arc;
 const TABLES: &[u8] = include_bytes!("../gold/sql/tables.z");
 const QUESTIONS: &[u8] = include_bytes!("../gold/sql/questions.z");
 
+/// The one of them whose answer goes by this PC's time zone. `dates` has a test of its own for that.
+const BY_THE_ZONE: &str = "SELECT date('2007-05-19', 'utc') AS a";
+
 /// So many rows of a table come at once: there are always some after the others.
 const AT_ONCE: usize = 2;
 
@@ -186,6 +189,9 @@ fn every_question_has_the_answer_that_the_script_has_given() {
         let (mut different, mut count) = (Vec::new(), 0);
         for wanted in lines_in(QUESTIONS) {
             let question = wanted["question"].as_str().unwrap_or_default();
+            if question == BY_THE_ZONE {
+                continue;
+            }
             let source = wanted["tables"]
                 .as_u64()
                 .and_then(|at| sources.get(usize::try_from(at).ok()?))
