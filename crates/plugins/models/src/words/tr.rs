@@ -1,0 +1,305 @@
+//! Turkish.
+
+use glint_plugin::words::Form::{One, Other};
+use glint_plugin::words::Text::{self, Counted, Said};
+
+pub(super) const WORDS: &[(&str, Text)] = &[
+    (
+        "It can't be checked for holes, as it has more than {n} triangles",
+        Said("{n} üçgenden fazlası olduğu için delik olup olmadığı denetlenemiyor"),
+    ),
+    (
+        "None of its triangles has an area, so there is no surface that could be printed",
+        Said("Üçgenlerinden hiçbirinin alanı yok, bu yüzden basılabilecek bir yüzey yok"),
+    ),
+    (
+        "It is too large for the memory that a plugin has",
+        Said("Bir eklentinin sahip olduğu bellek için çok büyük"),
+    ),
+    ("There is no 3D model in it", Said("İçinde 3B model yok")),
+    (
+        "It has {n} points, and one in {step} of them is shown",
+        Said("{n} noktası var ve her {step} noktadan biri gösteriliyor"),
+    ),
+    (
+        "{done} of {n} files are written",
+        Counted(&[(One, "Dosya yazılmadı"), (Other, "{n} dosyadan {done} tanesi yazıldı")]),
+    ),
+    ("File", Said("Dosya")),
+    ("What is wrong", Said("Sorun ne")),
+    (
+        "{n} files are written",
+        Counted(&[(One, "Dosya yazıldı"), (Other, "{n} dosya yazıldı")]),
+    ),
+    (
+        "Convert {n} models",
+        Counted(&[(One, "Bir modeli dönüştür"), (Other, "{n} modeli dönüştür")]),
+    ),
+    (
+        "Convert {n} files",
+        Counted(&[(One, "Dönüştür"), (Other, "{n} dosyayı dönüştür")]),
+    ),
+    ("New format", Said("Yeni biçim")),
+    ("New unit", Said("Yeni birim")),
+    ("New up axis", Said("Yeni dikey eksen")),
+    ("Old unit", Said("Eski birim")),
+    ("Old up axis", Said("Eski dikey eksen")),
+    ("New file", Said("Yeni dosya")),
+    ("Dimensions", Said("Boyutlar")),
+    ("Triangles", Said("Üçgenler")),
+    ("Points", Said("Noktalar")),
+    (
+        "{format} has no room for colors, so they stay behind",
+        Said("{format} biçiminde renklere yer yok, bu yüzden dışarıda kalırlar"),
+    ),
+    (
+        "{format} has no room for the pictures on it, so they stay behind",
+        Said("{format} biçiminde üzerindeki resimlere yer yok, bu yüzden dışarıda kalırlar"),
+    ),
+    (
+        "{format} has no room for colors that lie over a picture, so they stay behind",
+        Said("{format} biçiminde bir resmin üzerine gelen renklere yer yok, bu yüzden dışarıda kalırlar"),
+    ),
+    (
+        "{format} has no room for {n} parts, so they become one",
+        Said("{format} biçiminde {n} parçaya yer yok, bu yüzden tek parça olurlar"),
+    ),
+    (
+        "{format} has no room for places this far from zero, so the model moves closer to it",
+        Said("{format} biçiminde sıfırdan bu kadar uzak konumlara yer yok, bu yüzden model sıfıra yaklaşır"),
+    ),
+    ("mm", Said("mm")),
+    ("cm", Said("cm")),
+    ("m", Said("m")),
+    ("in", Said("inç")),
+    ("Up axis", Said("Dikey eksen")),
+    ("Looking for holes", Said("Delikler aranıyor")),
+    ("Parts", Said("Parçalar")),
+    ("Materials", Said("Malzemeler")),
+    ("Made with", Said("Oluşturan")),
+    ("Title", Said("Başlık")),
+    ("Author", Said("Yazar")),
+    ("Surface", Said("Yüzey alanı")),
+    ("Volume", Said("Hacim")),
+    ("Closed", Said("Kapalı")),
+    ("Yes", Said("Evet")),
+    ("{n} holes", Counted(&[(One, "{n} delik"), (Other, "{n} delik")])),
+    ("{width} × {depth} × {height} m", Said("{width} × {depth} × {height} m")),
+    (
+        "{width} × {depth} × {height} mm",
+        Said("{width} × {depth} × {height} mm"),
+    ),
+    ("{number} m²", Said("{number} m²")),
+    ("{number} mm²", Said("{number} mm²")),
+    ("{number} cm²", Said("{number} cm²")),
+    ("{number} m³", Said("{number} m³")),
+    ("{number} mm³", Said("{number} mm³")),
+    ("{number} cm³", Said("{number} cm³")),
+    (
+        "{n} pictures on it can't be read",
+        Counted(&[
+            (One, "Üzerindeki bir resim okunamıyor"),
+            (Other, "Üzerindeki {n} resim okunamıyor"),
+        ]),
+    ),
+    ("Model", Said("Model")),
+    ("Show it", Said("Göster")),
+    (
+        "{n} broken triangles are left out",
+        Counted(&[(One, "{n} hasarlı üçgen atlandı"), (Other, "{n} hasarlı üçgen atlandı")]),
+    ),
+    ("As it is", Said("Olduğu gibi")),
+    ("Edges", Said("Kenarlar")),
+    ("Shape", Said("Şekil")),
+    ("Show", Said("Göster")),
+    (
+        "Save pictures of {n} models",
+        Counted(&[
+            (One, "Bir modelin resmini kaydet"),
+            (Other, "{n} modelin resimlerini kaydet"),
+        ]),
+    ),
+    (
+        "Save {n} pictures",
+        Counted(&[(One, "Resmi kaydet"), (Other, "{n} resmi kaydet")]),
+    ),
+    ("The picture is too large", Said("Resim çok büyük")),
+    ("Transparent", Said("Saydam")),
+    ("White", Said("Beyaz")),
+    ("Dark", Said("Koyu")),
+    ("Another color", Said("Başka renk")),
+    ("Width", Said("Genişlik")),
+    ("Height", Said("Yükseklik")),
+    ("Background", Said("Arka plan")),
+    ("Color", Said("Renk")),
+    (
+        "The picture is too large for a model with {n} triangles",
+        Said("Resim, {n} üçgenli bir model için çok büyük"),
+    ),
+    ("Nylon", Said("Naylon")),
+    ("Printer width", Said("Yazıcının genişliği")),
+    ("Printer depth", Said("Yazıcının derinliği")),
+    ("Printer height", Said("Yazıcının yüksekliği")),
+    ("Plastic", Said("Plastik")),
+    ("Infill", Said("Dolgu")),
+    ("On another side", Said("Başka bir yüzünün üzerinde")),
+    ("Only at {n}%", Said("Yalnızca %{n} boyutta")),
+    ("About {grams} g, {meters} m", Said("Yaklaşık {grams} g, {meters} m")),
+    (
+        "It has only points, and no surface that could be printed",
+        Said("Yalnızca noktaları var, basılabilecek bir yüzeyi yok"),
+    ),
+    ("Looking for faults", Said("Kusurlar aranıyor")),
+    ("{name} repaired", Said("{name} onarılmış")),
+    (
+        "Check {n} models for printing",
+        Counted(&[
+            (One, "Bir modeli baskı için denetle"),
+            (Other, "{n} modeli baskı için denetle"),
+        ]),
+    ),
+    ("Go on checking", Said("Denetlemeye devam et")),
+    (
+        "Repair {n} models",
+        Counted(&[(One, "Onar"), (Other, "{n} modeli onar")]),
+    ),
+    (
+        "Red: holes, and triangles that face inwards. Orange: edges that more than two triangles share.",
+        Said("Kırmızı: delikler ve içe bakan üçgenler. Turuncu: ikiden fazla üçgenin paylaştığı kenarlar."),
+    ),
+    (
+        "It is tiny. If its numbers aren't millimeters, convert it and choose its unit there",
+        Said("Çok küçük. Sayıları milimetre değilse dönüştürün ve birimini orada seçin"),
+    ),
+    ("Loose parts", Said("Ayrık parçalar")),
+    ("Fits the printer", Said("Yazıcıya sığar")),
+    (
+        "“{name}” is written, and a printer can make it",
+        Said("“{name}” yazıldı ve bir yazıcı onu basabilir"),
+    ),
+    (
+        "“{name}” is written, but not everything could be mended",
+        Said("“{name}” yazıldı, ama her şey onarılamadı"),
+    ),
+    ("Result", Said("Sonuç")),
+    ("Plastic for all of them", Said("Hepsi için plastik")),
+    ("Front", Said("Ön")),
+    ("Side", Said("Yan")),
+    ("Above", Said("Üst")),
+    ("Corner", Said("Köşe")),
+    ("Turns it", Said("Döndürür")),
+    ("Moves it", Said("Taşır")),
+    ("Dragging", Said("Sürükleme")),
+    (
+        "A printer can make it as it is",
+        Said("Bir yazıcı onu olduğu gibi basabilir"),
+    ),
+    (
+        "A printer can make it. Repair takes out the triangles that aren't needed",
+        Said("Bir yazıcı onu basabilir. Onarma, gerekmeyen üçgenleri çıkarır"),
+    ),
+    (
+        "A printer will have trouble with it. Repair writes a mended copy next to it",
+        Said("Bir yazıcı onunla sorun yaşar. Onarma, yanına onarılmış bir kopya yazar"),
+    ),
+    (
+        "Some surfaces meet at one edge, so a slicer has to guess what is inside. Most get it right",
+        Said(
+            "Bazı yüzeyler tek bir kenarda birleşiyor, bu yüzden dilimleyici içeride ne olduğunu tahmin etmek zorunda. Çoğu doğru tahmin eder",
+        ),
+    ),
+    ("Ready", Said("Hazır")),
+    ("Nearly ready", Said("Neredeyse hazır")),
+    ("Needs repair", Said("Onarım gerekiyor")),
+    ("Shared edges", Said("Ortak kenarlar")),
+    ("Holes", Said("Delikler")),
+    ("Triangles facing inwards", Said("İçe bakan üçgenler")),
+    ("Triangles there twice", Said("Yinelenen üçgenler")),
+    ("Triangles without an area", Said("Alanı olmayan üçgenler")),
+    ("Fault", Said("Kusur")),
+    ("Before", Said("Önce")),
+    ("After", Said("Sonra")),
+    (
+        "Its pictures for bumps, gloss and glow stay behind",
+        Said("Kabartı, parlaklık ve ışıma resimleri dışarıda kalır"),
+    ),
+    (
+        "{n} pictures aren't there, such as “{name}”",
+        Counted(&[(One, "“{name}” resmi yok"), (Other, "“{name}” gibi {n} resim yok")]),
+    ),
+    (
+        "It is broken, as a part is missing that another one needs",
+        Said("Hasarlı, çünkü bir parçasının ihtiyaç duyduğu başka bir parça eksik"),
+    ),
+    (
+        "It is of an old version of glTF, which can't be read here",
+        Said("glTF'nin burada okunamayan eski bir sürümünde"),
+    ),
+    ("It isn't a 3D model", Said("Bu bir 3B model değil")),
+    (
+        "“{name}” is missing, which has the shape of it",
+        Said("Şeklini içeren “{name}” eksik"),
+    ),
+    ("It is cut off", Said("Yarıda kesilmiş")),
+    (
+        "It has numbers of a kind that glTF doesn't have",
+        Said("İçinde glTF'de bulunmayan türde sayılar var"),
+    ),
+    ("Its animations stay behind", Said("Animasyonları dışarıda kalır")),
+    (
+        "Its pictures are packed as KTX2, which can't be shown here",
+        Said("Resimleri KTX2 olarak sıkıştırılmış ve bu burada gösterilemiyor"),
+    ),
+    (
+        "It is packed with {packed}, which can't be read here",
+        Said("{packed} ile sıkıştırılmış ve bu burada okunamıyor"),
+    ),
+    (
+        "The points and lines in it aren't shown",
+        Said("İçindeki noktalar ve çizgiler gösterilmiyor"),
+    ),
+    (
+        "It comes from a compiler and has a part of a program in it, not a 3D model",
+        Said("Bir derleyiciden geliyor ve içinde 3B model değil, bir programın parçası var"),
+    ),
+    (
+        "Its colors aren't there, as “{name}” is missing",
+        Said("“{name}” eksik olduğu için renkleri yok"),
+    ),
+    ("It is empty", Said("Boş")),
+    ("It is broken and can't be read", Said("Hasarlı olduğu için okunamıyor")),
+    (
+        "Its numbers are written in a way that nobody knows: “{word}”",
+        Said("Sayıları bilinmeyen bir biçimde yazılmış: “{word}”"),
+    ),
+    (
+        "The file ends too early, so something is missing",
+        Said("Dosya erken bitiyor, bu yüzden bir şey eksik"),
+    ),
+    (
+        "It is a signed list of Windows, not a 3D model",
+        Said("Bu, Windows'un imzalı bir listesi, 3B model değil"),
+    ),
+    (
+        "It has subtitles in it, not a 3D model",
+        Said("İçinde altyazı var, 3B model değil"),
+    ),
+    ("Filament {n}", Said("Filament {n}")),
+    (
+        "It isn't a 3MF, or its end is missing",
+        Said("Bu bir 3MF değil ya da sonu eksik"),
+    ),
+    (
+        "It is packed in a way that can't be read here",
+        Said("Burada okunamayan bir biçimde sıkıştırılmış"),
+    ),
+    ("“{name}” in it is broken", Said("İçindeki “{name}” hasarlı")),
+    (
+        "It has only points, and {format} has only room for surfaces",
+        Said("Yalnızca noktaları var, {format} biçiminde ise yalnızca yüzeylere yer var"),
+    ),
+    (
+        "None of its triangles has an area, and 3MF has no room for those",
+        Said("Üçgenlerinden hiçbirinin alanı yok ve 3MF'de bunlara yer yok"),
+    ),
+];

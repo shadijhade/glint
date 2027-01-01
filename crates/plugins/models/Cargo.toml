@@ -1,0 +1,29 @@
+[package]
+name = "glint-models"
+description = "Models: a plugin of Glint's own makers whose code is this program, which shows, converts and checks 3D models"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+# The program that the plugin's `plugin.json` names as its code (`"native"`).
+[[bin]]
+name = "glint-models"
+path = "src/main.rs"
+
+[dependencies]
+glint-num = { path = "../../glint-num" }
+glint-plugin = { path = "../../glint-plugin" }
+# A glTF is JSON. `float_roundtrip`: a number in it is the one that is nearest to what is written.
+serde_json = { workspace = true, features = ["preserve_order", "float_roundtrip"] }
+# Goes through the lines of an OBJ, which can have hundreds of megabytes.
+memchr = "2"
+# Packs what goes into a 3MF.
+miniz_oxide = { version = "0.9", default-features = false, features = ["with-alloc"] }
+
+[dev-dependencies]
+glint-plugin = { path = "../../glint-plugin", features = ["test-support"] }

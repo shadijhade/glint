@@ -1,7 +1,7 @@
 # Glint: a file explorer for Windows, in Rust on GPUI.
 [workspace]
 resolver = "3"
-members = ["crates/glint-model", "crates/glint-query", "crates/glint-num", "crates/glint-win", "crates/glint-core", "crates/glint-kit", "crates/glint-explorer", "crates/glint-views", "crates/glint-ui", "crates/glint", "crates/glint-index", "crates/glint-plugin", "crates/glint-studio", "crates/plugins/font-desk"]
+members = ["crates/glint-model", "crates/glint-query", "crates/glint-num", "crates/glint-win", "crates/glint-core", "crates/glint-kit", "crates/glint-explorer", "crates/glint-views", "crates/glint-ui", "crates/glint", "crates/glint-index", "crates/glint-plugin", "crates/glint-studio", "crates/plugins/font-desk", "crates/plugins/models"]
 exclude = ["vendor", "crates/glint-index/fuzz"]
 
 [workspace.package]
@@ -127,6 +127,9 @@ opt-level = "s"
 [profile.release.package.glint-font-desk]
 codegen-units = 1
 opt-level = "s"
+# A model can have millions of triangles, and it is drawn for each step that somebody turns it: this one is built for speed.
+[profile.release.package.glint-models]
+codegen-units = 1
 
 # A release to measure, not to ship (docs/architecture/ui.md, "Speed is measured in the real app"): optimised the same
 # way, with the line tables a profiler reads. The window's crates keep their debug assertions, so it behaves as a
