@@ -119,11 +119,11 @@ export const FIND = {
 export const THEMES = {
   label: "Themes & plugins",
   lines: ["Change how it looks.", "And what it does."],
-  /** The counts are those of the day 1.2 came out: "to begin with" stays true as the galleries grow. */
+  /** The counts are those of the day 1.3 came out: "to begin with" stays true as the galleries grow. */
   cards: [
     {
       sheet: "themes",
-      title: "117 themes to begin with",
+      title: "118 themes to begin with",
       text: "A theme changes colors, icons, shapes, fonts and what is behind it all, with snow, rain and fireflies that move. Try one on your own window, and keep all of it or only the parts you like.",
       alt: "Glint's window in four themes: a pixel adventure, glowing lava, the northern lights, and a whale that carries a village through the sky",
       link: "See the themes",
