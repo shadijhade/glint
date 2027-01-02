@@ -1,0 +1,28 @@
+[package]
+name = "glint-programs"
+description = "Programs: a plugin of Glint's own makers whose code is this program, which has winget and Scoop update, install and remove programs"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+# The program that the plugin's `plugin.json` names as its code (`"native"`).
+[[bin]]
+name = "glint-programs"
+path = "src/main.rs"
+
+[dependencies]
+glint-plugin = { path = "../../glint-plugin" }
+glint-num = { path = "../../glint-num" }
+# The order of names.
+glint-win = { path = "../../glint-win" }
+serde_json.workspace = true
+# The letters of a line, each with the marks on it: a terminal gives one place to all of them.
+unicode-segmentation = "1.13"
+
+[dev-dependencies]
+glint-plugin = { path = "../../glint-plugin", features = ["test-support"] }

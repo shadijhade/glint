@@ -2842,6 +2842,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "glint-programs"
+version = "1.3.1"
+dependencies = [
+ "glint-num",
+ "glint-plugin",
+ "glint-win",
+ "serde_json",
+ "unicode-segmentation",
+]
+
+[[package]]
 name = "glint-query"
 version = "1.3.1"
 dependencies = [
