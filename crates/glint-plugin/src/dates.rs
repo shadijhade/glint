@@ -551,6 +551,25 @@ pub fn date(text: &str) -> Option<f64> {
     (at.abs() <= LATEST).then_some(at)
 }
 
+/// The year, the month and the day that is so many days behind the first one of 1970.
+const fn day_of(days: i64) -> (i64, i64, i64) {
+    // Counted from a first of March on, the leap day is the last of a year, and that of 400 the last of all.
+    let from_march = days + 719_468;
+    let (age, day) = (from_march.div_euclid(146_097), from_march.rem_euclid(146_097));
+    let year = (day - day / 1_460 + day / 36_524 - day / 146_096) / 365;
+    let day = day - (365 * year + year / 4 - year / 100);
+    let month = (5 * day + 2) / 153;
+    let (day, month) = (day - (153 * month + 2) / 5 + 1, (month + 2) % 12 + 1);
+    (age * 400 + year + (month <= 2) as i64, month, day)
+}
+
+/// The year, the month and the day that this PC's clock has at a moment, which is so many `milliseconds` since 1970.
+#[must_use]
+pub fn day(milliseconds: f64) -> (i64, i64, i64) {
+    let here = saturating_i64((milliseconds + ahead_at(milliseconds)).floor());
+    day_of(here.div_euclid(86_400_000))
+}
+
 /// `new Date(milliseconds).toISOString()`: a moment as ISO 8601 has it, in Greenwich: "2026-12-05T10:11:12.500Z". `None` for
 /// one that a script doesn't know.
 #[must_use]
@@ -560,17 +579,7 @@ pub fn iso(milliseconds: f64) -> Option<String> {
         return None;
     }
     let (days, time) = (moment.div_euclid(86_400_000), moment.rem_euclid(86_400_000));
-    // Counted from a first of March on, the leap day is the last of a year, and that of 400 the last of all.
-    let from_march = days + 719_468;
-    let (age, day) = (from_march.div_euclid(146_097), from_march.rem_euclid(146_097));
-    let year = (day - day / 1_460 + day / 36_524 - day / 146_096) / 365;
-    let day = day - (365 * year + year / 4 - year / 100);
-    let month = (5 * day + 2) / 153;
-    let (day, month) = (
-        day - (153 * month + 2) / 5 + 1,
-        if month < 10 { month + 3 } else { month - 9 },
-    );
-    let year = age * 400 + year + i64::from(month <= 2);
+    let (year, month, day) = day_of(days);
     let year = match year {
         0..=9_999 => format!("{year:04}"),
         _ => format!("{year:+07}"),

@@ -6,6 +6,7 @@
 use super::files::File;
 use super::window::{Page, Window};
 use crate::js;
+use crate::run;
 use crate::serve::Plugin;
 use crate::unpack::{MOST, Wrapped, unpack};
 use crate::wire::Failure;
@@ -256,13 +257,16 @@ pub struct Walk {
     /// The window that they are in front of.
     pub window: Window,
     page: Option<Page>,
+    /// The number of the last search.
+    search: u64,
     /// The numbers of the steps that they agree to, for each plan that they are shown.
     agreed: Vec<Vec<usize>>,
 }
 
 impl Walk {
     /// At the beginning of a `walk`, in a window of its "language" on a PC with its "files". Each of these was written down as
-    /// something that `bytes` can read, and folders as nothing.
+    /// something that `bytes` can read, and folders as nothing. The plugin has "stored" something before, and the person has
+    /// "picked" folders for it and will pick others in "picks". If there is a "now", it is always that moment.
     pub fn begin(plugin: Plugin, may: &Json, walk: &Json, bytes: impl Fn(&Json) -> Vec<u8>) -> Self {
         let language = walk["language"].as_str().unwrap_or("en");
         let about = json!({ "language": language, "isRightToLeft": matches!(language, "ar" | "he") });
@@ -276,13 +280,26 @@ impl Walk {
             file.modified = about["modified"].as_u64();
             file.is_online = about["isOnline"] == true;
             file.is_hidden = about["isHidden"] == true;
+            file.is_link = about["isLink"] == true;
             let side = |key: &str| about[key].as_u64().and_then(|side| u32::try_from(side).ok());
             file.size = side("width").zip(side("height"));
             window.around.files.borrow_mut().add(path.trim_end_matches('\\'), file);
         }
+        let paths = |key: &str| walk[key].as_array().into_iter().flatten();
+        for path in paths("picked").filter_map(Json::as_str) {
+            window.around.files.borrow_mut().pick(path);
+        }
+        let picks = paths("picks").map(|path| path.as_str().map(str::to_owned));
+        window.around.picks.borrow_mut().extend(picks);
+        let stored = walk["stored"].as_object().cloned().unwrap_or_default();
+        window.glint.store.borrow_mut().extend(stored);
+        if let Some(now) = walk["now"].as_f64() {
+            run::stand_still(now);
+        }
         Self {
             window,
             page: None,
+            search: 0,
             agreed: serde_json::from_value(walk["agreed"].clone()).unwrap_or_default(),
         }
     }
@@ -297,7 +314,10 @@ impl Walk {
         let plans = self.window.around.plans.borrow().len();
         *self.window.around.agrees.borrow_mut() = self.agreed.get(plans).cloned();
         // Only one page is open at a time.
-        let is_first = matches!(text(0), "run" | "preview" | "place" | "columns" | "marks");
+        let is_first = matches!(
+            text(0),
+            "run" | "preview" | "place" | "columns" | "marks" | "search" | "found"
+        );
         if is_first && let Some(page) = self.page.take() {
             page.close();
         }
@@ -305,6 +325,9 @@ impl Walk {
         let call = match text(0) {
             "columns" => return self.columns(text(1), &step["came"]),
             "marks" => return self.marks(text(1), text(2), &step["came"]),
+            "search" => return self.searches(text(1), text(2), &step["came"]),
+            "tool" => return self.uses(text(1), &does[2], step),
+            "found" => self.shows(self.window.choose(self.search, number(1))),
             "run" => self.shows(self.window.begin(text(1), &texts[2..])),
             "preview" => self.shows(self.window.begin_preview(text(1), text(2))),
             "place" => self.shows(self.window.begin_place(text(1))),
@@ -357,6 +380,26 @@ impl Walk {
         difference(&Json::Object(marks), came, "the marks")
     }
 
+    fn searches(&mut self, name: &str, text: &str, came: &Json) -> Option<String> {
+        let (search, found) = self.window.search(name, text).expect("what was found");
+        self.search = search;
+        difference(&Json::Array(found), came, "what was found")
+    }
+
+    /// An agent uses a tool of the page, which changes that.
+    fn uses(&self, tool: &str, input: &Json, step: &Json) -> Option<String> {
+        let said = match self.window.uses("An agent", tool, input) {
+            Ok(text) => json!({ "text": text }),
+            Err(why) => json!({ "text": why, "fails": true }),
+        };
+        let page = self.page.as_ref().expect("a page is open");
+        let shown = || {
+            let gold = step.get("page")?;
+            difference(&tidied(&page.shown()), &tidied(gold), "the page")
+        };
+        difference(&said, &step["came"], "the answer").or_else(shown)
+    }
+
     /// Where something isn't as it was after the same step with the script. Only what had changed there was written down. No page
     /// is open if its `first` call has failed.
     fn differs(&self, call: u64, step: &Json, is_first: bool) -> Option<String> {
@@ -403,6 +446,7 @@ impl Walk {
         own.insert("downloads".into(), json!(files.downloads()));
         own.insert("plans".into(), plans.collect());
         own.insert("paths".into(), json!(paths));
+        own.insert("stored".into(), json!(*glint.store.borrow()));
         if is_open {
             own.insert("page".into(), tidied(&page.shown()));
         }

@@ -1,7 +1,7 @@
 //! Numbers and texts as JavaScript has them. The plugin was a script first, and what it made of a seed or a name is
 //! to stay what it was: a number is rounded, cut and written here as it was there.
 
-pub use super::dates::{date, iso};
+pub use super::dates::{date, day, iso};
 use super::letters;
 use super::url::{escaped, unescaped};
 use glint_num::{nearest_f64, saturating_i64};
