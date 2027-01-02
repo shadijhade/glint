@@ -527,7 +527,7 @@ fn a_filter_a_sort_or_a_group_by_a_mark_reads_marks_and_nothing_else_does() {
         },
         GroupBy::None
     ));
-    assert!(reads_marks("", by_name, GroupBy::Label));
+    assert!(reads_marks("", by_name, GroupBy::Label) && reads_marks("", by_name, GroupBy::Tags));
     assert!(!reads_marks("x ext:pdf", by_name, GroupBy::None));
     assert!(!reads_marks(
         "",

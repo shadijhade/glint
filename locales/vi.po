@@ -3771,8 +3771,8 @@ msgstr "Thời lượng"
 msgid "Label"
 msgstr "Nhãn"
 
-#: crates/glint-model/src/columns.rs crates/glint-model/src/sidebar.rs
-#: crates/glint-model/src/style/sculpt.rs
+#: crates/glint-model/src/columns.rs crates/glint-model/src/groups.rs
+#: crates/glint-model/src/sidebar.rs crates/glint-model/src/style/sculpt.rs
 #: crates/glint-model/src/style/syntax.rs
 #: crates/glint-views/src/components/file_grid/header.rs
 #: crates/glint-views/src/components/miniature/rail.rs
@@ -4143,6 +4143,10 @@ msgstr "Lớn (128 MB đến 1 GB)"
 #: crates/glint-model/src/groups.rs
 msgid "Huge (over 1 GB)"
 msgstr "Cực lớn (trên 1 GB)"
+
+#: crates/glint-model/src/groups.rs
+msgid "No tags"
+msgstr "Không có thẻ"
 
 #: crates/glint-model/src/i18n.rs
 msgid "{line}, {part}"

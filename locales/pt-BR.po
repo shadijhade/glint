@@ -3815,8 +3815,8 @@ msgstr "Duração"
 msgid "Label"
 msgstr "Rótulo"
 
-#: crates/glint-model/src/columns.rs crates/glint-model/src/sidebar.rs
-#: crates/glint-model/src/style/sculpt.rs
+#: crates/glint-model/src/columns.rs crates/glint-model/src/groups.rs
+#: crates/glint-model/src/sidebar.rs crates/glint-model/src/style/sculpt.rs
 #: crates/glint-model/src/style/syntax.rs
 #: crates/glint-views/src/components/file_grid/header.rs
 #: crates/glint-views/src/components/miniature/rail.rs
@@ -4187,6 +4187,10 @@ msgstr "Grande (128 MB a 1 GB)"
 #: crates/glint-model/src/groups.rs
 msgid "Huge (over 1 GB)"
 msgstr "Enorme (mais de 1 GB)"
+
+#: crates/glint-model/src/groups.rs
+msgid "No tags"
+msgstr "Sem tags"
 
 #: crates/glint-model/src/i18n.rs
 msgid "{line}, {part}"

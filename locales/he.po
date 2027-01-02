@@ -3764,8 +3764,8 @@ msgstr "משך"
 msgid "Label"
 msgstr "תווית"
 
-#: crates/glint-model/src/columns.rs crates/glint-model/src/sidebar.rs
-#: crates/glint-model/src/style/sculpt.rs
+#: crates/glint-model/src/columns.rs crates/glint-model/src/groups.rs
+#: crates/glint-model/src/sidebar.rs crates/glint-model/src/style/sculpt.rs
 #: crates/glint-model/src/style/syntax.rs
 #: crates/glint-views/src/components/file_grid/header.rs
 #: crates/glint-views/src/components/miniature/rail.rs
@@ -4136,6 +4136,10 @@ msgstr "גדול (128 MB עד 1 GB)"
 #: crates/glint-model/src/groups.rs
 msgid "Huge (over 1 GB)"
 msgstr "ענק (מעל 1 GB)"
+
+#: crates/glint-model/src/groups.rs
+msgid "No tags"
+msgstr "ללא תגיות"
 
 #: crates/glint-model/src/i18n.rs
 msgid "{line}, {part}"

@@ -225,6 +225,7 @@ fn the_commands_of_a_normal_folder_keep_their_order() {
         "group-size",
         "group-type",
         "group-label",
+        "group-tags",
         "compare-panes",
         "open-other",
         "import-marks",

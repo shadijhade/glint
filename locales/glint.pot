@@ -3618,8 +3618,8 @@ msgstr ""
 msgid "Label"
 msgstr ""
 
-#: crates/glint-model/src/columns.rs crates/glint-model/src/sidebar.rs
-#: crates/glint-model/src/style/sculpt.rs
+#: crates/glint-model/src/columns.rs crates/glint-model/src/groups.rs
+#: crates/glint-model/src/sidebar.rs crates/glint-model/src/style/sculpt.rs
 #: crates/glint-model/src/style/syntax.rs
 #: crates/glint-views/src/components/file_grid/header.rs
 #: crates/glint-views/src/components/miniature/rail.rs
@@ -3989,6 +3989,10 @@ msgstr ""
 
 #: crates/glint-model/src/groups.rs
 msgid "Huge (over 1 GB)"
+msgstr ""
+
+#: crates/glint-model/src/groups.rs
+msgid "No tags"
 msgstr ""
 
 #: crates/glint-model/src/i18n.rs

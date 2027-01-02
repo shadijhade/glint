@@ -3948,8 +3948,8 @@ msgstr "Тривалість"
 msgid "Label"
 msgstr "Мітка"
 
-#: crates/glint-model/src/columns.rs crates/glint-model/src/sidebar.rs
-#: crates/glint-model/src/style/sculpt.rs
+#: crates/glint-model/src/columns.rs crates/glint-model/src/groups.rs
+#: crates/glint-model/src/sidebar.rs crates/glint-model/src/style/sculpt.rs
 #: crates/glint-model/src/style/syntax.rs
 #: crates/glint-views/src/components/file_grid/header.rs
 #: crates/glint-views/src/components/miniature/rail.rs
@@ -4320,6 +4320,10 @@ msgstr "Великі (від 128 МБ до 1 ГБ)"
 #: crates/glint-model/src/groups.rs
 msgid "Huge (over 1 GB)"
 msgstr "Величезні (понад 1 ГБ)"
+
+#: crates/glint-model/src/groups.rs
+msgid "No tags"
+msgstr "Без тегів"
 
 #: crates/glint-model/src/i18n.rs
 msgid "{line}, {part}"

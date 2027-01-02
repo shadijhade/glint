@@ -726,9 +726,9 @@ impl Rows {
 }
 
 /// Whether a filter, a sort or a grouping reads the entries' marks (`tag:`… in the box, a sort by label, tags or
-/// comment, Group by Label): only then are the marks read and handed to the rows.
+/// comment, Group by Label or Tags): only then are the marks read and handed to the rows.
 pub(super) fn reads_marks(filter: &str, sort: Sort, group: GroupBy) -> bool {
-    group == GroupBy::Label
+    group.reads_marks()
         || glint_model::columns::MARK_SORTS.contains(&sort.key)
         || glint_model::entries::has_marks_filter(filter)
 }

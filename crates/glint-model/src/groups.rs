@@ -31,6 +31,17 @@ pub enum GroupBy {
     /// By label, in the labels' order, *No label* last. One nameless group until the rows' marks
     /// are handed in (`group_order_marked`).
     Label,
+    /// By tags: a group for each set of them that items have, such as *config · rust*, by name, *No tags* last. One nameless
+    /// group until the marks are handed in, as for the labels.
+    Tags,
+}
+
+impl GroupBy {
+    /// Whether the groups are made from the marks of the items.
+    #[must_use]
+    pub const fn reads_marks(self) -> bool {
+        matches!(self, Self::Label | Self::Tags)
+    }
 }
 
 /// One choice of the Group by menu.
@@ -43,7 +54,7 @@ pub struct GroupByOption {
 }
 
 /// The Group by menu's choices, in order.
-pub const GROUP_BYS: [GroupByOption; 6] = [
+pub const GROUP_BYS: [GroupByOption; 7] = [
     GroupByOption {
         by: GroupBy::None,
         label: crate::english!("Nothing"),
@@ -67,6 +78,10 @@ pub const GROUP_BYS: [GroupByOption; 6] = [
     GroupByOption {
         by: GroupBy::Label,
         label: crate::english!("Label"),
+    },
+    GroupByOption {
+        by: GroupBy::Tags,
+        label: crate::english!("Tags"),
     },
 ];
 
@@ -298,7 +313,8 @@ fn group_in(
                 },
             }
         }
-        GroupBy::None | GroupBy::Label => group(0, ""),
+        GroupBy::Tags if marks.is_some() => marks.map_or_else(|| group(0, ""), |m| tags_group(entry, m)),
+        GroupBy::None | GroupBy::Label | GroupBy::Tags => group(0, ""),
     }
 }
 
@@ -502,6 +518,21 @@ fn label_group(entry: &FileEntry, marks: MarkReads<'_, '_>) -> Group {
     }
 }
 
+/// An entry's group by its tags: that of all items with just these, as `config · rust`. An item in the group of each of its
+/// tags would be several rows, and whatever takes the rows would take it several times.
+fn tags_group(entry: &FileEntry, marks: MarkReads<'_, '_>) -> Group {
+    let mut tags = (marks.of)(entry).map_or_else(Vec::new, |of| shown(marks.labels, of).tags);
+    if tags.is_empty() {
+        return group(1, crate::english!("No tags"));
+    }
+    // Whichever was put on first.
+    tags.sort_by_cached_key(|tag| tag.to_lowercase());
+    Group {
+        rank: 0,
+        label: Cow::Owned(tags.join(" · ")),
+    }
+}
+
 /// An entry's group by its modified time, with a group per year before this one.
 fn date_group(entry: &FileEntry, bounds: Option<&DateBounds>, labels: &mut GroupLabels<'_>) -> Group {
     let unknown = || group(99, crate::english!("Unknown"));
@@ -567,8 +598,8 @@ fn order_buckets(mut buckets: Vec<Bucket>, row_count: usize) -> GroupedOrder {
 }
 
 /// `rows` (sorted, entries or references to them) grouped `by`, as an order ([`GroupedOrder`]). `folders_at` is where
-/// the rows have their folders, and so where a group of folders goes. `marks` gives each row's label for
-/// `GroupBy::Label`; without them the rows are one nameless group.
+/// the rows have their folders, and so where a group of folders goes. `marks` gives each row's label and tags for
+/// `GroupBy::Label` and `GroupBy::Tags`; without them the rows are one nameless group.
 pub fn group_order_marked<E: std::borrow::Borrow<FileEntry>>(
     rows: &[E],
     by: GroupBy,
@@ -577,8 +608,8 @@ pub fn group_order_marked<E: std::borrow::Borrow<FileEntry>>(
     size_of: Option<&SizeOf<'_>>,
     marks: Option<MarkReads<'_, '_>>,
 ) -> GroupedOrder {
-    // Fast path: ungrouped (or label grouping without marks) keeps all rows in one bucket with no sort.
-    if by == GroupBy::None || (by == GroupBy::Label && marks.is_none()) {
+    // Fast path: ungrouped (or grouping by marks without them) keeps all rows in one bucket with no sort.
+    if by == GroupBy::None || (by.reads_marks() && marks.is_none()) {
         return ungrouped_order(rows, size_of);
     }
 
@@ -608,6 +639,7 @@ pub fn group_order_marked<E: std::borrow::Borrow<FileEntry>>(
                 }
             }
             (GroupBy::Label, Some(m)) => label_group(entry, m),
+            (GroupBy::Tags, Some(m)) => tags_group(entry, m),
             (GroupBy::Date, _) => date_group(entry, bounds.as_ref(), &mut labels),
             _ => group_in(entry, by, folders_at, bounds.as_ref(), size_of, marks),
         };
@@ -834,10 +866,10 @@ mod tests {
         let labels: Vec<&str> = GROUP_BYS.iter().map(|g| g.label).collect();
         assert_eq!(
             labels,
-            vec!["Nothing", "Kind", "Date modified", "Size", "Type", "Label"]
+            vec!["Nothing", "Kind", "Date modified", "Size", "Type", "Label", "Tags"]
         );
         assert_eq!(GROUP_BYS[0].by, GroupBy::None);
-        assert_eq!(GROUP_BYS[5].by, GroupBy::Label);
+        assert_eq!(GROUP_BYS[6].by, GroupBy::Tags);
     }
 
     #[test]
@@ -1055,11 +1087,56 @@ mod tests {
         assert_eq!(g.order, [2, 6, 0, 5, 4, 1, 3, 7]);
     }
 
+    /// [#230](https://github.com/shadijhade/glint/issues/230)
     #[test]
-    fn grouping_by_label_without_marks_is_one_nameless_group() {
+    fn grouping_by_tags_has_each_item_once_with_those_that_have_the_same_tags() {
+        let labels = crate::marks::default_labels();
+        let tagged: HashMap<&str, Marks> = [
+            ("a", ["rust", "config"].as_slice()),
+            ("b", &["Config"]),
+            ("c", &["config", "rust"]),
+            ("d", &["rust"]),
+            // A color is the item's label, and no tag.
+            ("f", &["Red"]),
+            ("g", &["Red", "rust"]),
+        ]
+        .into_iter()
+        .map(|(name, tags)| {
+            let tags = tags.iter().map(ToString::to_string).collect();
+            (
+                name,
+                Marks {
+                    tags,
+                    ..Marks::default()
+                },
+            )
+        })
+        .collect();
+        let rows: Vec<FileEntry> = ["a", "b", "c", "d", "e", "f", "g"]
+            .iter()
+            .map(|name| entry(name, 1))
+            .collect();
+        let of = |e: &FileEntry| tagged.get(e.name.as_str());
+        let reads = MarkReads {
+            of: &of,
+            labels: &labels,
+        };
+        let g = group_order_marked(&rows, GroupBy::Tags, FoldersAt::First, now(), None, Some(reads));
+        let heads: Vec<(&str, usize)> = g.headers.iter().map(|h| (h.label.as_str(), h.count)).collect();
+        assert_eq!(
+            heads,
+            [("Config", 1), ("config · rust", 2), ("rust", 2), ("No tags", 2)]
+        );
+        assert_eq!(g.order, [1, 0, 2, 3, 6, 4, 5]);
+    }
+
+    #[test]
+    fn grouping_by_marks_without_them_is_one_nameless_group() {
         let rows = [entry("a", 1), entry("b", 1)];
-        let g = group_order_marked(&rows, GroupBy::Label, FoldersAt::First, now(), None, None);
-        assert_eq!(g.headers.len(), 1);
-        assert_eq!(g.headers[0].label, "");
+        for by in [GroupBy::Label, GroupBy::Tags] {
+            let g = group_order_marked(&rows, by, FoldersAt::First, now(), None, None);
+            assert_eq!(g.headers.len(), 1);
+            assert_eq!(g.headers[0].label, "");
+        }
     }
 }
