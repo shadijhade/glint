@@ -12134,6 +12134,7 @@ msgstr ""
 "Повертає всі параметри в меню «Налаштування» до значень за замовчуванням"
 
 #: crates/glint-ui/src/about.rs
+#: crates/glint-views/src/components/settings/row_heights.rs
 #: crates/glint-views/src/components/settings/text.rs
 #: crates/glint-views/src/components/settings/wallpaper.rs
 #: crates/glint-views/src/components/sidebar/edit.rs
@@ -22751,6 +22752,21 @@ msgid "Row height"
 msgstr "Висота рядків"
 
 #: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/settings/row_heights.rs
+msgid "Height of the files' rows"
+msgstr "Висота рядків файлів"
+
+#: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/settings/row_heights.rs
+msgid "Height of the sidebar's rows"
+msgstr "Висота рядків бічної панелі"
+
+#: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/settings/row_heights.rs
+msgid "Height of the tabs"
+msgstr "Висота вкладок"
+
+#: crates/glint-views/src/components/settings/pages.rs
 #: crates/glint-views/src/components/style/knobs.rs
 msgid "Corners of the window's parts"
 msgstr "Кути частин вікна"
@@ -23159,6 +23175,24 @@ msgid ""
 msgstr ""
 "Плагіни додають команди до контекстних меню та палітри команд. Беріть їх із "
 "магазину або створюйте власні."
+
+#: crates/glint-views/src/components/settings/row_heights.rs
+#: crates/glint-views/src/components/style/stick.rs
+msgid "{n} px"
+msgstr "{n} px"
+
+#: crates/glint-views/src/components/settings/row_heights.rs
+msgid ""
+"In the list. This adds to Row height above, and stays when you choose "
+"another theme"
+msgstr ""
+"У списку. Додається до висоти рядків вище й зберігається, коли вибрати іншу "
+"тему"
+
+#. over three sliders that make the rows of files, the sidebar's places and the tabs higher or lower.
+#: crates/glint-views/src/components/settings/row_heights.rs
+msgid "Row heights in detail"
+msgstr "Висота рядків окремо"
 
 #: crates/glint-views/src/components/settings/shortcut.rs
 msgid ""
@@ -25438,10 +25472,6 @@ msgstr "Однакові проміжки по вертикалі"
 #: crates/glint-views/src/components/style/stick/window.rs
 msgid "Drag the sticker"
 msgstr "Перетягнути наліпку"
-
-#: crates/glint-views/src/components/style/stick.rs
-msgid "{n} px"
-msgstr "{n} px"
 
 #: crates/glint-views/src/components/style/stick.rs
 msgid "Color of the sticker"

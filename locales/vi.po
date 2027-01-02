@@ -11908,6 +11908,7 @@ msgid "Puts everything in Settings back to its default"
 msgstr "Đưa mọi thứ trong Cài đặt về mặc định"
 
 #: crates/glint-ui/src/about.rs
+#: crates/glint-views/src/components/settings/row_heights.rs
 #: crates/glint-views/src/components/settings/text.rs
 #: crates/glint-views/src/components/settings/wallpaper.rs
 #: crates/glint-views/src/components/sidebar/edit.rs
@@ -21989,6 +21990,21 @@ msgid "Row height"
 msgstr "Chiều cao hàng"
 
 #: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/settings/row_heights.rs
+msgid "Height of the files' rows"
+msgstr "Chiều cao hàng của tệp"
+
+#: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/settings/row_heights.rs
+msgid "Height of the sidebar's rows"
+msgstr "Chiều cao hàng của thanh bên"
+
+#: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/settings/row_heights.rs
+msgid "Height of the tabs"
+msgstr "Chiều cao của tab"
+
+#: crates/glint-views/src/components/settings/pages.rs
 #: crates/glint-views/src/components/style/knobs.rs
 msgid "Corners of the window's parts"
 msgstr "Góc của các phần cửa sổ"
@@ -22386,6 +22402,24 @@ msgid ""
 msgstr ""
 "Plugin thêm lệnh vào menu chuột phải và bảng lệnh. Hãy lấy từ kho plugin, "
 "hoặc tự tạo."
+
+#: crates/glint-views/src/components/settings/row_heights.rs
+#: crates/glint-views/src/components/style/stick.rs
+msgid "{n} px"
+msgstr "{n} px"
+
+#: crates/glint-views/src/components/settings/row_heights.rs
+msgid ""
+"In the list. This adds to Row height above, and stays when you choose "
+"another theme"
+msgstr ""
+"Trong danh sách. Cộng thêm vào chiều cao hàng ở trên và giữ nguyên khi chọn "
+"chủ đề khác"
+
+#. over three sliders that make the rows of files, the sidebar's places and the tabs higher or lower.
+#: crates/glint-views/src/components/settings/row_heights.rs
+msgid "Row heights in detail"
+msgstr "Chi tiết chiều cao hàng"
 
 #: crates/glint-views/src/components/settings/shortcut.rs
 msgid ""
@@ -24500,10 +24534,6 @@ msgstr "Khoảng cách dọc bằng nhau"
 #: crates/glint-views/src/components/style/stick/window.rs
 msgid "Drag the sticker"
 msgstr "Kéo hình dán"
-
-#: crates/glint-views/src/components/style/stick.rs
-msgid "{n} px"
-msgstr "{n} px"
 
 #: crates/glint-views/src/components/style/stick.rs
 msgid "Color of the sticker"

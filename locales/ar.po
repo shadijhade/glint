@@ -12088,6 +12088,7 @@ msgid "Puts everything in Settings back to its default"
 msgstr "إرجاع كل ما في الإعدادات إلى قيمه الافتراضية"
 
 #: crates/glint-ui/src/about.rs
+#: crates/glint-views/src/components/settings/row_heights.rs
 #: crates/glint-views/src/components/settings/text.rs
 #: crates/glint-views/src/components/settings/wallpaper.rs
 #: crates/glint-views/src/components/sidebar/edit.rs
@@ -22994,6 +22995,21 @@ msgid "Row height"
 msgstr "ارتفاع الصف"
 
 #: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/settings/row_heights.rs
+msgid "Height of the files' rows"
+msgstr "ارتفاع صفوف الملفات"
+
+#: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/settings/row_heights.rs
+msgid "Height of the sidebar's rows"
+msgstr "ارتفاع صفوف الشريط الجانبي"
+
+#: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/settings/row_heights.rs
+msgid "Height of the tabs"
+msgstr "ارتفاع علامات التبويب"
+
+#: crates/glint-views/src/components/settings/pages.rs
 #: crates/glint-views/src/components/style/knobs.rs
 msgid "Corners of the window's parts"
 msgstr "زوايا أجزاء النافذة"
@@ -23412,6 +23428,23 @@ msgid ""
 msgstr ""
 "تضيف المكونات الإضافية أوامر إلى القوائم المختصرة ولوحة الأوامر. احصل عليها "
 "من المتجر، أو أنشئ مكوناتك الخاصة."
+
+#: crates/glint-views/src/components/settings/row_heights.rs
+#: crates/glint-views/src/components/style/stick.rs
+msgid "{n} px"
+msgstr "{n} px"
+
+#: crates/glint-views/src/components/settings/row_heights.rs
+msgid ""
+"In the list. This adds to Row height above, and stays when you choose "
+"another theme"
+msgstr ""
+"في القائمة. يضاف هذا إلى «ارتفاع الصف» أعلاه، ويبقى عند اختيار سمة أخرى"
+
+#. over three sliders that make the rows of files, the sidebar's places and the tabs higher or lower.
+#: crates/glint-views/src/components/settings/row_heights.rs
+msgid "Row heights in detail"
+msgstr "ارتفاع الصفوف بالتفصيل"
 
 #: crates/glint-views/src/components/settings/shortcut.rs
 msgid ""
@@ -25795,10 +25828,6 @@ msgstr "مسافات متساوية من الأعلى إلى الأسفل"
 #: crates/glint-views/src/components/style/stick/window.rs
 msgid "Drag the sticker"
 msgstr "سحب الملصق"
-
-#: crates/glint-views/src/components/style/stick.rs
-msgid "{n} px"
-msgstr "{n} px"
 
 #: crates/glint-views/src/components/style/stick.rs
 msgid "Color of the sticker"

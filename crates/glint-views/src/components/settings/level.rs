@@ -32,6 +32,8 @@ pub(crate) struct Level {
     set: Put,
     /// What is said of a percent of it.
     says: fn(Percent) -> SharedString,
+    /// What a key moves it by, in percent. It stands at whole ones of these alone.
+    step: u8,
     focus: FocusHandle,
     /// Where the track was drawn last.
     track: Rc<Cell<Bounds<Pixels>>>,
@@ -53,6 +55,7 @@ impl Level {
             get: Rc::new(get),
             set: Rc::new(set),
             says: |percent| t!("{n}%", n = percent.get()),
+            step: 1,
             focus: cx.focus_handle().tab_stop(true),
             track: Rc::new(Cell::new(Bounds::default())),
             held: false,
@@ -62,6 +65,12 @@ impl Level {
     /// This, with what `says` makes of a percent beside it.
     pub(crate) fn saying(mut self, says: fn(Percent) -> SharedString) -> Self {
         self.says = says;
+        self
+    }
+
+    /// This, in steps of `percent` and nowhere between them.
+    pub(crate) fn in_steps(mut self, percent: u8) -> Self {
+        self.step = percent.max(1);
         self
     }
 
@@ -90,7 +99,8 @@ impl Level {
             f32::from(track.size.width),
             i18n::is_rtl(),
         );
-        self.put(Percent::new(saturating_u8((share * 100.).round())), cx);
+        let step = f64::from(self.step);
+        self.put(Percent::new(saturating_u8((share * 100. / step).round() * step)), cx);
     }
 
     /// Moves the level by `by` percent, as far as it goes.
@@ -131,11 +141,12 @@ impl Level {
         } else {
             ("right", "left")
         };
+        let step = i16::from(self.step);
         let by = match event.keystroke.key.as_str() {
-            key if key == more => 1,
-            key if key == less => -1,
-            "up" => 1,
-            "down" => -1,
+            key if key == more => step,
+            key if key == less => -step,
+            "up" => step,
+            "down" => -step,
             "pageup" => PAGE,
             "pagedown" => -PAGE,
             "home" => -100,
@@ -183,7 +194,8 @@ impl Render for Level {
                 this.update(cx, |level, cx| level.step(by, cx)).ok();
             }
         };
-        let (more, less) = (stepper(1), stepper(-1));
+        let step = i16::from(self.step);
+        let (more, less) = (stepper(step), stepper(-step));
         let by_keyboard = self.focus.is_focused(window) && window.last_input_was_keyboard();
         let filled = div()
             .absolute()
@@ -235,7 +247,7 @@ impl Render for Level {
                     .aria_numeric_value(f64::from(at.get()))
                     .aria_min_numeric_value(0.)
                     .aria_max_numeric_value(100.)
-                    .aria_numeric_value_step(1.)
+                    .aria_numeric_value_step(f64::from(self.step))
                     .on_a11y_action(AccessibleAction::Increment, more)
                     .on_a11y_action(AccessibleAction::Decrement, less)
                     .test_support()

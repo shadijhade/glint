@@ -31,6 +31,7 @@ pub mod pages;
 pub mod pattern;
 pub(crate) mod picture;
 mod plugins;
+mod row_heights;
 mod shortcut;
 pub(crate) mod text;
 mod themes;
@@ -210,6 +211,8 @@ pub struct SettingsView {
     pub(crate) text: Entity<text::TextPanel>,
     /// The sections about Glint's look that were on screen, by their names.
     knobs: HashMap<&'static str, Entity<Knobs>>,
+    /// The levels of how high rows are, once they were on screen.
+    row_heights: Option<row_heights::Levels>,
     /// What "Remove all" took out of the lists, by the names of their buttons.
     emptied: HashMap<&'static str, Vec<String>>,
     /// How many files Glint's own list of recent files has. `None` until it was read, for the page that says so.
@@ -411,6 +414,7 @@ impl SettingsView {
             keyboard: cx.new(|cx| keyboard::ShortcutRows::new(scroll, window, cx)),
             text,
             knobs: HashMap::new(),
+            row_heights: None,
             emptied: HashMap::new(),
             recent_files: None,
             themes,

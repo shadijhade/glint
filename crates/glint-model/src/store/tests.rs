@@ -393,6 +393,31 @@ fn a_double_click_that_goes_up_is_off_and_kept_once_it_was_chosen() {
     assert_eq!(load_persisted(&json), state);
 }
 
+/// [#235](https://github.com/shadijhade/glint/issues/235)
+#[test]
+fn how_high_rows_are_is_kept_as_steps_which_an_edited_file_cant_overdo() {
+    let mut state = AppState::default();
+    assert!(!persisted_json(&state).unwrap().contains("RowHeight"));
+    state.settings.row_heights = RowHeights {
+        files: Steps::new(5),
+        places: Steps::new(-3),
+        tabs: Steps::NONE,
+    };
+    let json = persisted_json(&state).unwrap();
+    assert!(
+        json.contains(r#""fileRowHeight":5"#) && json.contains(r#""placeRowHeight":-3"#),
+        "{json}"
+    );
+    assert!(!json.contains("tabRowHeight"), "{json}");
+    assert_eq!(load_persisted(&json), state);
+
+    let edited = json.replace(r#""fileRowHeight":5"#, r#""fileRowHeight":9000"#);
+    let edited = load_persisted(&edited.replace(r#""placeRowHeight":-3"#, r#""placeRowHeight":"low""#));
+    let RowHeights { files, places, .. } = edited.settings.row_heights;
+    assert_eq!((files.get(), places), (Steps::MOST, Steps::NONE));
+    assert_eq!((Steps::new(-9).get(), Steps::new(2).rems()), (Steps::LEAST, 0.25));
+}
+
 /// [#219](https://github.com/shadijhade/glint/issues/219), [#231](https://github.com/shadijhade/glint/issues/231) and
 /// [#232](https://github.com/shadijhade/glint/issues/232)
 #[test]

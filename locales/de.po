@@ -12068,6 +12068,7 @@ msgid "Puts everything in Settings back to its default"
 msgstr "Setzt alles in den Einstellungen auf den Standard zurück"
 
 #: crates/glint-ui/src/about.rs
+#: crates/glint-views/src/components/settings/row_heights.rs
 #: crates/glint-views/src/components/settings/text.rs
 #: crates/glint-views/src/components/settings/wallpaper.rs
 #: crates/glint-views/src/components/sidebar/edit.rs
@@ -22308,6 +22309,21 @@ msgid "Row height"
 msgstr "Zeilenhöhe"
 
 #: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/settings/row_heights.rs
+msgid "Height of the files' rows"
+msgstr "Höhe der Dateizeilen"
+
+#: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/settings/row_heights.rs
+msgid "Height of the sidebar's rows"
+msgstr "Höhe der Zeilen in der Seitenleiste"
+
+#: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/settings/row_heights.rs
+msgid "Height of the tabs"
+msgstr "Höhe der Registerkarten"
+
+#: crates/glint-views/src/components/settings/pages.rs
 #: crates/glint-views/src/components/style/knobs.rs
 msgid "Corners of the window's parts"
 msgstr "Ecken der Fensterteile"
@@ -22705,6 +22721,24 @@ msgid ""
 msgstr ""
 "Plugins fügen den Kontextmenüs und der Befehlspalette Befehle hinzu. Holen "
 "Sie sich welche vom Marktplatz oder erstellen Sie eigene."
+
+#: crates/glint-views/src/components/settings/row_heights.rs
+#: crates/glint-views/src/components/style/stick.rs
+msgid "{n} px"
+msgstr "{n} px"
+
+#: crates/glint-views/src/components/settings/row_heights.rs
+msgid ""
+"In the list. This adds to Row height above, and stays when you choose "
+"another theme"
+msgstr ""
+"In der Liste. Kommt zur Zeilenhöhe oben hinzu und bleibt, wenn Sie ein "
+"anderes Design wählen"
+
+#. over three sliders that make the rows of files, the sidebar's places and the tabs higher or lower.
+#: crates/glint-views/src/components/settings/row_heights.rs
+msgid "Row heights in detail"
+msgstr "Zeilenhöhen im Einzelnen"
 
 #: crates/glint-views/src/components/settings/shortcut.rs
 msgid ""
@@ -24851,10 +24885,6 @@ msgstr "Gleiche Abstände untereinander"
 #: crates/glint-views/src/components/style/stick/window.rs
 msgid "Drag the sticker"
 msgstr "Sticker ziehen"
-
-#: crates/glint-views/src/components/style/stick.rs
-msgid "{n} px"
-msgstr "{n} px"
 
 #: crates/glint-views/src/components/style/stick.rs
 msgid "Color of the sticker"

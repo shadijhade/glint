@@ -16,7 +16,7 @@
 //! screen go to the new ones over a moment (`turn.rs`).
 
 use crate::unheard::{Unheard, unheard};
-use glint_model::store::{Accent, Backdrop, FontSize, Settings, TextWeight, Theme as ThemeSetting};
+use glint_model::store::{Accent, Backdrop, FontSize, RowHeights, Settings, TextWeight, Theme as ThemeSetting};
 use glint_model::style::{
     AccentFrom, Address, Backcloth, BackdropFx, Buttons, Color, DayCycle, Drawings, Drawn, Emitters, Film, Glow,
     GlowShape, Head, HeadCover, MapTones, Mirrors, Motif, Names, PlaceKind, PostFx, Rows, SheetShape, Sky, StickOn,
@@ -502,6 +502,8 @@ pub struct Looks {
     pub picture: Option<Percent>,
     /// The colors, the corners and the rest that a style says, but not where the window's parts stand ([`Style::dress`]).
     pub style: Style,
+    /// How much higher or lower some rows are than the style has them.
+    pub row_heights: RowHeights,
 }
 
 impl From<&Settings> for Looks {
@@ -518,6 +520,7 @@ impl From<&Settings> for Looks {
             number_font: settings.number_font.clone().into(),
             picture: settings.wallpaper.cover(),
             style: settings.style.dress(),
+            row_heights: settings.row_heights,
         }
     }
 }
@@ -1508,7 +1511,7 @@ fn apply_to(cx: &mut App, gently: bool) {
     let text_system = cx.text_system();
     text_system.set_heavier(looks.text_weight.raise());
     text_system.set_locale(crate::i18n::language().text_locale());
-    size::Sizes::of(&style).put();
+    size::Sizes::of(&style, looks.row_heights).put();
     motion::set(style.motion);
     let has_own = style.palette(dark).window.is_some();
     let desktop = if has_own { style.glow.desktop } else { MATERIAL };

@@ -11684,6 +11684,7 @@ msgid "Puts everything in Settings back to its default"
 msgstr "将设置中的所有内容恢复为默认值"
 
 #: crates/glint-ui/src/about.rs
+#: crates/glint-views/src/components/settings/row_heights.rs
 #: crates/glint-views/src/components/settings/text.rs
 #: crates/glint-views/src/components/settings/wallpaper.rs
 #: crates/glint-views/src/components/sidebar/edit.rs
@@ -21323,6 +21324,21 @@ msgid "Row height"
 msgstr "行高"
 
 #: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/settings/row_heights.rs
+msgid "Height of the files' rows"
+msgstr "文件行的高度"
+
+#: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/settings/row_heights.rs
+msgid "Height of the sidebar's rows"
+msgstr "侧边栏行的高度"
+
+#: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/settings/row_heights.rs
+msgid "Height of the tabs"
+msgstr "标签页的高度"
+
+#: crates/glint-views/src/components/settings/pages.rs
 #: crates/glint-views/src/components/style/knobs.rs
 msgid "Corners of the window's parts"
 msgstr "窗口各部分的圆角"
@@ -21718,6 +21734,22 @@ msgid ""
 "Plugins add commands to the right-click menus and the command palette. Get "
 "them from the marketplace, or make your own."
 msgstr "插件可为右键菜单和命令面板添加命令。可从市场获取，也可自己制作。"
+
+#: crates/glint-views/src/components/settings/row_heights.rs
+#: crates/glint-views/src/components/style/stick.rs
+msgid "{n} px"
+msgstr "{n} 像素"
+
+#: crates/glint-views/src/components/settings/row_heights.rs
+msgid ""
+"In the list. This adds to Row height above, and stays when you choose "
+"another theme"
+msgstr "用于列表。在上面的“行高”基础上增减，切换主题后保持不变"
+
+#. over three sliders that make the rows of files, the sidebar's places and the tabs higher or lower.
+#: crates/glint-views/src/components/settings/row_heights.rs
+msgid "Row heights in detail"
+msgstr "行高微调"
 
 #: crates/glint-views/src/components/settings/shortcut.rs
 msgid ""
@@ -23774,10 +23806,6 @@ msgstr "上下间距相等"
 #: crates/glint-views/src/components/style/stick/window.rs
 msgid "Drag the sticker"
 msgstr "拖动贴纸"
-
-#: crates/glint-views/src/components/style/stick.rs
-msgid "{n} px"
-msgstr "{n} 像素"
 
 #: crates/glint-views/src/components/style/stick.rs
 msgid "Color of the sticker"

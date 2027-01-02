@@ -19,10 +19,10 @@ use glint_model::store::{
     ForGoodSettings, GridSettings, HiddenSettings, HistoryItem, InstantSettings, InterfaceSize, ListSettings,
     MarkSettings, MatchOptions, Mode, NamingSettings, OrderedMap, PanesSettings, PinnedSettings, PreviewPlace,
     PreviewSettings, PropertiesSettings, QuickLookSettings, RailSettings, RecentSettings, RemoteConnection,
-    RightClickSettings, SavedSearch, SearchOptions, Session, SessionPane, Settings, SidebarSettings, StartFolder,
-    StartupSettings, StatusSettings, StripSettings, TabScroll, TabSettings, TextSearchSettings, TextSettings,
-    TextWeight, Theme, ThisPcSettings, ThumbnailSettings, TitleBarSettings, TransferSettings, TraySettings,
-    TreeSettings, VideoSettings, ViewMode, WindowsIcons, Workspace, parse_persisted, persisted_json,
+    RightClickSettings, RowHeights, SavedSearch, SearchOptions, Session, SessionPane, Settings, SidebarSettings,
+    StartFolder, StartupSettings, StatusSettings, StripSettings, TabScroll, TabSettings, TextSearchSettings,
+    TextSettings, TextWeight, Theme, ThisPcSettings, ThumbnailSettings, TitleBarSettings, TransferSettings,
+    TraySettings, TreeSettings, VideoSettings, ViewMode, WindowsIcons, Workspace, parse_persisted, persisted_json,
 };
 use glint_model::{Location, Place};
 use serde::{Deserialize, Serialize};
@@ -267,6 +267,7 @@ fn expected() -> AppState {
             windows_icons: WindowsIcons::default(),
             pinned: PinnedSettings::default(),
             drive_tiles: DriveTileSettings::default(),
+            row_heights: RowHeights::default(),
             transfers: TransferSettings {
                 fast: true,
                 own_progress: true,

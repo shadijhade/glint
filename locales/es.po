@@ -12002,6 +12002,7 @@ msgstr ""
 "Devuelve todo lo que hay en Configuración a sus valores predeterminados"
 
 #: crates/glint-ui/src/about.rs
+#: crates/glint-views/src/components/settings/row_heights.rs
 #: crates/glint-views/src/components/settings/text.rs
 #: crates/glint-views/src/components/settings/wallpaper.rs
 #: crates/glint-views/src/components/sidebar/edit.rs
@@ -22199,6 +22200,21 @@ msgid "Row height"
 msgstr "Altura de fila"
 
 #: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/settings/row_heights.rs
+msgid "Height of the files' rows"
+msgstr "Altura de las filas de archivos"
+
+#: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/settings/row_heights.rs
+msgid "Height of the sidebar's rows"
+msgstr "Altura de las filas de la barra lateral"
+
+#: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/settings/row_heights.rs
+msgid "Height of the tabs"
+msgstr "Altura de las pestañas"
+
+#: crates/glint-views/src/components/settings/pages.rs
 #: crates/glint-views/src/components/style/knobs.rs
 msgid "Corners of the window's parts"
 msgstr "Esquinas de las partes de la ventana"
@@ -22596,6 +22612,24 @@ msgid ""
 msgstr ""
 "Los complementos agregan comandos a los menús contextuales y a la paleta de "
 "comandos. Consíguelos en la tienda o crea los tuyos."
+
+#: crates/glint-views/src/components/settings/row_heights.rs
+#: crates/glint-views/src/components/style/stick.rs
+msgid "{n} px"
+msgstr "{n} px"
+
+#: crates/glint-views/src/components/settings/row_heights.rs
+msgid ""
+"In the list. This adds to Row height above, and stays when you choose "
+"another theme"
+msgstr ""
+"En la lista. Se suma a la altura de fila de arriba y se mantiene al elegir "
+"otro tema"
+
+#. over three sliders that make the rows of files, the sidebar's places and the tabs higher or lower.
+#: crates/glint-views/src/components/settings/row_heights.rs
+msgid "Row heights in detail"
+msgstr "Alturas de fila en detalle"
 
 #: crates/glint-views/src/components/settings/shortcut.rs
 msgid ""
@@ -24730,10 +24764,6 @@ msgstr "La misma separación de arriba abajo"
 #: crates/glint-views/src/components/style/stick/window.rs
 msgid "Drag the sticker"
 msgstr "Arrastrar la pegatina"
-
-#: crates/glint-views/src/components/style/stick.rs
-msgid "{n} px"
-msgstr "{n} px"
 
 #: crates/glint-views/src/components/style/stick.rs
 msgid "Color of the sticker"

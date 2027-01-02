@@ -5,6 +5,7 @@ use super::brush::{Area, Brush, To, Words};
 use super::window::{Plan, at_the_corners, card, on_icon, on_open_tab, row_of, stuck};
 use super::world::{Drive, TAGS, World};
 use crate::kit::prelude::*;
+use crate::theme::size::Row;
 use crate::theme::{self, Place, Region, Tokens};
 use crate::{art, t};
 use glint_model::paths::KnownId;
@@ -149,7 +150,7 @@ impl Rail {
     fn tabs(&mut self, brush: &mut Brush<'_>, look: &Look) {
         self.heading(brush, t!("Open tabs"), 14.);
         self.y += 28.;
-        let high = row_of(1.75);
+        let high = row_of(Row::of_tab(1.75));
         let open = Area::at((self.x + 8., self.y), self.right - self.x - 16., high);
         let mark = theme::tab_mark(brush.cx);
         brush.cut(theme::Cornered::Tabs, |brush| {
@@ -181,7 +182,7 @@ impl Rail {
     fn places(&mut self, brush: &mut Brush<'_>) {
         self.heading(brush, t!("Quick access"), 12.);
         self.y += 25.;
-        let (row, second) = (row_of(2.), f32::midpoint(self.x, self.right));
+        let (row, second) = (row_of(Row::of_place(2.)), f32::midpoint(self.x, self.right));
         if !self.is_roomy() {
             for place in PLACES.into_iter().flatten() {
                 let (x, middle) = (self.x + 18., self.y + row / 2.);
@@ -211,7 +212,7 @@ impl Rail {
         for drive in &World::now().drives {
             self.drive(brush, drive);
         }
-        let row = row_of(2.);
+        let row = row_of(Row::of_place(2.));
         let middle = self.y + row / 2.;
         let tone = theme::place_tone(Place::RecycleBin, brush.cx);
         let bin = art::emblem(art::Emblem::RecycleBin, px(PICTURE), tone, false, brush.cx);
@@ -222,7 +223,7 @@ impl Rail {
 
     fn drive(&mut self, brush: &mut Brush<'_>, drive: &Drive) {
         let t = &self.t;
-        let (high, full) = (row_of(2.375), drive.used >= 0.9);
+        let (high, full) = (row_of(Row::of_place(2.375)), drive.used >= 0.9);
         let middle = self.y + high / 2. - 3.;
         brush.sign(on_icon(), (self.x + 20., middle), 12., t.muted_foreground.opacity(0.8));
         let emblem = art::Emblem::Drive {
@@ -286,7 +287,7 @@ impl Rail {
 
     /// Plugins, Themes and Settings at its foot, side by side. None where there is no room for them.
     fn foot(&self, brush: &mut Brush<'_>, bottom: f32) {
-        let high = row_of(2.);
+        let high = row_of(Row::of_place(2.));
         let top = bottom - 8. - high;
         if self.y + 6. > top {
             return;

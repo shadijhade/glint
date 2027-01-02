@@ -40,10 +40,10 @@ pub use settings::{
     CompareSettings, DragSettings, DriveTileSettings, FileOpSettings, FolderSettings, FontSize, ForGoodSettings,
     GridSettings, GroupTitles, HiddenSettings, InstantSettings, InterfaceSize, ListSettings, MarkSettings,
     NamingSettings, NewTabAt, PanesSettings, PinnedSettings, PreviewPlace, PreviewSettings, PropertiesSettings,
-    QuickLookSettings, RailSettings, RecentSettings, RightClickSettings, Settings, SidebarSettings, StartFolder,
-    StartupSettings, StatusCounts, StatusDates, StatusSettings, StripSettings, TabSettings, TextSearchSettings,
-    TextSettings, TextWeight, Theme, ThisPcSettings, ThumbnailSettings, TitleBarSettings, TransferSettings,
-    TraySettings, TreeSettings, VideoSettings, WindowsIcons,
+    QuickLookSettings, RailSettings, RecentSettings, RightClickSettings, RowHeights, Settings, SidebarSettings,
+    StartFolder, StartupSettings, StatusCounts, StatusDates, StatusSettings, Steps, StripSettings, TabSettings,
+    TextSearchSettings, TextSettings, TextWeight, Theme, ThisPcSettings, ThumbnailSettings, TitleBarSettings,
+    TransferSettings, TraySettings, TreeSettings, VideoSettings, WindowsIcons,
 };
 pub use theme_memory::{Brought, Sent, ThemeMemory, Worn};
 pub use travel::{Anchors, Travel, Volume};

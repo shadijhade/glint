@@ -11868,6 +11868,7 @@ msgid "Puts everything in Settings back to its default"
 msgstr "מחזיר את כל מה שבהגדרות לברירת המחדל"
 
 #: crates/glint-ui/src/about.rs
+#: crates/glint-views/src/components/settings/row_heights.rs
 #: crates/glint-views/src/components/settings/text.rs
 #: crates/glint-views/src/components/settings/wallpaper.rs
 #: crates/glint-views/src/components/sidebar/edit.rs
@@ -22080,6 +22081,21 @@ msgid "Row height"
 msgstr "גובה השורות"
 
 #: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/settings/row_heights.rs
+msgid "Height of the files' rows"
+msgstr "גובה שורות הקבצים"
+
+#: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/settings/row_heights.rs
+msgid "Height of the sidebar's rows"
+msgstr "גובה שורות סרגל הצד"
+
+#: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/settings/row_heights.rs
+msgid "Height of the tabs"
+msgstr "גובה הכרטיסיות"
+
+#: crates/glint-views/src/components/settings/pages.rs
 #: crates/glint-views/src/components/style/knobs.rs
 msgid "Corners of the window's parts"
 msgstr "פינות חלקי החלון"
@@ -22483,6 +22499,23 @@ msgid ""
 msgstr ""
 "תוספים מוסיפים פקודות לתפריטי הלחיצה הימנית וללוח הפקודות. קבל אותם מהחנות, "
 "או צור תוספים משלך."
+
+#: crates/glint-views/src/components/settings/row_heights.rs
+#: crates/glint-views/src/components/style/stick.rs
+msgid "{n} px"
+msgstr "{n} px"
+
+#: crates/glint-views/src/components/settings/row_heights.rs
+msgid ""
+"In the list. This adds to Row height above, and stays when you choose "
+"another theme"
+msgstr ""
+"ברשימה. זה מתווסף ל\"גובה השורות\" שלמעלה ונשאר גם כשבוחרים ערכת נושא אחרת"
+
+#. over three sliders that make the rows of files, the sidebar's places and the tabs higher or lower.
+#: crates/glint-views/src/components/settings/row_heights.rs
+msgid "Row heights in detail"
+msgstr "גובהי השורות בפירוט"
 
 #: crates/glint-views/src/components/settings/shortcut.rs
 msgid ""
@@ -24651,10 +24684,6 @@ msgstr "רווחים שווים מלמעלה למטה"
 #: crates/glint-views/src/components/style/stick/window.rs
 msgid "Drag the sticker"
 msgstr "גרור את המדבקה"
-
-#: crates/glint-views/src/components/style/stick.rs
-msgid "{n} px"
-msgstr "{n} px"
 
 #: crates/glint-views/src/components/style/stick.rs
 msgid "Color of the sticker"

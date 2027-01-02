@@ -6,6 +6,7 @@ use super::window::{marked, row_of};
 use super::world::{File, SELECTED, World};
 use crate::components::file_grid::thumbnail::{icon_across, lowered};
 use crate::kit::prelude::*;
+use crate::theme::size::Row;
 use crate::theme::{self, Region};
 use crate::{art, t};
 use glint_model::grid::{GridRoom, TileSize};
@@ -94,7 +95,8 @@ pub(super) fn list(brush: &mut Brush<'_>, area: Area, look: &Look) {
     }
     let is_cards = theme::rows(brush.cx) == Rows::Cards;
     let (apart, air) = if is_cards { (4., 2.) } else { (0., 1.) };
-    let high = row_of(2.) + apart;
+    // One on a card is higher by the gap to the next.
+    let high = row_of(Row::of_file(2.));
     let rows = Area::new(area.x, area.y + over, area.right, area.bottom);
     brush.inside(rows, |brush| {
         for (nth, file) in world.files.iter().enumerate() {

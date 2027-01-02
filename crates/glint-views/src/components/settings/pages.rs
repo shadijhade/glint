@@ -222,6 +222,7 @@ impl Page {
             Page::Appearance => &["appearance", "colors", "text-colors", "sign-colors", "text", "touchpad"],
             Page::Layout => &[
                 "layout",
+                "row-heights",
                 "hidden-parts",
                 "status-bar",
                 "folder-header",
@@ -631,6 +632,21 @@ pub const SEARCH: &[Entry] = &[
         Page::Layout,
         glint_model::english!("Row height"),
         "density compact roomy spacing smaller bigger",
+    ),
+    entry(
+        Page::Layout,
+        glint_model::english!("Height of the files' rows"),
+        "row list line spacing gap pixels density detail slider narrow wide air",
+    ),
+    entry(
+        Page::Layout,
+        glint_model::english!("Height of the sidebar's rows"),
+        "row places drives tree spacing gap pixels density detail slider narrow wide air",
+    ),
+    entry(
+        Page::Layout,
+        glint_model::english!("Height of the tabs"),
+        "tab strip row spacing gap pixels density detail slider narrow wide air",
     ),
     entry(
         Page::Layout,

@@ -11679,6 +11679,7 @@ msgid "Puts everything in Settings back to its default"
 msgstr ""
 
 #: crates/glint-ui/src/about.rs
+#: crates/glint-views/src/components/settings/row_heights.rs
 #: crates/glint-views/src/components/settings/text.rs
 #: crates/glint-views/src/components/settings/wallpaper.rs
 #: crates/glint-views/src/components/sidebar/edit.rs
@@ -21266,6 +21267,21 @@ msgid "Row height"
 msgstr ""
 
 #: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/settings/row_heights.rs
+msgid "Height of the files' rows"
+msgstr ""
+
+#: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/settings/row_heights.rs
+msgid "Height of the sidebar's rows"
+msgstr ""
+
+#: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/settings/row_heights.rs
+msgid "Height of the tabs"
+msgstr ""
+
+#: crates/glint-views/src/components/settings/pages.rs
 #: crates/glint-views/src/components/style/knobs.rs
 msgid "Corners of the window's parts"
 msgstr ""
@@ -21660,6 +21676,22 @@ msgstr ""
 msgid ""
 "Plugins add commands to the right-click menus and the command palette. Get "
 "them from the marketplace, or make your own."
+msgstr ""
+
+#: crates/glint-views/src/components/settings/row_heights.rs
+#: crates/glint-views/src/components/style/stick.rs
+msgid "{n} px"
+msgstr ""
+
+#: crates/glint-views/src/components/settings/row_heights.rs
+msgid ""
+"In the list. This adds to Row height above, and stays when you choose "
+"another theme"
+msgstr ""
+
+#. over three sliders that make the rows of files, the sidebar's places and the tabs higher or lower.
+#: crates/glint-views/src/components/settings/row_heights.rs
+msgid "Row heights in detail"
 msgstr ""
 
 #: crates/glint-views/src/components/settings/shortcut.rs
@@ -23708,10 +23740,6 @@ msgstr ""
 
 #: crates/glint-views/src/components/style/stick/window.rs
 msgid "Drag the sticker"
-msgstr ""
-
-#: crates/glint-views/src/components/style/stick.rs
-msgid "{n} px"
 msgstr ""
 
 #: crates/glint-views/src/components/style/stick.rs

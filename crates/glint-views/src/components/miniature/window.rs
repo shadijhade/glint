@@ -11,6 +11,7 @@ use crate::kit::joined::{
 };
 use crate::kit::prelude::*;
 use crate::theme::glass::{Pane, is_glass};
+use crate::theme::size::Row;
 use crate::theme::{self, Cornered, Region, Tokens};
 use crate::{art, i18n, t};
 use glint_model::num::nearest_f32;
@@ -33,7 +34,7 @@ const FOOT: f32 = 36.;
 const BUTTONS: f32 = 101.;
 /// How wide a tab is, and how high in rems.
 const TAB: f32 = 200.;
-const TABS: f32 = 1.875;
+const TABS: Row = Row::of_tab(1.875);
 /// The room over the tabs in a title bar, what the window's sign takes before them there, and what is left free after them.
 const OVER_TABS: f32 = 10.;
 const BEFORE_TABS: f32 = 52.;
@@ -208,9 +209,9 @@ fn room_of_buttons(brush: &Brush<'_>) -> (f32, f32) {
     if brush.mirrored { (BUTTONS, 0.) } else { (0., BUTTONS) }
 }
 
-/// How high a row is that is `usual` rem high in Glint's own window.
-pub(super) fn row_of(usual: f32) -> f32 {
-    theme::size::Row::of(usual).to_pixels(px(16.)).into()
+/// How high `row` is where the text has the usual size.
+pub(super) fn row_of(row: Row) -> f32 {
+    row.to_pixels(px(16.)).into()
 }
 
 /// `round` at the corners that are the window's own and in `area`, and none at the others.

@@ -444,6 +444,8 @@ pub struct Settings {
     pub pinned: PinnedSettings,
     /// How the sidebar's drives are laid out.
     pub drive_tiles: DriveTileSettings,
+    /// How much higher or lower some rows are than the theme has them.
+    pub row_heights: RowHeights,
     /// Copying and deleting.
     pub file_ops: FileOpSettings,
     /// Deleting for good.
@@ -947,6 +949,73 @@ pub struct PinnedSettings {
     pub tiles: bool,
 }
 
+/// How much higher or lower some rows are than the theme has them ([issue
+/// 235](https://github.com/shadijhade/glint/issues/235)). None is by default.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct RowHeights {
+    /// The files' in the list.
+    pub files: Steps,
+    /// The places' in the sidebar.
+    pub places: Steps,
+    /// The tabs'.
+    pub tabs: Steps,
+}
+
+impl RowHeights {
+    /// All as the theme has them.
+    pub const USUAL: Self = Self {
+        files: Steps::NONE,
+        places: Steps::NONE,
+        tabs: Steps::NONE,
+    };
+}
+
+/// So many steps up, or down below zero: 2 pixels each at the usual text size. More or fewer than there can be, which only an
+/// edited file has, are the most or the fewest.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(from = "i64", into = "i8")]
+pub struct Steps(i8);
+
+impl Steps {
+    /// Neither up nor down.
+    pub const NONE: Self = Self(0);
+    /// The fewest there can be.
+    pub const LEAST: i8 = -4;
+    /// The most there can be.
+    pub const MOST: i8 = 16;
+
+    /// `steps`, as far as they can go.
+    #[must_use]
+    pub fn new(steps: i8) -> Self {
+        Self(steps.clamp(Self::LEAST, Self::MOST))
+    }
+
+    /// How many there are.
+    #[must_use]
+    pub const fn get(self) -> i8 {
+        self.0
+    }
+
+    /// How far they go, in rems.
+    #[must_use]
+    pub fn rems(self) -> f32 {
+        f32::from(self.0) / 8.
+    }
+}
+
+impl From<i64> for Steps {
+    fn from(steps: i64) -> Self {
+        let steps = steps.clamp(Self::LEAST.into(), Self::MOST.into());
+        Self::new(i8::try_from(steps).unwrap_or_default())
+    }
+}
+
+impl From<Steps> for i8 {
+    fn from(steps: Steps) -> Self {
+        steps.0
+    }
+}
+
 /// Which of the sidebar's sections of drives are tiles, two to a line, as [`SidebarSettings::sidebar_tiles`] says of Quick
 /// access. Neither is by default.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -1217,6 +1286,7 @@ impl Default for Settings {
             windows_icons: WindowsIcons::default(),
             pinned: PinnedSettings::default(),
             drive_tiles: DriveTileSettings::default(),
+            row_heights: RowHeights::default(),
             transfers: TransferSettings::default(),
             file_ops: FileOpSettings {
                 copy_queue: false,
@@ -1340,6 +1410,9 @@ impl Settings {
             self.pinned.tiles,
             self.drive_tiles.this_pc,
             self.drive_tiles.network,
+            is_chosen(&self.row_heights.files),
+            is_chosen(&self.row_heights.places),
+            is_chosen(&self.row_heights.tabs),
             is_chosen(&self.custom_commands),
             is_chosen(&self.menu_rows),
             is_chosen(&self.shortcuts),
@@ -1570,6 +1643,9 @@ impl Serialize for Settings {
         write_chosen(&mut out, "pinnedTiles", &self.pinned.tiles)?;
         write_chosen(&mut out, "thisPcTiles", &self.drive_tiles.this_pc)?;
         write_chosen(&mut out, "networkTiles", &self.drive_tiles.network)?;
+        write_chosen(&mut out, "fileRowHeight", &self.row_heights.files)?;
+        write_chosen(&mut out, "placeRowHeight", &self.row_heights.places)?;
+        write_chosen(&mut out, "tabRowHeight", &self.row_heights.tabs)?;
         out.serialize_field("quickRenames", &self.quick_renames)?;
         out.serialize_field("quickFolders", &self.quick_folders)?;
         out.serialize_field("windowsPreviewers", &self.preview.windows_previewers)?;
@@ -1785,6 +1861,9 @@ lenient_deserialize!(Settings {
     "pinnedTiles" => pinned.tiles,
     "thisPcTiles" => drive_tiles.this_pc,
     "networkTiles" => drive_tiles.network,
+    "fileRowHeight" => row_heights.files,
+    "placeRowHeight" => row_heights.places,
+    "tabRowHeight" => row_heights.tabs,
     "quickRenames" => quick_renames,
     "quickFolders" => quick_folders,
     "windowsPreviewers" => preview.windows_previewers,

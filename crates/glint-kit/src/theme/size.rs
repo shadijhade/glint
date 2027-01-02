@@ -1,6 +1,7 @@
 //! Text sizes and corner radii. The text sizes are rems, so the text-size setting scales them (a rem is 14, 16 or 18
 //! pixels, 16 by default). A radius is in pixels, times how round the person has corners ([`Radius`]).
 
+use glint_model::store::RowHeights;
 use glint_model::style::{Corners, Density, Rounds, Rows, Style};
 use gpui_kit::component::button::ButtonRounded;
 use gpui_kit::{AbsoluteLength, Length, Pixels, Rems, px, rems};
@@ -54,11 +55,12 @@ thread_local! {
             corners: [Corners::Soft; 6],
             density: Density::Regular,
             rows: Rows::Plain,
+            heights: RowHeights::USUAL,
         })
     };
 }
 
-/// What the sizes of things are worked out from, as a style says it.
+/// What the sizes of things are worked out from, as a style says it and the person has it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) struct Sizes {
     /// How round the corners of each [`Thing`] are.
@@ -67,12 +69,17 @@ pub(super) struct Sizes {
     density: Density,
     /// How the files' rows are set apart.
     rows: Rows,
+    /// How much higher or lower than all that the person has some rows.
+    heights: RowHeights,
 }
 
 impl Sizes {
-    /// Those of `style`.
-    pub(super) fn of(style: &Style) -> Self {
-        Self::new(style.corners, style.round, style.density, style.rows)
+    /// Those of `style`, with some rows higher or lower by `heights`.
+    pub(super) fn of(style: &Style, heights: RowHeights) -> Self {
+        Self {
+            heights,
+            ..Self::new(style.corners, style.round, style.density, style.rows)
+        }
     }
 
     /// Corners as round as `corners` says, but for the things that `own` says more of, and rows with as much air as
@@ -84,6 +91,7 @@ impl Sizes {
             corners: own.map(|own| own.unwrap_or(corners)),
             density,
             rows,
+            heights: RowHeights::USUAL,
         }
     }
 
@@ -121,30 +129,62 @@ pub fn window_corners() -> Corners {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Row {
     usual: f32,
-    /// Whether a file is in it, which can be on a card of its own.
-    file: bool,
+    of: Holds,
+}
+
+/// What is in a row.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Holds {
+    /// A file, which can be on a card of its own.
+    File,
+    Tab,
+    /// A place in the sidebar.
+    Place,
 }
 
 impl Row {
-    /// A row that is `usual` rems high.
+    /// The row of a place in the sidebar, `usual` rems high. In the sidebar itself it is as high as its words ([`row_pad`]).
     #[must_use]
-    pub const fn of(usual: f32) -> Self {
-        Self { usual, file: false }
+    pub const fn of_place(usual: f32) -> Self {
+        Self {
+            usual,
+            of: Holds::Place,
+        }
     }
 
     /// The row of a file, `usual` rems high, and higher by the gap to the next where each is on a card of its own.
     #[must_use]
     pub const fn of_file(usual: f32) -> Self {
-        Self { usual, file: true }
+        Self { usual, of: Holds::File }
+    }
+
+    /// The row of a tab, `usual` rems high.
+    #[must_use]
+    pub const fn of_tab(usual: f32) -> Self {
+        Self { usual, of: Holds::Tab }
     }
 
     /// The height now.
     #[must_use]
     pub fn now(self) -> Rems {
         const GAP: f32 = 0.25;
-        let Sizes { density, rows, .. } = SIZES.get();
-        let gap = if self.file && rows == Rows::Cards { GAP } else { 0. };
-        rems(density.row(self.usual) + gap)
+        /// The lowest that a person can make one: a line of text has room in it.
+        const LEAST: f32 = 1.375;
+        let Sizes {
+            density, rows, heights, ..
+        } = SIZES.get();
+        let gap = if self.of == Holds::File && rows == Rows::Cards {
+            GAP
+        } else {
+            0.
+        };
+        let more = match self.of {
+            Holds::File => heights.files,
+            Holds::Tab => heights.tabs,
+            Holds::Place => heights.places,
+        };
+        let usual = density.row(self.usual);
+        rems((usual + more.rems()).max(usual.min(LEAST)) + gap)
     }
 
     /// The height now in pixels, where a rem is `rem`.
@@ -169,11 +209,12 @@ impl Mul<f32> for Row {
     }
 }
 
-/// The air above and under a row that is as high as its words, where Glint's own is `usual`: with it the row is as much
-/// higher or lower as one that has a height ([`Row`]).
+/// The air above and under a place's row in the sidebar, which is as high as its words, where Glint's own is `usual`: with it
+/// the row is as much higher or lower as one that has a height ([`Row`]).
 #[must_use]
 pub fn row_pad(usual: Rems) -> Rems {
-    rems(SIZES.get().density.row(usual.0 * 2.) / 2.)
+    let Sizes { density, heights, .. } = SIZES.get();
+    rems((density.row(usual.0 * 2.) + heights.places.rems()).max(0.) / 2.)
 }
 
 /// How round something is as Glint has it. It turns into pixels where it is used, by how round the person has corners.
@@ -253,6 +294,7 @@ impl Div<f32> for Radius {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use glint_model::store::Steps;
 
     /// Draws corners as round as `corners` says, but for those `own` says more of.
     fn put(corners: Corners, own: Rounds) -> Sizes {
@@ -286,12 +328,44 @@ mod tests {
         put(Corners::Soft, Rounds::default());
     }
 
+    /// [#235](https://github.com/shadijhade/glint/issues/235)
+    #[test]
+    fn each_kind_of_row_is_as_high_as_the_person_has_it_and_never_too_low_for_its_words() {
+        let heights = |files, places, tabs| RowHeights {
+            files: Steps::new(files),
+            places: Steps::new(places),
+            tabs: Steps::new(tabs),
+        };
+        let now = |density, heights| {
+            let style = Style {
+                density,
+                ..Style::default()
+            };
+            let before = Sizes::of(&style, heights).put();
+            let now = (
+                Row::of_file(2.).now().0,
+                row_pad(rems(0.25)).0,
+                Row::of_tab(1.875).now().0,
+                Row::of_place(2.).now().0,
+            );
+            before.put();
+            now
+        };
+        assert_eq!(now(Density::Regular, RowHeights::USUAL), (2., 0.25, 1.875, 2.));
+        assert_eq!(now(Density::Regular, heights(4, 2, -2)), (2.5, 0.375, 1.625, 2.25));
+        assert_eq!(now(Density::Roomy, heights(-1, 0, 16)), (2.25, 0.4375, 4.25, 2.375));
+        assert_eq!(now(Density::Compact, heights(-4, -4, -4)), (1.375, 0., 1.375, 1.375));
+    }
+
     #[test]
     fn sizes_that_are_put_on_give_the_ones_from_before() {
         let before = put(Corners::Full, Rounds::default());
         let roomy = Sizes::new(Corners::Square, Rounds::default(), Density::Roomy, Rows::Cards);
         let full = roomy.put();
-        assert_eq!((Row::of(2.).now(), Row::of_file(2.).now()), (rems(2.375), rems(2.625)));
+        assert_eq!(
+            (Row::of_tab(2.).now(), Row::of_file(2.).now()),
+            (rems(2.375), rems(2.625))
+        );
         assert_eq!(full.put(), roomy);
         assert_eq!((RADIUS.now(), Row::of_file(2.).now()), (px(12.), rems(2.)));
         before.put();

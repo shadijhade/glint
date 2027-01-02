@@ -11939,6 +11939,7 @@ msgid "Puts everything in Settings back to its default"
 msgstr "Ayarlardaki her şeyi varsayılana döndürür"
 
 #: crates/glint-ui/src/about.rs
+#: crates/glint-views/src/components/settings/row_heights.rs
 #: crates/glint-views/src/components/settings/text.rs
 #: crates/glint-views/src/components/settings/wallpaper.rs
 #: crates/glint-views/src/components/sidebar/edit.rs
@@ -22089,6 +22090,21 @@ msgid "Row height"
 msgstr "Satır yüksekliği"
 
 #: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/settings/row_heights.rs
+msgid "Height of the files' rows"
+msgstr "Dosya satırlarının yüksekliği"
+
+#: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/settings/row_heights.rs
+msgid "Height of the sidebar's rows"
+msgstr "Kenar çubuğu satırlarının yüksekliği"
+
+#: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/settings/row_heights.rs
+msgid "Height of the tabs"
+msgstr "Sekmelerin yüksekliği"
+
+#: crates/glint-views/src/components/settings/pages.rs
 #: crates/glint-views/src/components/style/knobs.rs
 msgid "Corners of the window's parts"
 msgstr "Pencere bölümlerinin köşeleri"
@@ -22486,6 +22502,24 @@ msgid ""
 msgstr ""
 "Eklentiler, sağ tıklama menülerine ve komut paletine komut ekler. Mağazadan "
 "alın ya da kendiniz oluşturun."
+
+#: crates/glint-views/src/components/settings/row_heights.rs
+#: crates/glint-views/src/components/style/stick.rs
+msgid "{n} px"
+msgstr "{n} px"
+
+#: crates/glint-views/src/components/settings/row_heights.rs
+msgid ""
+"In the list. This adds to Row height above, and stays when you choose "
+"another theme"
+msgstr ""
+"Listede. Yukarıdaki satır yüksekliğine eklenir ve başka bir tema seçince de "
+"kalır"
+
+#. over three sliders that make the rows of files, the sidebar's places and the tabs higher or lower.
+#: crates/glint-views/src/components/settings/row_heights.rs
+msgid "Row heights in detail"
+msgstr "Ayrıntılı satır yükseklikleri"
 
 #: crates/glint-views/src/components/settings/shortcut.rs
 msgid ""
@@ -24606,10 +24640,6 @@ msgstr "Alt alta eşit aralıklar"
 #: crates/glint-views/src/components/style/stick/window.rs
 msgid "Drag the sticker"
 msgstr "Çıkartmayı sürükle"
-
-#: crates/glint-views/src/components/style/stick.rs
-msgid "{n} px"
-msgstr "{n} px"
 
 #: crates/glint-views/src/components/style/stick.rs
 msgid "Color of the sticker"

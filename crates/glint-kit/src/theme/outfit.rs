@@ -54,7 +54,7 @@ impl Outfit {
         let colors = Colors::new(dress, None, false);
         let Families { text, code } = families(&looks, cx);
         let rem = pixels_of(looks.font_size);
-        let sizes = size::Sizes::of(&worn);
+        let sizes = size::Sizes::of(&worn, looks.row_heights);
         let mut globals = Globals::default();
         // The kit's theme reads how round corners are.
         let on = sizes.put();

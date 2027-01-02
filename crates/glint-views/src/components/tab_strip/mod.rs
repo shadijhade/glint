@@ -43,7 +43,7 @@ use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
 /// A tab's height: 30 px at the usual size, as a place's row under it.
-const TAB_HEIGHT: theme::size::Row = theme::size::Row::of(1.875);
+const TAB_HEIGHT: theme::size::Row = theme::size::Row::of_tab(1.875);
 /// The height of the line over a list, that says whose it is (28 px).
 const HEADER_HEIGHT: Rems = rems(1.75);
 /// How wide a tab in a row is while there is room, and the least it is made before the row scrolls.

@@ -11959,6 +11959,7 @@ msgid "Puts everything in Settings back to its default"
 msgstr "Restaura os valores padrão de tudo nas configurações"
 
 #: crates/glint-ui/src/about.rs
+#: crates/glint-views/src/components/settings/row_heights.rs
 #: crates/glint-views/src/components/settings/text.rs
 #: crates/glint-views/src/components/settings/wallpaper.rs
 #: crates/glint-views/src/components/sidebar/edit.rs
@@ -22116,6 +22117,21 @@ msgid "Row height"
 msgstr "Altura das linhas"
 
 #: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/settings/row_heights.rs
+msgid "Height of the files' rows"
+msgstr "Altura das linhas de arquivos"
+
+#: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/settings/row_heights.rs
+msgid "Height of the sidebar's rows"
+msgstr "Altura das linhas da barra lateral"
+
+#: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/settings/row_heights.rs
+msgid "Height of the tabs"
+msgstr "Altura das guias"
+
+#: crates/glint-views/src/components/settings/pages.rs
 #: crates/glint-views/src/components/style/knobs.rs
 msgid "Corners of the window's parts"
 msgstr "Cantos das partes da janela"
@@ -22513,6 +22529,23 @@ msgid ""
 msgstr ""
 "Os plugins adicionam comandos aos menus do botão direito e à paleta de "
 "comandos. Obtenha-os na loja ou crie os seus."
+
+#: crates/glint-views/src/components/settings/row_heights.rs
+#: crates/glint-views/src/components/style/stick.rs
+msgid "{n} px"
+msgstr "{n} px"
+
+#: crates/glint-views/src/components/settings/row_heights.rs
+msgid ""
+"In the list. This adds to Row height above, and stays when you choose "
+"another theme"
+msgstr ""
+"Na lista. Soma-se à altura das linhas acima e continua ao escolher outro tema"
+
+#. over three sliders that make the rows of files, the sidebar's places and the tabs higher or lower.
+#: crates/glint-views/src/components/settings/row_heights.rs
+msgid "Row heights in detail"
+msgstr "Alturas das linhas em detalhe"
 
 #: crates/glint-views/src/components/settings/shortcut.rs
 msgid ""
@@ -24643,10 +24676,6 @@ msgstr "O mesmo espaço de cima a baixo"
 #: crates/glint-views/src/components/style/stick/window.rs
 msgid "Drag the sticker"
 msgstr "Arrastar o adesivo"
-
-#: crates/glint-views/src/components/style/stick.rs
-msgid "{n} px"
-msgstr "{n} px"
 
 #: crates/glint-views/src/components/style/stick.rs
 msgid "Color of the sticker"
