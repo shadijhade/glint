@@ -1,7 +1,7 @@
 //! The files that a plugin has. It gets those that the person chose, and asks Glint for what is in them.
 
 use super::fault::{Done, Fault};
-use super::now::{self, ask, ask_with, begin, even_so};
+use super::now::{self, ask, ask_with, begin, even_so, to_its_end};
 use super::picture::Picture;
 use super::run;
 use super::sides;
@@ -985,7 +985,7 @@ impl Writing {
         now::check()?;
         // From here on it is there, though somebody stops the function now.
         let finish = json!({ "file": self.file.take() });
-        let item = even_so(async move {
+        let item = to_its_end(async move {
             let item = ask("fs.finish", finish.clone()).await;
             if item.is_err() {
                 let _ = ask("fs.drop", finish).await;

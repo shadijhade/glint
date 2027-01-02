@@ -182,12 +182,22 @@ impl Picture {
     ///
     /// When Glint can't read it.
     pub async fn size(&self) -> Done<(f64, f64)> {
+        Ok(self.size_with_pages().await?.0)
+    }
+
+    /// The same, and how many pictures its file has: the pages of a TIFF, or what a GIF that moves shows one after another.
+    ///
+    /// # Errors
+    ///
+    /// When Glint can't read it.
+    pub async fn size_with_pages(&self) -> Done<((f64, f64), f64)> {
         let (picture, bytes) = self.packed();
         let size = begin("picture.size", json!({ "picture": picture }), bytes)
             .await?
             .answer;
-        let along = |key: &str| size.get(key).and_then(Json::as_f64).unwrap_or(0.0);
-        Ok((along("width"), along("height")))
+        let number = |key: &str| size.get(key).and_then(Json::as_f64);
+        let along = |key: &str| number(key).unwrap_or(0.0);
+        Ok(((along("width"), along("height")), number("pages").unwrap_or(1.0)))
     }
 
     /// Its pixels.

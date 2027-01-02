@@ -268,6 +268,20 @@ pub fn even_so<T>(work: impl Future<Output = T> + 'static) -> Within<T> {
     within(Call { signal: None, ..call }, work)
 }
 
+/// The same for what is on its way already, such as a file to its place: the call waits a while for it when it is stopped, as
+/// whoever goes on later has to know what came of it.
+pub async fn to_its_end<T>(work: impl Future<Output = T> + 'static) -> T {
+    let known = run::Later::new();
+    if let Some(call) = call() {
+        let mut waits = call.tidies.borrow_mut();
+        waits.retain(|other| !other.is_there());
+        waits.push(known.clone());
+    }
+    let end = even_so(work).await;
+    known.give(());
+    end
+}
+
 /// The same for what has to be put right after something. It has a while for that, and the call waits for it.
 pub async fn tidy<T: 'static>(work: impl Future<Output = T> + 'static) -> T {
     let call = call().map(|call| (*call).clone()).unwrap_or_default();
@@ -410,6 +424,33 @@ mod tests {
             [Fault::broken("it broke"), Fault::said("Nothing there")]
         );
         assert_eq!((owner.get(), call().is_none()), (Some(5), true));
+    }
+
+    #[test]
+    fn what_is_on_its_way_goes_to_its_end_after_a_stop_and_is_known_to_its_call() {
+        run::stand_still(0.0);
+        let stop = Stop::new();
+        let call = Call {
+            signal: Some(stop.clone()),
+            ..Call::default()
+        };
+        let waits = Rc::clone(&call.tidies);
+        let came = Rc::new(Cell::new(None));
+        let sets = Rc::clone(&came);
+        run::spawn(within(call, async move {
+            let end = to_its_end(async {
+                run::sleep(5.0).await;
+                signal().is_none()
+            });
+            sets.set(Some((end.await, check())).map(|(is_even_so, checked)| (is_even_so, checked.is_err())));
+        }));
+        run::until_idle();
+        stop.stop();
+        run::until_idle();
+        let is_known = || waits.borrow().iter().all(run::Later::is_there);
+        assert_eq!((came.get(), is_known()), (None, false));
+        run::pass(6.0);
+        assert_eq!((came.get(), is_known()), (Some((true, true)), true));
     }
 
     #[test]

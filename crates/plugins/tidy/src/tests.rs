@@ -35,7 +35,7 @@ fn each_walk_goes_as_it_went_with_the_script() {
     let wrong = walks::wrong(WALKS, |walk| {
         let walk = Walk::begin(plugin(), &may(), walk, bytes_of);
         // An agent looks at a picture.
-        walk.window.around.files.borrow_mut().encodes = Some(|_| b"\xff\xd8\xff".to_vec());
+        walk.window.around.files.borrow_mut().encodes = Some(|_, _| b"\xff\xd8\xff".to_vec());
         walk
     });
     assert!(wrong.is_empty(), "{} are wrong:\n{}", wrong.len(), wrong.join("\n\n"));

@@ -26,7 +26,7 @@ fn may() -> Json {
 
 /// What Glint would write of a picture, as the script was given it: a JPEG or a PNG of the right size. How long it is goes by its
 /// pixels and its quality.
-fn encoded(picture: &Json) -> Vec<u8> {
+fn encoded(picture: &Json, _: &[u8]) -> Vec<u8> {
     let side = |key: &str| u32::try_from(picture[key].as_u64().unwrap_or(0)).expect("a side");
     let (width, height) = (side("width"), side("height"));
     let steps = Some(&picture["steps"]).filter(|steps| !steps.is_null());

@@ -60,6 +60,8 @@ pub struct File {
     pub length: Option<u64>,
     /// How large the picture is that it is, if it is one.
     pub size: Option<(u32, u32)>,
+    /// How many pictures there are in it, if that is more than one.
+    pub pages: Option<u32>,
     /// The pixels of that picture. Without them it is grey.
     pub pixels: Option<Pixels>,
     /// When it was changed, in milliseconds since 1970.
@@ -183,8 +185,8 @@ pub(super) type Answer = Result<(Json, Vec<u8>), Failure>;
 pub type Draws = fn(&str, u32, u32) -> Vec<u8>;
 
 /// What makes the file that is written of a picture, which is said as Glint hears it: with its steps, its size after them, and
-/// `as` what it is written.
-pub type Encodes = fn(&Json) -> Vec<u8>;
+/// `as` what it is written. Beside that are the bytes that it is made of.
+pub type Encodes = fn(&Json, &[u8]) -> Vec<u8>;
 
 /// All files that there are, by their paths.
 pub struct Files {
@@ -809,7 +811,13 @@ impl Files {
         let (width, height) = self.size_of(picture, bytes)?;
         let size = json!({ "width": width, "height": height });
         Ok(match what {
-            "size" => (size, Vec::new()),
+            "size" => {
+                let own = picture["file"]
+                    .as_str()
+                    .and_then(|path| self.items.get(&path.to_lowercase()));
+                let pages = own.and_then(|(_, file)| file.pages).unwrap_or(1);
+                (json!({ "width": width, "height": height, "pages": pages }), Vec::new())
+            }
             "pixels" => {
                 assert!(width * height <= MOST_PIXELS, "Glint gives no more pixels at once");
                 (size, self.pixels_of(picture, bytes, (width, height)))
@@ -825,7 +833,7 @@ impl Files {
                 let written = Json::Object(written);
                 let mark: &[u8] = if format == "png" { b"\x89PNG" } else { b"\xff\xd8\xff" };
                 let plainly = || [mark, written.to_string().as_bytes()].concat();
-                let file = self.encodes.map_or_else(plainly, |encodes| encodes(&written));
+                let file = self.encodes.map_or_else(plainly, |encodes| encodes(&written, bytes));
                 (json!({ "size": file.len(), "rest": null }), file)
             }
             _ => panic!("there is no `picture.{what}`"),
@@ -968,6 +976,11 @@ fn size_in(bytes: &[u8]) -> Option<(u32, u32)> {
     if bytes.starts_with(b"\x89PNG") {
         let side = |at: usize| Some(u32::from_be_bytes(bytes.get(at..at + 4)?.try_into().ok()?));
         return side(16).zip(side(20));
+    }
+    // One that the plugin has written, where a test writes them as texts that say what they are made of.
+    if let Ok(made) = serde_json::from_slice::<Json>(bytes) {
+        let side = |key: &str| made[key].as_u64().and_then(|side| u32::try_from(side).ok());
+        return side("width").zip(side("height"));
     }
     let text = std::str::from_utf8(bytes).ok()?;
     let (_, view) = text.split_once("viewBox=\"")?;
