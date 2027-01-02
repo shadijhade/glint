@@ -11,7 +11,7 @@ pub mod words;
 
 pub use agents::{Agents, At, STOPPED, Uses, Wished};
 pub use around::{Answers as Talks, Asked, Others, Played, Programs, Replied, Started};
-pub use files::{Draws, Encodes, File, Files, Pixels};
+pub use files::{Draws, Encodes, File, Files, Paints, Pixels};
 pub use window::{Around, List, Looks, Page, Plain, Window, keeps};
 
 use super::fault::Fault;
@@ -36,6 +36,15 @@ pub type Answers = Box<dyn FnMut(&str, &Json, &[u8]) -> Option<Result<(Json, Vec
 
 /// How long a test waits for what the plugin does on other threads.
 const LONGEST: Duration = Duration::from_secs(120);
+
+/// What the plugin gets no answer to for now.
+struct Holds {
+    method: String,
+    /// How often it still gets one.
+    left: usize,
+    /// What it has asked since: the number, the rest of it, and the bytes that came with it.
+    held: Vec<(u64, Json, Arc<[u8]>)>,
+}
 
 /// Glint, as the plugin sees it.
 pub struct Glint {
@@ -71,6 +80,8 @@ pub struct Glint {
     held: RefCell<HashMap<u64, Held>>,
     /// How much has to be done for the person to stop it. See [`Glint::stops_at`].
     stops_at: Cell<Option<f64>>,
+    /// See [`Glint::holds_back`].
+    holds: RefCell<Option<Holds>>,
     /// Is told when another thread has done something for the plugin.
     rung: mpsc::Receiver<()>,
 }
@@ -118,6 +129,7 @@ impl Glint {
             agents: Rc::default(),
             held: RefCell::default(),
             stops_at: Cell::new(None),
+            holds: RefCell::default(),
             rung,
         });
         let mut start = json!({
@@ -291,6 +303,27 @@ impl Glint {
         self.stops_at.set(Some(done));
     }
 
+    /// From the `from`th time on that the plugin asks for `method`, it gets no answer until [`Self::lets_go`]: so a test sees
+    /// what there is halfway.
+    pub fn holds_back(&self, method: &str, from: usize) {
+        *self.holds.borrow_mut() = Some(Holds {
+            method: method.to_owned(),
+            left: from.saturating_sub(1),
+            held: Vec::new(),
+        });
+    }
+
+    /// Gives the plugin the answers that were held back.
+    pub fn lets_go(&self) {
+        let holds = self.holds.take();
+        if let Some(Holds { method, held, .. }) = holds {
+            for (id, params, bytes) in held {
+                self.answers_to(id, &method, params, &bytes);
+            }
+        }
+        self.settle();
+    }
+
     /// So much is `done` of what goes on on a page.
     fn goes(&self, page: u64, done: f64) {
         if self.stops_at.get().is_none_or(|stops| done < stops) {
@@ -442,7 +475,7 @@ impl Glint {
 
     fn takes(&self, Message { said, bytes, .. }: Message) {
         match said.read() {
-            Said::Call { id, method, params } => self.asked_for(id, &method, params, &bytes),
+            Said::Call { id, method, params } => self.asked_for(id, &method, params, bytes),
             Said::Tell { method, params } if method == "show" => self.shows(&params, bytes),
             Said::Tell { method, params } => {
                 let goes =
@@ -461,12 +494,22 @@ impl Glint {
         }
     }
 
-    fn asked_for(&self, id: u64, method: &str, params: Json, bytes: &[u8]) {
+    fn asked_for(&self, id: u64, method: &str, params: Json, bytes: Arc<[u8]>) {
         // Glint has to understand it, whatever a test says to it.
         if let Err(why) = glint_model::plugins::ask::Ask::read(method, params.clone()) {
             panic!("Glint can't read what is asked for with `{method}`: {why}\n{params}");
         }
         self.asked.borrow_mut().push((method.to_owned(), params.clone()));
+        if let Some(holds) = self.holds.borrow_mut().as_mut().filter(|holds| holds.method == method) {
+            if holds.left == 0 {
+                return holds.held.push((id, params, bytes));
+            }
+            holds.left -= 1;
+        }
+        self.answers_to(id, method, params, &bytes);
+    }
+
+    fn answers_to(&self, id: u64, method: &str, params: Json, bytes: &[u8]) {
         // What is for a call ends with that, and isn't begun for one that is over.
         if params["for"].as_u64().is_some_and(|call| !self.is_under_way(call)) {
             let answer = Err(Failure::Cancelled);

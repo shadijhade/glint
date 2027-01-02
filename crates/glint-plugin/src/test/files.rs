@@ -50,6 +50,9 @@ const READ: [&str; 9] = [
 /// The pixels of a picture that is so wide and so high: four bytes each.
 pub type Pixels = fn(u32, u32) -> Vec<u8>;
 
+/// The same of the picture with a number, for a test that has many.
+pub type Paints = fn(i32, u32, u32) -> Vec<u8>;
+
 /// A file on the PC.
 #[expect(clippy::struct_excessive_bools, reason = "each is one thing that Windows says of it")]
 #[derive(Debug, Clone, Default)]
@@ -64,6 +67,8 @@ pub struct File {
     pub pages: Option<u32>,
     /// The pixels of that picture. Without them it is grey.
     pub pixels: Option<Pixels>,
+    /// What gives these for its number, where it has one.
+    paints: Option<(Paints, i32)>,
     /// When it was changed, in milliseconds since 1970.
     pub modified: Option<u64>,
     /// Whether it leads elsewhere.
@@ -248,20 +253,34 @@ impl Files {
         self.may.iter().any(|entry| entry[right] == true)
     }
 
-    /// Puts a `file` at `path`, in a folder that is there then.
+    /// Puts a `file` at `path`, in a folder that is there then: a new one was changed when the file was.
     pub fn add(&mut self, path: &str, file: impl Into<File>) {
         let mut file = file.into();
         let path = plain(path);
         if let Some(folder) = folder_of(&path).map(str::to_owned)
             && !self.items.contains_key(&folder.to_lowercase())
         {
-            self.add(&folder, File::folder());
+            let modified = file.modified;
+            self.add(
+                &folder,
+                File {
+                    modified,
+                    ..File::folder()
+                },
+            );
         }
         self.last += 1;
         if file.id == 0 {
             file.id = self.last;
         }
         self.items.insert(path.to_lowercase(), (path, file));
+    }
+
+    /// The picture at `path` shows from now on what `paints` gives for this `number`.
+    pub fn paint(&mut self, path: &str, paints: Paints, number: i32) {
+        if let Some((_, file)) = self.items.get_mut(&plain(path).to_lowercase()) {
+            file.paints = Some((paints, number));
+        }
     }
 
     /// Another name of the file at `path`.
@@ -909,6 +928,9 @@ impl Files {
         let file = picture["file"]
             .as_str()
             .and_then(|path| self.items.get(&path.to_lowercase()));
+        if let Some((paints, number)) = file.and_then(|(_, file)| file.paints) {
+            return paints(number, width, height);
+        }
         let own = file.and_then(|(_, file)| file.pixels);
         if let Some(draws) = self.drawn.filter(|_| file.is_none()) {
             let text = String::from_utf8_lossy(part_of(picture, bytes));

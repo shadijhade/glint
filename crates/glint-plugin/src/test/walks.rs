@@ -126,7 +126,8 @@ impl Calls {
     }
 }
 
-/// Does what the person did on the `page`, and gives the number of the call: `["press", "Cut"]`, `["fill", "to", 20]`.
+/// Does what the person did on the `page`, and gives the number of the call: `["press", "Cut"]`, `["fill", "to", 20]`,
+/// `["tick", [0, 2]]`, which is in the first list that can be ticked unless another one is named behind that.
 ///
 /// # Panics
 ///
@@ -135,14 +136,18 @@ pub fn goes(window: &Window, page: &Page, does: &Json) -> u64 {
     let text = |at: usize| does[at].as_str().unwrap_or_default();
     let row = |at: usize| usize::try_from(does[at].as_u64().unwrap_or(0)).unwrap_or(0);
     let rows = || -> Vec<usize> { serde_json::from_value(does[1].clone()).unwrap_or_default() };
-    // The first list with which the person can do this, and what it says of that.
+    // The first list with which the person can do this, or the one that is named, and what it says of that.
     let list = |can: &str| {
         let blocks = page.blocks();
-        let found = blocks.iter().find_map(|block| {
-            let kinds = ["table", "tiles"].map(|kind| &block[kind][can]);
-            let way = kinds.into_iter().find(|way| !way.is_null())?;
-            Some((block["id"].as_str().unwrap_or_default().to_owned(), way.clone()))
-        });
+        let named = does[2].as_str().filter(|_| can == "pick");
+        let found = blocks
+            .iter()
+            .filter(|block| named.is_none_or(|id| block["id"] == id))
+            .find_map(|block| {
+                let kinds = ["table", "tiles"].map(|kind| &block[kind][can]);
+                let way = kinds.into_iter().find(|way| !way.is_null())?;
+                Some((block["id"].as_str().unwrap_or_default().to_owned(), way.clone()))
+            });
         found.unwrap_or_else(|| panic!("there is nothing to {can} on the page"))
     };
     match text(0) {
@@ -265,14 +270,20 @@ pub struct Walk {
 
 impl Walk {
     /// At the beginning of a `walk`, in a window of its "language" on a PC with its "files". Each of these was written down as
-    /// something that `bytes` can read, and folders as nothing. The plugin has "stored" something before, and the person has
-    /// "picked" folders for it and will pick others in "picks". If there is a "now", it is always that moment.
+    /// something that `bytes` can read, and folders as nothing or with "isFolder". One that is the "sameAs" another is a second
+    /// name of that. The plugin has "stored" something before, and the person has "picked" folders for it and will pick others
+    /// in "picks". If there is a "now", it is always that moment.
     pub fn begin(plugin: Plugin, may: &Json, walk: &Json, bytes: impl Fn(&Json) -> Vec<u8>) -> Self {
         let language = walk["language"].as_str().unwrap_or("en");
         let about = json!({ "language": language, "isRightToLeft": matches!(language, "ar" | "he") });
         let window = Window::open(plugin, may, about);
         for (path, about) in walk["files"].as_object().into_iter().flatten() {
-            let mut file = if about.is_null() {
+            let path = path.trim_end_matches('\\');
+            if let Some(other) = about["sameAs"].as_str() {
+                window.around.files.borrow_mut().link(other, path);
+                continue;
+            }
+            let mut file = if about.is_null() || about["isFolder"] == true {
                 File::folder()
             } else {
                 File::of_bytes(bytes(about))
@@ -283,7 +294,10 @@ impl Walk {
             file.is_link = about["isLink"] == true;
             let side = |key: &str| about[key].as_u64().and_then(|side| u32::try_from(side).ok());
             file.size = side("width").zip(side("height"));
-            window.around.files.borrow_mut().add(path.trim_end_matches('\\'), file);
+            file.pages = side("pages");
+            file.length = about["size"].as_u64();
+            file.fails = about["fails"].as_str().map(str::to_owned);
+            window.around.files.borrow_mut().add(path, file);
         }
         let paths = |key: &str| walk[key].as_array().into_iter().flatten();
         for path in paths("picked").filter_map(Json::as_str) {
