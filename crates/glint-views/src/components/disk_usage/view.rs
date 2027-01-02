@@ -599,7 +599,8 @@ impl DiskUsage {
         })
     }
 
-    /// The top bar: the folder's name and size, the color modes, what the tiles go by, Free up space, and the legend.
+    /// The top bar: the folder's name and size, the color modes, what the tiles go by, Free up space, the legend, and the
+    /// way back to the list.
     fn top_bar(
         &self,
         run: &Run,
@@ -663,6 +664,19 @@ impl DiskUsage {
         }
         bar.children(current.and_then(|shown| Self::update_button(&shown.map, t, cx)))
             .child(self.legend(self.drawn.as_ref().filter(|_| live || run.shown.is_some()), t, cx))
+            .child(
+                Button::new("disk-usage-close")
+                    .ghost()
+                    .xsmall()
+                    .flex_none()
+                    .icon(IconName::X)
+                    .accessibility_label(t!("Back to the file list"))
+                    .tooltip(t!("Back to the file list"))
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        let tab = this.tab(cx);
+                        super::set(cx, tab, false);
+                    })),
+            )
     }
 
     /// The canvas the map is painted on, and whose size the layout follows. `show` is false while something else

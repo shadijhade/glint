@@ -192,7 +192,7 @@ The service only runs once you opt in, with every privilege removed except the t
 
 <img src="../screenshots/disk-usage.webp" alt="The disk usage map of a studio's archive, 437 GB: every folder and file as a block sized by how much space it takes, colored by its kind" width="100%">
 
-**Disk usage** (in the command bar, a folder's right-click menu, or `Ctrl+K`) draws the folder as a squarified treemap, the way WizTree and WinDirStat do: folders nest six levels deep, files are colored by type, and the 20,000 biggest items are drawn, with everything smaller grouped in its folder. Hover for the name, path and size, click a folder to go into it (or a file to go to its folder), `Backspace`, `Ctrl+Backspace` or `Alt+Up` to go back out, `Enter` to open, and right-click for the usual menu.
+**Disk usage** (in the command bar, a folder's right-click menu, or `Ctrl+K`) draws the folder as a squarified treemap, the way WizTree and WinDirStat do: folders nest six levels deep, files are colored by type, and the 20,000 biggest items are drawn, with everything smaller grouped in its folder. Hover for the name, path and size, click a folder to go into it (or a file to go to its folder), `Backspace`, `Ctrl+Backspace` or `Alt+Up` to go back out, `Enter` to open, and right-click for the usual menu. The **×** at the end of its bar brings the list back.
 
 **Type** and **Age** (or `T`) switch the colors between kinds of file and how long ago each changed, from today (hot) to over a year ago (frozen).
 

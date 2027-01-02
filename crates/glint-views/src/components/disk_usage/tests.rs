@@ -554,6 +554,30 @@ fn a_measurement_is_drawn_as_a_map_with_its_legend_and_totals(cx: &mut TestAppCo
     assert_eq!((&*line.text, line.brief, line.tooltip), ("pdu · 1000 B", None, None));
 }
 
+/// [#177](https://github.com/shadijhade/glint/issues/177)
+#[gpui_kit::test]
+fn the_button_at_the_end_of_its_bar_closes_the_map(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    for rtl in [false, true] {
+        let mut env = setup(cx, rtl, Fake::with(vec![data_map(UsageEngine::Pdu)]));
+        env.show_map();
+        let (bar, close) = env.visual.update(|window, cx| {
+            window.render_frame(cx);
+            let at = |id: &'static str| window.find(id).bounds();
+            (at("disk-usage-bar"), at("disk-usage-close"))
+        });
+        let gap = if rtl {
+            close.left() - bar.left()
+        } else {
+            bar.right() - close.right()
+        };
+        assert!(px(0.) <= gap && gap < px(16.), "{rtl}: {close:?} in {bar:?}");
+        env.click("disk-usage-close");
+        assert!(env.run().is_none(), "the tab shows its list");
+    }
+    testing::set_rtl(false);
+}
+
 #[gpui_kit::test]
 fn a_folder_opened_as_its_map_is_timed_to_the_map_not_to_a_list_that_comes_later(cx: &mut TestAppContext) {
     let _guard = testing::lock();
