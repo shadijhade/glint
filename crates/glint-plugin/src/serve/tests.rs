@@ -439,6 +439,40 @@ fn a_press_that_nothing_answers_to_does_nothing_and_neither_does_one_on_a_closed
 }
 
 #[test]
+fn a_page_that_cannot_be_shown_fails_what_has_asked_for_it() {
+    let count = Rc::new(Cell::new(5_001));
+    let has = Rc::clone(&count);
+    let plugin = Plugin::default().place("facts", move |_given: Stay| {
+        let count = Rc::clone(&has);
+        let view: View = Rc::new(move || {
+            let more = does!(
+                [count] || {
+                    count.set(9_999);
+                    Ok(())
+                }
+            );
+            let facts = (0..count.get()).map(|number| (number.to_string(), "x".into()));
+            ui::page(
+                "Facts",
+                vec![ui::facts(facts.collect()), ui::button("More", more).into()],
+            )
+        });
+        async move { Ok(Some(view)) }
+    });
+    let glint = Glint::start(plugin);
+    let why = |call: u64| match glint.answered.borrow().get(&call) {
+        Some(Err(Failure::Broken(why))) => why.clone(),
+        other => panic!("it came to {other:?}"),
+    };
+    let fails = glint.place("facts");
+    assert!(why(fails).contains("5001 facts: there can be 5000"));
+    count.set(2);
+    let opens = glint.place("facts");
+    let press = glint.press_button(opens, "More");
+    assert!(why(press).contains("9999 facts: there can be 5000"));
+}
+
+#[test]
 fn a_place_that_fails_says_why_and_one_that_asks_gets_its_answer() {
     let plugin = Plugin::default()
         .place("fails", |_given: Stay| async move {

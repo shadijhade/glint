@@ -275,6 +275,7 @@ impl Walk {
             };
             file.modified = about["modified"].as_u64();
             file.is_online = about["isOnline"] == true;
+            file.is_hidden = about["isHidden"] == true;
             let side = |key: &str| about[key].as_u64().and_then(|side| u32::try_from(side).ok());
             file.size = side("width").zip(side("height"));
             window.around.files.borrow_mut().add(path.trim_end_matches('\\'), file);

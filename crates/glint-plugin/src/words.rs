@@ -169,7 +169,10 @@ pub fn said(sentence: &str, values: &[(&str, Value)]) -> String {
         }
     };
     let line = sides::filled(&sides::in_order(line), |name, is_code| {
-        let value = values.iter().find(|(own, _)| *own == name);
+        // A name that Rust has for itself, such as `type`, is written as `r#type` there.
+        let value = values
+            .iter()
+            .find(|(own, _)| own.strip_prefix("r#").unwrap_or(own) == name);
         value.map(|(_, value)| value.written(is_code))
     });
     sides::from_its_side(&line)
