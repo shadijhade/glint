@@ -3160,6 +3160,11 @@ msgstr "Ukryte elementy"
 msgid "Preview pane"
 msgstr "Okienko podglądu"
 
+#. a collapsed sidebar is a strip of icons, and is as wide as before while the pointer is on it.
+#: crates/glint-kit/src/actions.rs crates/glint-kit/src/shortcuts/commands.rs
+msgid "Collapse or expand the sidebar"
+msgstr "Zwiń lub rozwiń pasek boczny"
+
 #: crates/glint-kit/src/actions.rs crates/glint-kit/src/shortcuts/commands.rs
 msgid "Hop: letters on everything in sight, type them to jump there"
 msgstr "Skok: litery na widocznych elementach — wpisz je, aby tam przejść"
@@ -17197,6 +17202,15 @@ msgstr "Pokaż tapetę"
 msgid "Next wallpaper"
 msgstr "Następna tapeta"
 
+#. it is a strip of icons then, and as wide as before while the pointer is on it.
+#: crates/glint-views/src/components/palette/commands/groups.rs
+msgid "Collapse the sidebar"
+msgstr "Zwiń pasek boczny"
+
+#: crates/glint-views/src/components/palette/commands/groups.rs
+msgid "Expand the sidebar"
+msgstr "Rozwiń pasek boczny"
+
 #: crates/glint-views/src/components/palette/commands/groups.rs
 #: crates/glint-views/src/components/sidebar/draw.rs
 #: crates/glint-views/src/dialogs/remote.rs
@@ -20440,6 +20454,7 @@ msgstr "Zmiana nazwy"
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/sidebar/interact.rs
 msgid "Expand the sidebar on hover"
 msgstr "Rozwijaj pasek boczny po najechaniu kursorem"
 

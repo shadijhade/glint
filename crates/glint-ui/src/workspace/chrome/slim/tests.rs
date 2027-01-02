@@ -176,6 +176,28 @@ fn the_sidebar_stays_as_it_is_until_a_person_asks_for_this(cx: &mut TestAppConte
     assert_eq!(bounds_of(&mut w.visual, "content").left(), SIDEBAR_START);
 }
 
+/// [#210](https://github.com/shadijhade/glint/issues/210)
+#[gpui_kit::test]
+fn a_key_makes_the_sidebar_a_strip_and_whole_again(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut w = World::usual(cx);
+    w.moves(600., None);
+    testing::press(&mut w.visual, "alt-s");
+    w.rest(Duration::ZERO);
+    assert_eq!((w.wide(), bounds_of(&mut w.visual, "content").left()), (STRIP, STRIP));
+    testing::press(&mut w.visual, "alt-s");
+    w.rest(Duration::ZERO);
+    assert_eq!(w.drawn(), None);
+    assert_eq!(bounds_of(&mut w.visual, "content").left(), SIDEBAR_START);
+    // The keyboard in it doesn't hold it open: that goes on with the files.
+    w.clicks_the_bin();
+    w.moves(600., None);
+    testing::press(&mut w.visual, "alt-s");
+    w.rest(LONG);
+    assert_eq!(w.wide(), STRIP);
+    assert!(w.files_are_keyed());
+}
+
 #[gpui_kit::test]
 fn it_opens_over_the_files_while_the_pointer_is_on_it_and_nothing_of_them_moves(cx: &mut TestAppContext) {
     let _guard = testing::lock();

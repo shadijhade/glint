@@ -3,7 +3,7 @@
 //! Shared rows. Each is listed exactly when it applies and yields what its menu item or button does.
 
 use super::super::commands::{
-    ArchiveTop, Change, Command, FOR_CHOOSING, Inputs, Listing, Run, Selection, actions, rank,
+    ArchiveTop, Change, Command, FOR_CHOOSING, Inputs, Listing, Run, Selection, Sidebar, actions, rank,
 };
 use crate::actions as keys;
 use crate::components::menus::MenuEvent;
@@ -75,6 +75,15 @@ fn choosing(entries: Vec<FileEntry>) -> Inputs {
 /// One file of that name in the folder shown.
 fn named(name: &str) -> Vec<FileEntry> {
     vec![file(HERE, name, 1, 0)]
+}
+
+/// [#210](https://github.com/shadijhade/glint/issues/210)
+#[test]
+fn the_sidebar_is_collapsed_or_expanded_whichever_it_is_not() {
+    let mut inputs = in_folder();
+    assert_eq!(label(&inputs, "sidebar").as_deref(), Some("Collapse the sidebar"));
+    inputs.look.sidebar = Sidebar::Collapsed;
+    assert_eq!(label(&inputs, "sidebar").as_deref(), Some("Expand the sidebar"));
 }
 
 #[test]

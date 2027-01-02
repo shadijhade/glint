@@ -363,6 +363,12 @@ pub static COMMANDS: &[Command] = &[
     ),
     command(
         Group::View,
+        || Box::new(actions::ToggleSidebar),
+        // For translators: a collapsed sidebar is a strip of icons, and is as wide as before while the pointer is on it.
+        english!("Collapse or expand the sidebar"),
+    ),
+    command(
+        Group::View,
         || Box::new(actions::ToggleHidden),
         english!("Hidden items"),
     ),

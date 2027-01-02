@@ -5,7 +5,7 @@ use super::files::{
     custom_commands, goes_elsewhere, inspect_and_clean, keywords, marks, marks_files, share_and_files,
     to_the_other_pane, tools,
 };
-use super::{Change, Closed, Command, Inputs, Kind, Listing, Preview, Run, SEND_TO_FOLDER, WorkspaceDo};
+use super::{Change, Closed, Command, Inputs, Kind, Listing, Preview, Run, SEND_TO_FOLDER, Sidebar, WorkspaceDo};
 use crate::actions;
 use crate::components::keyed::keys_of;
 use crate::components::menus::kinds::{can_rotate, kept_by, on_a_drive};
@@ -1124,6 +1124,15 @@ pub(super) fn app_commands(inputs: &Inputs, push: &mut impl FnMut(bool, Command)
         Command::action("theme-studio", t!("Theme Studio"), I::Paintbrush, || {
             Box::new(actions::OpenStudio)
         }),
+    );
+    let (words, picture) = match inputs.look.sidebar {
+        // For translators: it is a strip of icons then, and as wide as before while the pointer is on it.
+        Sidebar::Expanded => (t!("Collapse the sidebar"), I::PanelLeftClose),
+        Sidebar::Collapsed => (t!("Expand the sidebar"), I::PanelLeftOpen),
+    };
+    push(
+        true,
+        Command::action("sidebar", words, picture, || Box::new(actions::ToggleSidebar)),
     );
     push(
         true,

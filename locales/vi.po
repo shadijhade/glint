@@ -3023,6 +3023,11 @@ msgstr "Mục ẩn"
 msgid "Preview pane"
 msgstr "Ngăn xem trước"
 
+#. a collapsed sidebar is a strip of icons, and is as wide as before while the pointer is on it.
+#: crates/glint-kit/src/actions.rs crates/glint-kit/src/shortcuts/commands.rs
+msgid "Collapse or expand the sidebar"
+msgstr "Thu gọn hoặc mở rộng thanh bên"
+
 #: crates/glint-kit/src/actions.rs crates/glint-kit/src/shortcuts/commands.rs
 msgid "Hop: letters on everything in sight, type them to jump there"
 msgstr ""
@@ -16859,6 +16864,15 @@ msgstr "Hiện hình nền"
 msgid "Next wallpaper"
 msgstr "Hình nền tiếp theo"
 
+#. it is a strip of icons then, and as wide as before while the pointer is on it.
+#: crates/glint-views/src/components/palette/commands/groups.rs
+msgid "Collapse the sidebar"
+msgstr "Thu gọn thanh bên"
+
+#: crates/glint-views/src/components/palette/commands/groups.rs
+msgid "Expand the sidebar"
+msgstr "Mở rộng thanh bên"
+
 #: crates/glint-views/src/components/palette/commands/groups.rs
 #: crates/glint-views/src/components/sidebar/draw.rs
 #: crates/glint-views/src/dialogs/remote.rs
@@ -19977,6 +19991,7 @@ msgstr "Đổi tên"
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/sidebar/interact.rs
 msgid "Expand the sidebar on hover"
 msgstr "Mở rộng thanh bên khi rê chuột"
 

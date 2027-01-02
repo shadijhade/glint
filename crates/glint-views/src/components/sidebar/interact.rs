@@ -45,6 +45,8 @@ enum SidebarChoice {
     Hide(SidebarPart),
     /// Toggles compact icon-only footer buttons.
     ToggleCompactFooter,
+    /// Makes the sidebar a strip that opens on hover, or whole at any time.
+    OpenOnHover,
     /// Edits the sidebar.
     Edit,
     /// Puts the preview pane at the sidebar's foot, or back beside the files.
@@ -406,7 +408,16 @@ impl Sidebar {
         if preview::can_move(cx) {
             rows.push(Entry::pick(words, glyph, SidebarChoice::MovePreview).node());
         }
+        let opens_on_hover = state::settings(cx).rail.opens_on_hover;
         rows.extend([
+            Entry::pick(
+                t!("Expand the sidebar on hover"),
+                IconName::PanelLeftOpen,
+                SidebarChoice::OpenOnHover,
+            )
+            .checked(opens_on_hover)
+            .key_of(&actions::ToggleSidebar)
+            .node(),
             Node::Separator,
             Self::explorers_pins_row(),
             Entry::pick(t!("Add a connection"), IconName::Plus, SidebarChoice::AddConnection).node(),
@@ -448,6 +459,7 @@ impl Sidebar {
                 Some(SidebarChoice::ToggleCompactFooter) => {
                     state::update(cx, |s| s.rail.compact_footer = !s.rail.compact_footer);
                 }
+                Some(SidebarChoice::OpenOnHover) => window.dispatch_action(actions::ToggleSidebar.boxed_clone(), cx),
                 Some(SidebarChoice::Edit) => this.edit(window, cx),
                 Some(SidebarChoice::MovePreview) => window.dispatch_action(actions::MovePreview.boxed_clone(), cx),
                 Some(SidebarChoice::ExplorersPins) => this.add_explorers_pins(window, cx),

@@ -263,6 +263,7 @@ impl Workspace {
         root.on_action(cx.listener(|this, _: &actions::EditSidebar, window, cx| {
             this.sidebar.update(cx, |sidebar, cx| sidebar.edit(window, cx));
         }))
+        .on_action(cx.listener(|this, _: &actions::ToggleSidebar, window, cx| this.toggle_slim(window, cx)))
         .on_action(cx.listener(|this, _: &actions::AddExplorersPins, window, cx| {
             this.sidebar
                 .update(cx, |sidebar, cx| sidebar.add_explorers_pins(window, cx));

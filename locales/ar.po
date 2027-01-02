@@ -3192,6 +3192,11 @@ msgstr "العناصر المخفية"
 msgid "Preview pane"
 msgstr "جزء المعاينة"
 
+#. a collapsed sidebar is a strip of icons, and is as wide as before while the pointer is on it.
+#: crates/glint-kit/src/actions.rs crates/glint-kit/src/shortcuts/commands.rs
+msgid "Collapse or expand the sidebar"
+msgstr "طي الشريط الجانبي أو توسيعه"
+
 #: crates/glint-kit/src/actions.rs crates/glint-kit/src/shortcuts/commands.rs
 msgid "Hop: letters on everything in sight, type them to jump there"
 msgstr "القفز: أحرف على كل ما يظهر، اكتبها للانتقال إليه"
@@ -17465,6 +17470,15 @@ msgstr "إظهار الخلفية"
 msgid "Next wallpaper"
 msgstr "الخلفية التالية"
 
+#. it is a strip of icons then, and as wide as before while the pointer is on it.
+#: crates/glint-views/src/components/palette/commands/groups.rs
+msgid "Collapse the sidebar"
+msgstr "طي الشريط الجانبي"
+
+#: crates/glint-views/src/components/palette/commands/groups.rs
+msgid "Expand the sidebar"
+msgstr "توسيع الشريط الجانبي"
+
 #: crates/glint-views/src/components/palette/commands/groups.rs
 #: crates/glint-views/src/components/sidebar/draw.rs
 #: crates/glint-views/src/dialogs/remote.rs
@@ -20917,6 +20931,7 @@ msgstr "إعادة التسمية"
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/sidebar/interact.rs
 msgid "Expand the sidebar on hover"
 msgstr "توسيع الشريط الجانبي عند تمرير المؤشر فوقه"
 

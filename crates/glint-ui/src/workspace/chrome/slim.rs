@@ -28,8 +28,9 @@ mod tests;
 const OPENS_AFTER: Duration = Duration::from_millis(60);
 /// How long the open sidebar waits for a pointer that left it to come back.
 const CLOSES_AFTER: Duration = Duration::from_millis(120);
-/// The sidebar's key context: the keyboard is in the sidebar where this is among those of what has it.
-const PLACE: &str = "SlimSidebar";
+/// The key context of all of the sidebar, its tabs and its places: the keyboard is in it where this is among those of what
+/// has that.
+pub(super) const PLACE: &str = "WholeSidebar";
 
 /// The sidebar that opens on hover, between frames.
 #[derive(Default)]
@@ -153,7 +154,16 @@ impl Workspace {
 
     /// Whether what has the keyboard is in the sidebar. In a window's first frame nothing has been drawn that could be.
     fn slim_has_keyboard(&self, window: &Window) -> bool {
-        self.slim.drawn.is_some() && window.context_stack().iter().any(|context| context.contains(PLACE))
+        self.slim.drawn.is_some() && has_keyboard(window)
+    }
+
+    /// Has the sidebar open on hover, or be whole at any time again. The keyboard would hold the strip open that was just
+    /// asked for: it goes on with the files.
+    pub(super) fn toggle_slim(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        state::update(cx, |s| s.rail.opens_on_hover = !s.rail.opens_on_hover);
+        if slim::is_on(cx) && has_keyboard(window) {
+            self.focus_files(window, cx);
+        }
     }
 
     /// Opens the sidebar or closes it, once the pointer has been where it is for a moment.
@@ -256,7 +266,6 @@ impl Workspace {
             // Where the strip leaves it, whatever is cut of it.
             .child(beyond(sheet, strip - cut).flex().child(beside));
         let rail = within(sheet, now)
-            .key_context(PLACE)
             .on_key_down(cx.listener(Self::on_slim_key))
             .child(rail);
         // As they are read, which is the keyboard's way through them too.
@@ -347,6 +356,11 @@ impl Workspace {
         self.slim.keyed &= self.slim.pointer.get().on;
         self.turn_slim(window, cx);
     }
+}
+
+/// Whether what has the keyboard is in the sidebar, as that was drawn last.
+fn has_keyboard(window: &Window) -> bool {
+    window.context_stack().iter().any(|context| context.contains(PLACE))
 }
 
 /// Whether a menu is over the window, a file's or one of the chrome's.

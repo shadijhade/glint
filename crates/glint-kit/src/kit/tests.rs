@@ -329,6 +329,8 @@ const ICONS_THE_SKELETON_DRAWS: &[IconName] = &[
     IconName::Paintbrush,
     IconName::Palette,
     IconName::PanelLeft,
+    IconName::PanelLeftClose,
+    IconName::PanelLeftOpen,
     IconName::PanelRight,
     IconName::PanelTop,
     IconName::PanelsTopLeft,

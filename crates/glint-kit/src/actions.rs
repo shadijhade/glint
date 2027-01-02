@@ -107,6 +107,8 @@ mod commands {
             ClearLabel,
             EditTags,
             EditComment,
+            // The sidebar: a strip that opens on hover, or whole at any time
+            ToggleSidebar,
             // The sidebar, edited where it stands, and given what is pinned in File Explorer
             EditSidebar,
             AddExplorersPins,
@@ -372,6 +374,7 @@ pub static BINDINGS: &[Binding] = &[
     bind!("alt-n", "FileList", EditComment, "Edit the comment of what's selected"),
     bind!("ctrl-h", "Workspace", ToggleHidden, "Hidden items"),
     bind!("alt-p", "Workspace", TogglePreview, "Preview pane"),
+    bind!("alt-s", "Workspace", ToggleSidebar, "Collapse or expand the sidebar"),
     bind!(
         "alt-j",
         "Workspace",

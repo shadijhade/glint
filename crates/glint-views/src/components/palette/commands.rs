@@ -366,6 +366,16 @@ pub enum Preview {
     Kept,
 }
 
+/// How the sidebar is.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Sidebar {
+    /// Whole at any time.
+    #[default]
+    Expanded,
+    /// A strip of icons that opens on hover.
+    Collapsed,
+}
+
 /// The settings that change what is offered.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Look {
@@ -373,6 +383,8 @@ pub struct Look {
     pub show_hidden: bool,
     /// Where the preview pane is.
     pub preview: Preview,
+    /// How the sidebar is.
+    pub sidebar: Sidebar,
     /// The dark theme is showing.
     pub dark: bool,
     /// Whether Glint's wallpaper is on; none while no picture is chosen for it.

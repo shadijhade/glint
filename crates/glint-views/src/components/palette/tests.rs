@@ -251,6 +251,7 @@ fn the_commands_of_a_normal_folder_keep_their_order() {
         "settings",
         "themes",
         "theme-studio",
+        "sidebar",
         "edit-sidebar",
         "explorers-pins",
         "shortcuts",

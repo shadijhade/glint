@@ -20,7 +20,7 @@ mod tests;
 
 use self::commands::{
     Around, Closed, Command, History, Inputs, Kind, Listing, Look, OtherTab, OtherTabIs, Panes, Preview, Run,
-    Selection, Sending, Tiles, View,
+    Selection, Sending, Sidebar, Tiles, View,
 };
 use self::keys::{PaletteAccept, PaletteAcceptAside, PaletteCancel, PaletteDown, PaletteKeep, PaletteUp};
 use self::searches::Searches;
@@ -989,6 +989,11 @@ pub fn read_inputs(cx: &mut App) -> Inputs {
                 false => Preview::Hidden,
                 true if preview::can_move(cx) => Preview::At(settings.preview_place),
                 true => Preview::Kept,
+            },
+            sidebar: if settings.rail.opens_on_hover {
+                Sidebar::Collapsed
+            } else {
+                Sidebar::Expanded
             },
             dark: theme::tokens(cx).dark,
             wallpaper: (!settings.wallpaper.pictures.is_empty()).then_some(settings.wallpaper.on),

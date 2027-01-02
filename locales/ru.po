@@ -3160,6 +3160,11 @@ msgstr "Скрытые элементы"
 msgid "Preview pane"
 msgstr "Панель предпросмотра"
 
+#. a collapsed sidebar is a strip of icons, and is as wide as before while the pointer is on it.
+#: crates/glint-kit/src/actions.rs crates/glint-kit/src/shortcuts/commands.rs
+msgid "Collapse or expand the sidebar"
+msgstr "Свернуть или раскрыть боковую панель"
+
 #: crates/glint-kit/src/actions.rs crates/glint-kit/src/shortcuts/commands.rs
 msgid "Hop: letters on everything in sight, type them to jump there"
 msgstr "Прыжок: буквы на всём видимом, введите их, чтобы перейти туда"
@@ -17284,6 +17289,15 @@ msgstr "Показать обои"
 msgid "Next wallpaper"
 msgstr "Следующие обои"
 
+#. it is a strip of icons then, and as wide as before while the pointer is on it.
+#: crates/glint-views/src/components/palette/commands/groups.rs
+msgid "Collapse the sidebar"
+msgstr "Свернуть боковую панель"
+
+#: crates/glint-views/src/components/palette/commands/groups.rs
+msgid "Expand the sidebar"
+msgstr "Раскрыть боковую панель"
+
 #: crates/glint-views/src/components/palette/commands/groups.rs
 #: crates/glint-views/src/components/sidebar/draw.rs
 #: crates/glint-views/src/dialogs/remote.rs
@@ -20607,6 +20621,7 @@ msgstr "Переименование"
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/sidebar/interact.rs
 msgid "Expand the sidebar on hover"
 msgstr "Раскрывать боковую панель при наведении"
 

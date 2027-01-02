@@ -2,6 +2,7 @@
 
 use super::dragged_preview_width;
 use super::sheet::{Sheet, card, stuck};
+use super::slim::PLACE;
 use crate::components::command_bar::ISLAND_EDGE;
 use crate::components::command_bar::beside::bar_at;
 use crate::components::menus::tooltip_under;
@@ -739,7 +740,7 @@ impl Workspace {
             None => places.into_any_element(),
         };
         let tabbed = self.dialog.is_none() && state::settings(cx).style.tabs == TabsAt::Sidebar;
-        let rail = col().id("sidebar");
+        let rail = col().id("sidebar").key_context(PLACE);
         let rail = if tabbed {
             TabStrip::takes_panes(&self.tabs, rail)
         } else {
