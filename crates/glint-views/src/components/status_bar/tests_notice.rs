@@ -1,7 +1,7 @@
 //! The notices on the bar (`notice.rs`), and what a notice over the files says and has for the keyboard.
 
-use super::StatusBar;
 use super::tests_aware::a_quiet_index;
+use super::{Ends, StatusBar};
 use crate::explorer;
 use crate::explorer::fake::FakeDisk;
 use crate::kit::NotificationType;
@@ -185,7 +185,10 @@ fn where_the_room_is_tight_a_notice_has_one_button_at_its_end(cx: &mut TestAppCo
             WindowExt::clear_notifications(window, cx);
             let room = f32::from(window.rem_size()) * rems;
             bar.update(cx, |bar, cx| {
-                bar.beside().set(room);
+                bar.ends().set(Ends {
+                    each: room,
+                    meet: false,
+                });
                 cx.notify();
             });
         });

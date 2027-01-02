@@ -3290,7 +3290,7 @@ fn told_and_left(visual: &mut VisualTestContext, workspace: &Entity<Workspace>) 
         let rem = f32::from(theme::rem_size(cx));
         let (dock, island) = workspace.command_bar.read(cx).widths(rem);
         let left = ((dock - island) / 2. - rem * 1.5).max(1.);
-        (workspace.status.read(cx).beside().get(), left, island)
+        (workspace.status.read(cx).ends().get().each, left, island)
     })
 }
 

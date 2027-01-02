@@ -5,8 +5,9 @@
 //! when the explorer changes. Instant search is read through [`index`], which asks glint-core in the background.
 //!
 //! The bar is the dock at the foot of the sheet: counts at the start edge, the work line at the end, and the
-//! commands' island over the middle. The window says how much room each end has ([`StatusBar::beside`]), and each end
-//! drops its least important words first. Alone in a window (tests), the bar goes by the window's width.
+//! commands' island over the middle. The window says how much room each end has ([`StatusBar::ends`]), and each end
+//! drops its least important words first. Where the island isn't between them the start goes on until it meets the end.
+//! Alone in a window (tests), the bar goes by the window's width.
 
 mod activity;
 pub mod chips;
@@ -30,6 +31,7 @@ use crate::{clipboard, i18n, state, t, theme};
 use glint_model::entries::FileEntry;
 use glint_model::format::plural;
 use glint_model::paths::into_text;
+use glint_model::store::StatusDates;
 use index::{Index, IndexModel, Volume};
 use std::cell::Cell;
 use std::rc::Rc;
@@ -59,6 +61,15 @@ pub enum StatusBarEvent {
     /// The chip at the dock's end was pressed: the window shows what it points at (Recent changes for
     /// `Changing`, the files themselves for `Since`, Disk usage for `NearlyFull`).
     Insight(Insight),
+}
+
+/// The room that the window gives the bar's two ends in the dock.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Ends {
+    /// How wide each may be, in pixels. Zero while the bar has its whole width to itself.
+    pub each: f32,
+    /// The commands' island isn't between them: the start has all that the end leaves.
+    pub meet: bool,
 }
 
 /// The last two values of a number that rolls to its new value: where the roll starts, and where it is going.
@@ -140,9 +151,8 @@ pub struct StatusBar {
     thumbs: Entity<Thumbnails>,
     /// One focus handle per segment of the breakdown, so the keyboard can reach them (kept across frames).
     segment_focus: Vec<FocusHandle>,
-    /// In the dock: how wide each of the bar's two ends may be, in pixels, beside the commands' island over its
-    /// middle (the window says, each frame). Zero while the bar has its whole width to itself.
-    beside: Rc<Cell<f32>>,
+    /// In the dock: the room of the bar's two ends (the window says, each frame).
+    ends: Rc<Cell<Ends>>,
     /// The notices, where they are on the bar.
     notices: notice::Notices,
     _subscriptions: Vec<Subscription>,
@@ -151,10 +161,9 @@ pub struct StatusBar {
 impl EventEmitter<StatusBarEvent> for StatusBar {}
 
 impl StatusBar {
-    /// Where the window says how wide each end of the bar may be, in pixels, while the commands' island sits
-    /// over its middle (zero: the whole width is the bar's).
-    pub fn beside(&self) -> Rc<Cell<f32>> {
-        self.beside.clone()
+    /// Where the window says what room the bar's two ends have.
+    pub fn ends(&self) -> Rc<Cell<Ends>> {
+        self.ends.clone()
     }
 }
 
@@ -235,7 +244,7 @@ impl StatusBar {
             segment_focus: Vec::new(),
             bare: None,
             line_gone: false,
-            beside: Rc::default(),
+            ends: Rc::default(),
             notices: notice::Notices::new(cx),
             _subscriptions: subscriptions,
         }
@@ -509,8 +518,6 @@ enum Told {
 #[derive(Clone, Copy, Debug, PartialEq)]
 struct Wide {
     room: Room,
-    /// The bar's ends are beside the commands' island: what acts on the selection is there, not here.
-    docked: bool,
     /// What the end has room for of how the folder was read, each part whole.
     told: Told,
     /// The start has room for words at all.
@@ -520,7 +527,13 @@ struct Wide {
     /// How wide each end is beside the island, in pixels: words longer than it end in an ellipsis. Zero when
     /// the bar is not in the dock.
     side: f32,
+    /// It is the start's, which ends where it meets the bar's other end and not at `side`.
+    meets: bool,
 }
+
+/// The room, in rems, from which the whole sentence of a selection is on one line: it is half as long again in German as
+/// in English.
+const ONE_LINE: f32 = 24.;
 
 impl Wide {
     /// Whether the window is at least as wide as `room`.
@@ -528,21 +541,49 @@ impl Wide {
         self.room >= room
     }
 
+    /// The bar's ends are in the dock, with the commands' island: what acts on the selection is there, not here.
+    fn is_docked(self) -> bool {
+        self.side > 0.
+    }
+
     /// What fits at one end of the dock, `side` pixels wide: the counts from 3.5 rem (under it, no words: a cut
     /// word says less than none), how the folder was read in short from 8, X-Ray and the index's progress
-    /// from 13, how the thumbnails came from 15, the whole sentence of a selection on one line from 24 (it is half as long
-    /// again in German as in English), how the folder's sizes were measured from 28.
+    /// from 13, how the thumbnails came from 15, the whole sentence of a selection on one line from [`ONE_LINE`], how the
+    /// folder's sizes were measured from 28.
     fn beside(side: f32, window: &Window) -> Self {
         let rem = f32::from(window.rem_size());
         let at = |rems: f32| side >= rem * rems;
         let room = Room::widest([6., 13., 15., 28.], at);
         Wide {
             room,
-            docked: true,
             told: if at(8.) { Self::tells(room) } else { Told::Nothing },
             words: at(3.5),
-            sentence: at(24.),
+            sentence: at(ONE_LINE),
             side,
+            meets: false,
+        }
+    }
+
+    /// What fits at the start while the island isn't between it and the end: it has all that the end leaves. How wide the
+    /// end is goes by what it mostly says, not by what it says just now: the words would go from one line to two and back
+    /// with it. They are on one line once there is room for the `dates` too that are to be said, as those are left out
+    /// first.
+    fn up_to_the_end(self, dates: StatusDates, window: &Window) -> Self {
+        /// How wide the end is, in rems: its picture alone, or with it how long the folder took.
+        const PICTURE: f32 = 2.;
+        const TIMES: f32 = 15.;
+        /// And a date on the line.
+        const DATE: f32 = 11.;
+        let rem = f32::from(window.rem_size());
+        let end = if self.told > Told::Nothing { TIMES } else { PICTURE };
+        let start = 2. * self.side - (rem * end).min(self.side);
+        let dates = DATE * (f32::from(u8::from(dates.created)) + f32::from(u8::from(dates.modified)));
+        Wide {
+            told: self.told,
+            sentence: start >= rem * (ONE_LINE + dates),
+            side: self.side,
+            meets: true,
+            ..Self::beside(start, window)
         }
     }
 
@@ -553,11 +594,11 @@ impl Wide {
         let room = Room::widest([TWO_XS, MEDIUM, LARGE, EXTRA_LARGE], at);
         Wide {
             room,
-            docked: false,
             told: Self::tells(room),
             words: true,
             sentence: true,
             side: 0.,
+            meets: false,
         }
     }
 
@@ -582,7 +623,7 @@ impl Wide {
         else {
             return self;
         };
-        if !self.docked {
+        if !self.is_docked() {
             return self;
         }
         let sized = if let Work::Disk { sized, .. } = work {
@@ -736,6 +777,74 @@ impl StatusBar {
         let run = self.thumbs.read(cx).run(&s.lane)?;
         (run.scope == s.thumbs_scope && run.found > 0).then(|| Thumbs::of(run))
     }
+
+    /// What the bar's start and its end have room for. In the dock that is the room beside the island, and alone the bar
+    /// goes by the window's width.
+    fn rooms(&self, window: &Window, cx: &App) -> [Wide; 2] {
+        let Ends { each, meet } = self.ends.get();
+        let status = &state::settings(cx).status;
+        let mut end = if each > 0. {
+            Wide::beside(each, window)
+        } else {
+            Wide::of(window)
+        };
+        if status.hide_times {
+            end.told = Told::Never;
+        }
+        let start = if meet && end.is_docked() {
+            // Only of one item are they said.
+            let dates = if self.summary.selected == 1 {
+                status.dates
+            } else {
+                StatusDates::default()
+            };
+            end.up_to_the_end(dates, window)
+        } else {
+            end
+        };
+        [start, end]
+    }
+
+    /// The bar's two ends, each in its room. An end never runs under the island: it is cut at its own room, or the start
+    /// where it meets the end. The start's words are at the bar's start edge, the end's against its end edge, whatever is
+    /// between them. Each end takes the pointer over what it shows (it occludes the dock, whose empty room moves the
+    /// window). The start is as tall as the bar: its words are cut at its sides, not over and under themselves while they
+    /// glide.
+    fn in_their_rooms(left: impl IntoElement, right: Option<AnyElement>, start: Wide) -> (Div, Option<Div>) {
+        let most = start.is_docked().then(|| px(start.side));
+        let left = div()
+            .min_w_0()
+            .h_full()
+            .flex()
+            .items_center()
+            .overflow_hidden()
+            .occlude()
+            .child(left);
+        let left = if start.meets {
+            row_start().flex_1().min_w_0().h_full().child(left)
+        } else {
+            left.flex_none().when_some(most, Styled::max_w)
+        };
+        let right = right.map(|right| {
+            let held = div()
+                .min_w_0()
+                .overflow_hidden()
+                .occlude()
+                .flex()
+                .pack_end()
+                .child(right);
+            let held = match most {
+                Some(most) => held.flex_none().max_w(most),
+                None => held.flex_1(),
+            };
+            if start.meets {
+                held
+            } else {
+                div().flex_1().min_w_0().flex().pack_end().child(held)
+            }
+        });
+        (left, right)
+    }
 }
 
 impl Render for StatusBar {
@@ -750,17 +859,7 @@ impl Render for StatusBar {
             self.segment_focus.push(cx.focus_handle().tab_stop(true));
         }
         let t = theme::tokens(cx).clone();
-        // In the dock each end has the room beside the island, and says what fits there; alone, the bar goes by
-        // the window's width.
-        let side = self.beside.get();
-        let mut wide = if side > 0. {
-            Wide::beside(side, window)
-        } else {
-            Wide::of(window)
-        };
-        if state::settings(cx).status.hide_times {
-            wide.told = Told::Never;
-        }
+        let [start, wide] = self.rooms(window, cx);
         let thumbs = self.thumbs_here(cx);
         // What is known about the selection, and the numbers' rolls from what was drawn before.
         let deep = self.deep(cx);
@@ -773,55 +872,27 @@ impl Render for StatusBar {
         // under it. A folder's size comes there a moment after the folder is selected: the line's room is kept
         // for that moment, so nothing moves. When the room is given up, or a line comes later still, what is
         // selected glides the half line.
-        let lines = Self::lines_of(&self.summary, &deep, wide);
+        let lines = Self::lines_of(&self.summary, &deep, start);
         let kept = self.line_awaited(lines, cx);
         let sunk = lines.map_or(px(0.), |two| {
             let alone = !(two || kept);
             window.rem_size() * 0.5 * settling("status-bar-words", usize::from(alone), true, window, cx)
         });
         // A notice stands at the end instead of the work, for whoever has them here.
-        let notice = self.notice(side, window, cx);
+        let notice = self.notice(wide.side, window, cx);
         let s = &self.summary;
 
         let left = Self::left(
             s,
             &deep,
-            Self::rolling(s, &deep, rolls, wide, window),
-            wide,
+            Self::rolling(s, &deep, rolls, start, window),
+            start,
             Line { kept, lift: sunk },
             &t,
             cx,
         );
         let right = notice.or_else(|| self.right(s, insight, wide, thumbs.as_ref(), &t, cx));
-        // An end never runs under the island: it is cut at its own room. The start's words are at the bar's
-        // start edge, the end's against its end edge, whatever is between them. Each end takes the pointer over what
-        // it shows (it occludes the dock, whose empty room moves the window). The start is as tall as the bar: its
-        // words are cut at its sides, not over and under themselves while they glide.
-        let left = div()
-            .flex_none()
-            .min_w_0()
-            .h_full()
-            .flex()
-            .items_center()
-            .overflow_hidden()
-            .occlude()
-            .when(side > 0., |left| left.max_w(px(side)))
-            .child(left);
-        let right = right.map(|right| {
-            let held = div()
-                .min_w_0()
-                .overflow_hidden()
-                .occlude()
-                .flex()
-                .pack_end()
-                .child(right);
-            let held = if side > 0. {
-                held.flex_none().max_w(px(side))
-            } else {
-                held.flex_1()
-            };
-            div().flex_1().min_w_0().flex().pack_end().child(held)
-        });
+        let (left, right) = Self::in_their_rooms(left, right, start);
         let popover = (s.has_listing && !s.this_pc && s.find.is_none() && self.details_open)
             .then(|| self.details(s, thumbs.as_ref(), &t, cx));
         let activity =
@@ -841,7 +912,7 @@ impl Render for StatusBar {
             .h_full()
             .max_h(HEIGHT)
             .px(space(4.))
-            .gap(space(1.5))
+            .gap(space(if start.meets { 4. } else { 1.5 }))
             .items_center()
             .text_size(theme::size::XS)
             .text_color(t.muted_foreground)

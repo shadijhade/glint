@@ -134,7 +134,7 @@ impl StatusBar {
             )
             .on_click(cx.listener(|this, _, window, cx| this.xray(window, cx)))
         });
-        let rename = (writable && s.selected > 1 && wide.reaches(Room::Medium) && !wide.docked).then(|| {
+        let rename = (writable && s.selected > 1 && wide.reaches(Room::Medium) && !wide.is_docked()).then(|| {
             Self::tinted(
                 "status-bar-rename",
                 IconName::PenLine,
@@ -146,7 +146,7 @@ impl StatusBar {
             )
             .on_click(cx.listener(|this, _, window, cx| this.rename(window, cx)))
         });
-        let zip = (writable && s.selected > 1 && wide.reaches(Room::Large) && !wide.docked).then(|| {
+        let zip = (writable && s.selected > 1 && wide.reaches(Room::Large) && !wide.is_docked()).then(|| {
             Self::tinted(
                 "status-bar-zip",
                 IconName::FileArchive,
@@ -158,15 +158,17 @@ impl StatusBar {
             )
             .on_click(cx.listener(|this, _, window, cx| this.zip(window, cx)))
         });
-        let copy = (has_buttons && s.selected > 1 && wide.reaches(Room::ExtraLarge) && !wide.docked)
+        let copy = (has_buttons && s.selected > 1 && wide.reaches(Room::ExtraLarge) && !wide.is_docked())
             .then(|| Self::copy_paths_button(t, cx));
+        // Words longer than the room beside the island end in an ellipsis. They leave the buttons after them their room.
+        let most = (wide.is_docked() && !wide.meets).then(|| px(wide.side));
         row_start()
-            .flex_none()
+            .min_w_0()
+            .when(!wide.meets, Styled::flex_none)
             .items_center()
             .gap(space(1.5))
             .whitespace_nowrap()
-            // The words leave the buttons after them their room in the end.
-            .when(wide.side > 0., |end| end.max_w(px(wide.side)))
+            .when_some(most, Styled::max_w)
             .child(
                 div()
                     .id("status-counts")
@@ -174,8 +176,8 @@ impl StatusBar {
                     .aria_label(crate::kit::spoken(text))
                     .test_support()
                     .numbers(cx)
-                    // Words longer than the room beside the island end in an ellipsis.
-                    .when(wide.side > 0., |counts| counts.max_w(px(wide.side)).overflow_hidden())
+                    .when(wide.is_docked(), |counts| counts.min_w_0().overflow_hidden())
+                    .when_some(most, Styled::max_w)
                     .when(line.lift != px(0.), |counts| counts.relative().top(line.lift))
                     // No room for a word: none is drawn (a screen reader is still told).
                     .children(wide.words.then_some(words)),
@@ -199,7 +201,7 @@ impl StatusBar {
     ) -> Option<AnyElement> {
         // Beside the island the end folds as the island does, words first, down to a picture; alone, the bar
         // drops its end in a very narrow window.
-        let fits = if wide.docked {
+        let fits = if wide.is_docked() {
             wide.words
         } else {
             wide.reaches(Room::TwoXs)
@@ -244,7 +246,7 @@ impl StatusBar {
                 .into_any_element()
         } else if let Some(line) = self.usage_line(cx) {
             // The tab shows its disk usage map: how it was mapped, instead of how the folder was read.
-            line.element(wide.docked && !wide.reaches(Room::ExtraLarge), cx)
+            line.element(wide.is_docked() && !wide.reaches(Room::ExtraLarge), cx)
         } else if s.has_listing {
             // The folder's work, with its details one click away (the popover).
             let work = Work::of(s);
@@ -262,7 +264,7 @@ impl StatusBar {
         };
 
         // What is happening to the folder, before the work line, where there is room for it.
-        let room = if !wide.docked || wide.reaches(Room::Medium) {
+        let room = if !wide.is_docked() || wide.reaches(Room::Medium) {
             ChipRoom::Whole
         } else if wide.reaches(Room::TwoXs) {
             ChipRoom::Short
@@ -341,7 +343,7 @@ impl StatusBar {
             let widest = width_at(theme::size::XS, &head.concat(), window).max(width_at(size, &words, window) + gaps);
             widest <= px(wide.side)
         };
-        (moving && (wide.side <= 0. || has_room())).then_some(rolls)
+        (moving && (!wide.is_docked() || has_room())).then_some(rolls)
     }
 
     /// The selection's words as pieces, the size and the files inside rolling to their new numbers.

@@ -14,9 +14,9 @@ use glint_model::location::Location;
 use glint_model::plugins::Plugin;
 use glint_model::store::Backdrop;
 use glint_model::style::{
-    BarEdge, BarShape, Buttons, CardGap, CornerShape, CrumbStyle, HeadEffect, HeadTracking, LineStyle, LineWidth,
-    Lines, Marks, MeterStyle, Motif, RailStyle, SheetShape, SidebarAt, Spot, StickOn, Sticker, Style, TabShape, TabsAt,
-    TreeGuides,
+    BarAlign, BarEdge, BarShape, Buttons, CardGap, CornerShape, CrumbStyle, HeadEffect, HeadTracking, LineStyle,
+    LineWidth, Lines, Marks, MeterStyle, Motif, RailStyle, SheetShape, SidebarAt, Spot, StickOn, Sticker, Style,
+    TabShape, TabsAt, TreeGuides,
 };
 use gpui_kit::component::Theme;
 use gpui_kit::test::TestWindowExt as _;
@@ -426,7 +426,7 @@ fn under_a_toolbar_over_all_of_the_window_the_words_at_the_foot_have_the_files_r
     wear(&mut visual, style);
     let files = parts_of(&mut visual)[&Part::Files];
     let dock = bounds_of(&mut visual, "dock");
-    let beside = workspace.read_with(&visual, |workspace, cx| workspace.status.read(cx).beside().get());
+    let beside = workspace.read_with(&visual, |workspace, cx| workspace.status.read(cx).ends().get().each);
     assert!(
         beside > 0. && px(beside * 2.) < dock.size.width,
         "{beside} at each end of {dock:?}"
@@ -457,7 +457,7 @@ fn a_hidden_toolbar_gives_its_room_to_the_files_in_every_shape(cx: &mut TestAppC
         if hides {
             // The words at the foot have the dock to themselves but for its margins, and it is as low as they are.
             let dock = bounds_of(&mut visual, "dock").size;
-            let beside = workspace.read_with(&visual, |workspace, cx| workspace.status.read(cx).beside().get());
+            let beside = workspace.read_with(&visual, |workspace, cx| workspace.status.read(cx).ends().get().each);
             assert_eq!(dock.height, px(36.));
             assert!(
                 px(beside * 2.) > dock.width - px(50.),
@@ -491,6 +491,43 @@ fn a_hidden_toolbar_gives_its_room_to_the_files_in_every_shape(cx: &mut TestAppC
         dock.contains(&pill.center()) && dock.size.height == px(52.),
         "{pill:?} in {dock:?}"
     );
+}
+
+/// [#208](https://github.com/shadijhade/glint/issues/208): the words at the foot may have all that its end leaves, but for
+/// where the toolbar or what is left of it stands between the two. What is free there moves the window.
+#[gpui_kit::test]
+fn the_words_at_the_foot_have_the_room_of_a_toolbar_that_is_not_between_them(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (mut visual, workspace) = open_workspace(cx);
+    visual.simulate_resize(size(px(1280.), px(800.)));
+    let meet = |visual: &mut VisualTestContext| {
+        frames(visual);
+        workspace.read_with(visual, |workspace, cx| workspace.status.read(cx).ends().get().meet)
+    };
+    for (edge, align, hides, is_open) in [
+        (BarEdge::Bottom, BarAlign::Center, false, false),
+        (BarEdge::Bottom, BarAlign::Start, false, true),
+        (BarEdge::Bottom, BarAlign::End, false, true),
+        (BarEdge::Top, BarAlign::Center, false, true),
+        (BarEdge::Bottom, BarAlign::Center, true, true),
+    ] {
+        let mut style = Style::default();
+        (style.bar.edge, style.bar.align) = (edge, align);
+        visual.update(|_, cx| state::update(cx, |s| s.hides.toolbar = hides));
+        wear(&mut visual, style);
+        assert_eq!(meet(&mut visual), is_open, "{edge:?} {align:?}, hidden: {hides}");
+    }
+    let words = bounds_of(&mut visual, "status-counts");
+    let end = bounds_of(&mut visual, "status-bar-details");
+    let between = point((words.right() + end.left()) / 2., words.center().y);
+    assert!(between.x > words.right() + px(50.), "{words:?} and {end:?}");
+    assert_eq!(frame_at(&mut visual, between), Some(WindowControlArea::Drag));
+    assert_eq!(frame_at(&mut visual, words.center()), None);
+    // The basket's pill stands in the middle again.
+    let explorer = visual.update(|_, cx| explorer::explorer(cx));
+    explorer.update(&mut visual, |e, cx| e.add_to_basket(vec!["C:\\Work\\a.txt".into()], cx));
+    testing::settle(&mut visual, "the pill", |visual| has_id(visual, "basket"));
+    assert!(!meet(&mut visual));
 }
 
 /// Windows' material is seen through what a theme leaves of the window's fill, and through nothing that is under it.

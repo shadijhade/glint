@@ -8,7 +8,7 @@ use super::sentence::{
     Deep, Fact, MOST, Worth, counts_deep, dates, deep, deep_with, facts, length, on_two_lines, pieces_in, words,
 };
 use super::summary::{Summary, count_parts, counts};
-use super::{StatusBar, StatusBarEvent};
+use super::{Ends, StatusBar, StatusBarEvent};
 use crate::aware::{self, Sources};
 use crate::components::shortened::FactLine;
 use crate::core_bridge::{self, CoreEvent};
@@ -1128,9 +1128,14 @@ fn without_aware_the_bar_says_what_it_says_today_and_has_no_chip(cx: &mut TestAp
 
 /// Puts the bar in the dock with `side` pixels at each end beside the island, as the window tells it.
 fn beside(win: &mut Win, side: f32) {
+    dock(win, side, false);
+}
+
+/// The same, where the two ends may `meet`: no island is between them.
+fn dock(win: &mut Win, each: f32, meet: bool) {
     let bar = win.bar.clone();
     win.visual.update(|_, cx| {
-        bar.read(cx).beside().set(side);
+        bar.read(cx).ends().set(Ends { each, meet });
         bar.update(cx, |_, cx| cx.notify());
     });
     win.visual.run_until_parked();
@@ -1168,6 +1173,79 @@ fn the_counts_are_at_the_bars_start_and_the_folders_news_at_its_end(cx: &mut Tes
             assert!(end <= px(24.), "rtl {rtl}, side {side}: {news:?} in {bar:?}");
         }
     }
+}
+
+/// [#208](https://github.com/shadijhade/glint/issues/208): the words ended at the middle of the bar, also where no
+/// toolbar was there.
+#[gpui_kit::test]
+fn the_words_go_on_until_they_meet_the_end_where_no_island_is_between_them(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut win = window(cx);
+    win.visual.simulate_resize(size(px(1100.), px(600.)));
+    go(&mut win, "C:\\a");
+    win.visual
+        .update(|_, cx| crate::state::update(cx, |settings| settings.status.dates = both(true)));
+    with_explorer(&mut win, |e, cx| e.select_only(Some(Path::new("C:\\a\\one.txt")), cx));
+    win.visual.run_until_parked();
+    let whole = bounds(&mut win, "status-bar").expect("the bar").size.width;
+    // As the window has it: half of what is between the margins.
+    let each = f32::from(whole) / 2. - 24.;
+    for rtl in [false, true] {
+        testing::set_rtl(rtl);
+        dock(&mut win, each, false);
+        let cut = bounds(&mut win, "status-counts").expect("the words");
+        dock(&mut win, each, true);
+        let words = bounds(&mut win, "status-counts").expect("the words");
+        let button = bounds(&mut win, "status-bar-xray").expect("X-Ray");
+        let end = bounds(&mut win, "status-bar-details").expect("the end");
+        testing::set_rtl(false);
+        assert!(cut.size.width <= px(each), "rtl {rtl}: {cut:?}");
+        assert!(
+            words.size.width > cut.size.width,
+            "rtl {rtl}: {words:?}, {cut:?} before"
+        );
+        let apart = if rtl {
+            button.left() - end.right()
+        } else {
+            end.left() - button.right()
+        };
+        assert!(apart >= px(15.5), "rtl {rtl}: {button:?} and {end:?}");
+    }
+}
+
+/// How much fits goes by the room that the end leaves, and not by what it says just now.
+#[gpui_kit::test]
+fn the_sentence_is_on_one_line_where_the_end_leaves_room_for_it(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut win = window(cx);
+    go(&mut win, "C:\\a");
+    with_explorer(&mut win, |e, cx| e.select_only(Some(Path::new("C:\\a\\one.txt")), cx));
+    let (whole, brief) = ("3 items · 1 selected item · 100 B", "1 selected item · 100 B");
+    dock(&mut win, 320., false);
+    assert!(has(&mut win, brief));
+    dock(&mut win, 320., true);
+    assert!(has(&mut win, whole));
+    change(&mut win, "C:\\a");
+    assert!(has(&mut win, "Changing now") && has(&mut win, whole), "nothing moves");
+    dock(&mut win, 250., true);
+    assert!(has(&mut win, brief));
+    // The times at its end take most of that.
+    win.visual
+        .update(|_, cx| crate::state::update(cx, |settings| settings.status.hide_times = true));
+    assert!(has(&mut win, whole));
+    // The dates would be the first to go: there are two lines until they have room too.
+    win.visual
+        .update(|_, cx| crate::state::update(cx, |settings| settings.status.dates = both(true)));
+    win.visual.run_until_parked();
+    let height = |win: &mut Win| bounds(win, "status-counts").expect("the words").size.height;
+    let two_lines = height(&mut win);
+    dock(&mut win, 390., true);
+    assert!(height(&mut win) < two_lines, "{two_lines:?}");
+    // Nobody is told a date of several.
+    dock(&mut win, 250., true);
+    assert_eq!(height(&mut win), two_lines);
+    with_explorer(&mut win, |e, cx| e.toggle_selected(Path::new("C:\\a\\two.txt"), cx));
+    assert!(height(&mut win) < two_lines);
 }
 
 /// What a screen reader hears of the bar holds no direction controls. The drawn words keep a size's reading order in

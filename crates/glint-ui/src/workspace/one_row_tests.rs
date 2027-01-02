@@ -99,7 +99,7 @@ fn in_every_shape_of_the_window_the_toolbar_is_beside_the_address(cx: &mut TestA
         );
         // The files have the rest: the dock is as low as its words, and they have all of it.
         let dock = bounds_of(&mut visual, "dock").size;
-        let told = workspace.read_with(&visual, |workspace, cx| workspace.status.read(cx).beside().get());
+        let told = workspace.read_with(&visual, |workspace, cx| workspace.status.read(cx).ends().get().each);
         assert_eq!(dock.height, px(36.), "{shape:?}");
         assert!(
             px(told * 2.) > dock.width - px(50.),

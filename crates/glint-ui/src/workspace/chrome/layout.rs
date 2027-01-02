@@ -11,6 +11,7 @@ use crate::components::preview::PreviewPane;
 use crate::components::shown::{Shown, shown_in};
 use crate::components::sidebar::foot_buttons;
 use crate::components::slim;
+use crate::components::status_bar::Ends;
 use crate::components::tab_strip::TabStrip;
 use crate::components::{frequent_folders, pane_head, preview, wallpaper};
 use crate::kit::joined::{JoinedTabs, least_aside, part_fill};
@@ -880,7 +881,8 @@ impl Workspace {
 
     /// The dock at the foot of the sheet: the status bar's words at its two ends, and the commands' island
     /// over its middle. Each end is told the room it has beside the island (as last drawn), so it says what
-    /// fits there and nothing of it runs under the island.
+    /// fits there and nothing of it runs under the island. Where the island isn't between them they may meet
+    /// ([#208](https://github.com/shadijhade/glint/issues/208)).
     ///
     /// The dock's empty room is the window's caption, as the bar's is (#15): it moves the window, snaps it and a
     /// double-click maximizes it. What the status bar says and the island take the pointer themselves (they occlude
@@ -915,7 +917,8 @@ impl Workspace {
         } else {
             0.
         };
-        self.status.read(cx).beside().set(beside);
+        let meet = taken <= 0. || bar.align != BarAlign::Center;
+        self.status.read(cx).ends().set(Ends { each: beside, meet });
         let at_left = (bar.align == BarAlign::Start) != crate::i18n::is_rtl();
         let words = div().absolute().inset_0().child(self.status.clone());
         let words = match bar.align {
