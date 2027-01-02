@@ -54,7 +54,7 @@ pub(super) fn photo(frame: &Rc<Frame>, spot: Spot, entry: &FileEntry, cx: &App) 
         .children(tint(frame, &paint, entry, t).map(|tint| over_picture().bg(tint)));
     let type_icon = type_icon::type_icon(frame, spot, entry, spot.square, plate, cx);
     let (square, status) = badges(frame, i, entry, square, type_icon, (plate, CORNERS), cx);
-    let (square, seen, comment) = marks_corner(frame, i, entry, square, (plate, CORNERS), cx);
+    let (square, seen, comment) = marks_corner(frame, (i, spot.tile.width), entry, square, (plate, CORNERS), cx);
     let square = square.children(length(frame, i, entry, cx));
     let square = scrub_and_lego(frame, i, entry, square, cx);
 

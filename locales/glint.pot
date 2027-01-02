@@ -14944,6 +14944,7 @@ msgstr ""
 #: crates/glint-views/src/components/miniature/head.rs
 #: crates/glint-views/src/components/pane_head/draw.rs
 #: crates/glint-views/src/components/preview/pane/several.rs
+#: crates/glint-views/src/dialogs/tags.rs
 #: crates/glint-views/src/plugins/page/tiles/draw.rs
 msgid "+{n}"
 msgstr ""
@@ -16688,10 +16689,6 @@ msgid "What's in this folder"
 msgstr ""
 
 #: crates/glint-views/src/components/pane_head/draw.rs
-msgid "Label {name}: {n}"
-msgstr ""
-
-#: crates/glint-views/src/components/pane_head/draw.rs
 #: crates/glint-views/src/components/status_bar/summary.rs
 msgid "{name}: {count}"
 msgstr ""
@@ -16725,6 +16722,14 @@ msgid "Move them into the files"
 msgstr ""
 
 #: crates/glint-views/src/components/pane_head/head.rs
+msgid "Tag {name}: {n}"
+msgstr ""
+
+#: crates/glint-views/src/components/pane_head/head.rs
+msgid "Label {name}: {n}"
+msgstr ""
+
+#: crates/glint-views/src/components/pane_head/head.rs
 msgid "{shown} of {count} shown"
 msgstr ""
 
@@ -16750,6 +16755,11 @@ msgstr ""
 
 #: crates/glint-views/src/components/pane_head/mod.rs
 msgid "About this folder"
+msgstr ""
+
+#: crates/glint-views/src/components/pane_head/rest.rs
+#: crates/glint-views/src/components/settings/files.rs
+msgid "Labels and tags"
 msgstr ""
 
 #. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
@@ -19725,6 +19735,15 @@ msgstr ""
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs
+msgid "Tag names in the grid"
+msgstr ""
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid "Where a tile has room for it, each tag says its name beside its color"
+msgstr ""
+
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
 msgid "Drag labels and tags"
 msgstr ""
 
@@ -19733,10 +19752,6 @@ msgid ""
 "Files dropped on a label or a tag in the sidebar get it, and so does a file "
 "or a folder that one is dragged onto. With a selected item, all that is "
 "selected gets it"
-msgstr ""
-
-#: crates/glint-views/src/components/settings/files.rs
-msgid "Labels and tags"
 msgstr ""
 
 #: crates/glint-views/src/components/settings/files.rs

@@ -504,6 +504,8 @@ pub struct MarkSettings {
     /// Whether files dropped on one in the sidebar get it, and one that is dragged from there is put on what it is dropped on,
     /// off by default.
     pub drag: bool,
+    /// Whether the tags on a tile of the grid say their names, off by default: each is its sign alone.
+    pub names: bool,
 }
 
 /// What a folder keeps and shows of its own.
@@ -1386,6 +1388,7 @@ impl Settings {
             is_chosen(&self.file_dialogs),
             self.marks.ribbons,
             self.marks.drag,
+            self.marks.names,
         ];
         chosen.iter().filter(|chosen| **chosen).count()
     }
@@ -1547,6 +1550,7 @@ impl Serialize for Settings {
         out.serialize_field("labels", &self.labels)?;
         write_chosen(&mut out, "markRibbons", &self.marks.ribbons)?;
         write_chosen(&mut out, "markDrag", &self.marks.drag)?;
+        write_chosen(&mut out, "markNames", &self.marks.names)?;
         out.serialize_field("followXyplorer", &self.app.follow_xyplorer)?;
         self.write_sidebar(&mut out)?;
         write_chosen(&mut out, "hideHead", &self.hides.head)?;
@@ -1754,6 +1758,7 @@ lenient_deserialize!(Settings {
     "labels" => labels,
     "markRibbons" => marks.ribbons,
     "markDrag" => marks.drag,
+    "markNames" => marks.names,
     "followXyplorer" => app.follow_xyplorer,
     "sidebarTiles" => sidebar.sidebar_tiles,
     "sidebarFolded" => sidebar_folded,

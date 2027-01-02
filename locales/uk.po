@@ -15622,6 +15622,7 @@ msgstr "Теги: {tags}"
 #: crates/glint-views/src/components/miniature/head.rs
 #: crates/glint-views/src/components/pane_head/draw.rs
 #: crates/glint-views/src/components/preview/pane/several.rs
+#: crates/glint-views/src/dialogs/tags.rs
 #: crates/glint-views/src/plugins/page/tiles/draw.rs
 msgid "+{n}"
 msgstr "+{n}"
@@ -17661,10 +17662,6 @@ msgid "What's in this folder"
 msgstr "Що міститься в цій папці"
 
 #: crates/glint-views/src/components/pane_head/draw.rs
-msgid "Label {name}: {n}"
-msgstr "Мітка {name}: {n}"
-
-#: crates/glint-views/src/components/pane_head/draw.rs
 #: crates/glint-views/src/components/status_bar/summary.rs
 msgid "{name}: {count}"
 msgstr "{name}: {count}"
@@ -17720,6 +17717,14 @@ msgid "Move them into the files"
 msgstr "Перенести їх у файли"
 
 #: crates/glint-views/src/components/pane_head/head.rs
+msgid "Tag {name}: {n}"
+msgstr "Тег {name}: {n}"
+
+#: crates/glint-views/src/components/pane_head/head.rs
+msgid "Label {name}: {n}"
+msgstr "Мітка {name}: {n}"
+
+#: crates/glint-views/src/components/pane_head/head.rs
 msgid "{shown} of {count} shown"
 msgstr "Показано {shown} з {count}"
 
@@ -17746,6 +17751,11 @@ msgstr "Позначки перенесено у файли: {n}"
 #: crates/glint-views/src/components/pane_head/mod.rs
 msgid "About this folder"
 msgstr "Про цю папку"
+
+#: crates/glint-views/src/components/pane_head/rest.rs
+#: crates/glint-views/src/components/settings/files.rs
+msgid "Labels and tags"
+msgstr "Мітки та теги"
 
 #. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
 #: crates/glint-views/src/components/pane_head/tiled.rs
@@ -21015,6 +21025,16 @@ msgstr ""
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs
+msgid "Tag names in the grid"
+msgstr "Назви тегів у сітці"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid "Where a tile has room for it, each tag says its name beside its color"
+msgstr ""
+"Якщо на плитці є місце, поруч із кольором кожного тегу стоїть його назва"
+
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
 msgid "Drag labels and tags"
 msgstr "Перетягування міток і тегів"
 
@@ -21027,10 +21047,6 @@ msgstr ""
 "Файли, перетягнуті на мітку або тег у бічній панелі, отримують її, так само "
 "як і файл або папка, на які їх перетягнуто. Якщо елемент виділено, то все, "
 "що виділено, отримує її"
-
-#: crates/glint-views/src/components/settings/files.rs
-msgid "Labels and tags"
-msgstr "Мітки та теги"
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs

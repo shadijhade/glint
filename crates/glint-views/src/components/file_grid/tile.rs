@@ -17,7 +17,7 @@ use crate::components::held_files::spring_bar;
 use crate::components::menus::tooltip_under;
 use crate::components::row_facts::{Media, RowFacts, Want as FactsWant};
 use crate::components::shown_name::shown_name;
-use crate::dialogs::tags::{label_color, tag_color, tag_dots};
+use crate::dialogs::tags::{label_color, tag_color, tag_dots, tag_names};
 use crate::explorer::Comparison;
 use crate::kit::isolate_name;
 use crate::kit::prelude::*;
@@ -589,7 +589,7 @@ fn plain_tile(frame: &Rc<Frame>, spot: Spot, entry: &FileEntry, cx: &App) -> Any
     let (square, corners) = picture_square(frame, spot, entry, cx);
     let type_icon = type_icon::type_icon(frame, spot, entry, thumb, plate, cx);
     let (square, status) = badges(frame, i, entry, square, type_icon, (plate, corners), cx);
-    let (square, seen, comment) = marks_corner(frame, i, entry, square, (plate, corners), cx);
+    let (square, seen, comment) = marks_corner(frame, (i, thumb), entry, square, (plate, corners), cx);
     let square = scrub_and_lego(frame, i, entry, square, cx);
     let (line, counted) = line_of(frame, entry);
     // A size and a count are set as numbers are, and where an item is found is words.
@@ -841,19 +841,21 @@ fn badges(
     (square, status)
 }
 
-/// The item's tags, label and comment: the dots and the note on the picture's corner. Also gives the marks the name
-/// is drawn and spoken with.
+/// The item's tags, label and comment: the dots and the note on the corner of its picture, which is `wide`. Also gives the
+/// marks the name is drawn and spoken with.
 fn marks_corner<'a>(
     frame: &'a Frame,
-    i: usize,
+    (i, wide): (usize, f32),
     entry: &FileEntry,
     mut square: Div,
     at: (Plate, Corners),
     cx: &'a App,
 ) -> (Div, Option<Shown>, Option<&'a str>) {
+    /// From how many rems on a picture has room for the names of tags.
+    const NAMES_FROM: f32 = 5.5;
     let t = theme::tokens(cx);
     // The item's tags, as the list's rows show them: small colored dots, on the thumbnail's bottom corner at the
-    // reading direction's start (the cloud and lock marks are at its end).
+    // reading direction's start (the cloud and lock marks are at its end). Or their names, for whoever has them so.
     // Marks not read yet draw nothing; a label is the pill under the name, a comment the note beside the dots.
     let marks = frame.facts.read(cx).marks_of(&frame.facts_key, &entry.path);
     let seen = marks.map(|marks| shown(&crate::state::settings(cx).labels, marks));
@@ -862,11 +864,21 @@ fn marks_corner<'a>(
         .filter(|c| !c.trim().is_empty());
     // In a block, because `dots` borrows from `seen`, which is returned.
     {
+        let has_names = wide >= NAMES_FROM * f32::from(theme::rem_size(cx)) && crate::state::settings(cx).marks.names;
+        let names = seen
+            .as_ref()
+            .filter(|_| has_names)
+            .and_then(|seen| tag_names(("file-grid-tags", i), &seen.tags, px(wide * 0.75), cx));
         let dots = seen
             .as_ref()
+            .filter(|_| !has_names)
             .and_then(|seen| tag_dots(("file-grid-tags", i), &seen.tags, cx));
         let note = comment.map(|comment| note_mark(i, comment, t));
-        if dots.is_some() || note.is_some() {
+        if let Some(names) = names {
+            let note = note.map(|note| chip(note, cx).into_any_element());
+            let marks = std::iter::once(names.into_any_element()).chain(note);
+            square = square.child(on_corner(marks, i18n::is_rtl(), at));
+        } else if dots.is_some() || note.is_some() {
             let mark = div()
                 .flex()
                 .items_center()

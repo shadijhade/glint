@@ -672,6 +672,16 @@ impl SettingsView {
                 t,
             ),
             Self::flag(
+                "mark-names",
+                t!("Tag names in the grid"),
+                Some(t!(
+                    "Where a tile has room for it, each tag says its name beside its color"
+                )),
+                s.marks.names,
+                |s, v| s.marks.names = v,
+                t,
+            ),
+            Self::flag(
                 "mark-drag",
                 t!("Drag labels and tags"),
                 Some(t!(

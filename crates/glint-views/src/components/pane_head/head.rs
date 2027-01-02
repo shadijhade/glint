@@ -37,32 +37,59 @@ pub struct Head {
     pub is_gallery: bool,
     /// A folder on disk (not in an archive): the only kind whose marks are counted.
     pub real: bool,
-    /// The labels the items are shown with, each with how many; empty until that is known.
+    /// The labels the items are shown with and the tags they have, each with how many; empty until that is known.
     pub labels: Vec<LabelChip>,
     /// What plugins say of the folder, at most one of each.
     pub signs: Vec<Mark>,
 }
 
-/// A label's chip: the label the folder's items are shown with, and how many have it.
+/// A label's chip or a tag's: the label the folder's items are shown with, or the tag they have, and how many it is on.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct LabelChip {
     pub name: String,
-    /// The label's own color (it is the chip's dot, and nothing else of it).
+    /// Its own color (it is the chip's dot, and nothing else of it).
     pub color: Hsla,
     pub count: usize,
+    /// It is a tag's.
+    pub is_tag: bool,
+}
+
+impl LabelChip {
+    /// What pressing it puts in the search box.
+    pub(super) fn query(&self) -> String {
+        let (filter, name) = (if self.is_tag { "tag" } else { "label" }, self.name.replace('"', ""));
+        format!("{filter}:\"{name}\"")
+    }
+
+    /// "Label Red: 3", "Tag Work: 12".
+    pub(super) fn said(&self) -> SharedString {
+        let (name, n) = (self.name.clone(), format_count(self.count));
+        if self.is_tag {
+            t!("Tag {name}: {n}", name = name, n = n)
+        } else {
+            t!("Label {name}: {n}", name = name, n = n)
+        }
+    }
 }
 
 /// The chips for the labels of these marks: by the name each item is shown with (a renamed label by its name now,
-/// a 0.16 color tag as its label), the settings' labels first in their order, then the labels this PC lacks by name.
+/// a 0.16 color tag as its label), the settings' labels first in their order, then the labels this PC lacks by name. After
+/// them those for the tags, the commonest first.
 pub fn label_chips<'a>(labels: &[Label], items: impl IntoIterator<Item = &'a Marks>) -> Vec<LabelChip> {
     // Case-folded name -> (place in the labels, name to show, count).
     let mut found: HashMap<String, (Option<usize>, String, usize)> = HashMap::new();
+    let mut tagged: HashMap<String, (String, usize)> = HashMap::new();
     for marks in items {
         let shown = shown(labels, marks);
         if let Some(name) = shown.label {
             found.entry(name.to_lowercase()).or_insert((shown.place, name, 0)).2 += 1;
         }
+        for tag in shown.tags {
+            tagged.entry(tag.to_lowercase()).or_insert((tag, 0)).1 += 1;
+        }
     }
+    let mut tagged: Vec<(String, (String, usize))> = tagged.into_iter().collect();
+    tagged.sort_by(|(a, (_, many)), (b, (_, more))| more.cmp(many).then_with(|| a.cmp(b)));
     let mut all: Vec<(Option<usize>, String, usize)> = found.into_values().collect();
     all.sort_by(|a, b| match (a.0, b.0) {
         (Some(x), Some(y)) => x.cmp(&y),
@@ -70,21 +97,22 @@ pub fn label_chips<'a>(labels: &[Label], items: impl IntoIterator<Item = &'a Mar
         (None, Some(_)) => std::cmp::Ordering::Greater,
         (None, None) => a.1.to_lowercase().cmp(&b.1.to_lowercase()),
     });
-    all.into_iter()
-        .map(|(place, name, count)| LabelChip {
-            color: match place.and_then(|i| labels.get(i)) {
-                Some(label) => theme::label_tone(label.color),
-                None => tags::tag_color(&name),
-            },
-            name,
-            count,
-        })
-        .collect()
-}
-
-/// What pressing a label's chip puts in the search box.
-pub(super) fn label_query(name: &str) -> String {
-    format!("label:\"{}\"", name.replace('"', ""))
+    let labeled = all.into_iter().map(|(place, name, count)| LabelChip {
+        color: match place.and_then(|i| labels.get(i)) {
+            Some(label) => theme::label_tone(label.color),
+            None => tags::tag_color(&name),
+        },
+        name,
+        count,
+        is_tag: false,
+    });
+    let tagged = tagged.into_iter().map(|(_, (name, count))| LabelChip {
+        color: tags::tag_color(&name),
+        name,
+        count,
+        is_tag: true,
+    });
+    labeled.chain(tagged).collect()
 }
 
 /// The line under the name: how many folders and files and how much they weigh, which is `whole` with all that is in the

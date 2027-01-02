@@ -242,7 +242,11 @@ fn a_chip_shows_only_its_kind_and_pressed_again_everything(cx: &mut TestAppConte
 fn only_the_chips_that_fit_are_drawn() {
     // 100 px each, 6 between them; the chip for the rest is 40, or 70 where it stands for them all.
     let drawn = |kinds: usize, room: f32| split_room(&vec![100.; kinds], 40., 70., &[], 6., room);
-    let fit = |kinds: usize, rest: bool| Fit { kinds, rest, labels: 0 };
+    let fit = |kinds: usize, rest: bool| Fit {
+        kinds,
+        rest,
+        ..Fit::default()
+    };
     assert_eq!(drawn(0, 500.), fit(0, false));
     // Room for all of them, to the pixel: none is left out, so nothing counts the rest.
     assert_eq!(drawn(3, 312.), fit(3, false));
@@ -1120,7 +1124,50 @@ fn a_color_tag_counts_under_its_label_and_a_renamed_label_under_its_name_now() {
         theme::label_tone(0x00ef_4444),
         "the label's own color is the dot's"
     );
-    assert_eq!(label_chips(&labels, &[marked(None, &["x"])]), Vec::<LabelChip>::new());
+    // The tags come after the labels, the commonest first, whatever their letters' case.
+    let tagged = [
+        marked(None, &["rust", "Config"]),
+        marked(Some("Red"), &["config"]),
+        marked(None, &["Red", "config"]),
+    ];
+    let chips = label_chips(&labels, &tagged);
+    let said: Vec<(String, String)> = chips.iter().map(|c| (c.query(), c.said().to_string())).collect();
+    let said: Vec<(&str, &str)> = said
+        .iter()
+        .map(|(query, said)| (query.as_str(), said.as_str()))
+        .collect();
+    assert_eq!(
+        said,
+        [
+            ("label:\"Red\"", "Label Red: 2"),
+            ("tag:\"Config\"", "Tag Config: 3"),
+            ("tag:\"rust\"", "Tag rust: 1"),
+        ]
+    );
+}
+
+/// The tags of the items in a folder are in its head too, and those with no room for a chip in a menu of one
+/// ([#220](https://github.com/shadijhade/glint/issues/220)).
+#[gpui_kit::test]
+fn a_tag_is_filtered_by_from_its_chip_and_from_the_menu_of_those_without_one(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let world = World::default();
+    let tags: Vec<String> = (0..30).map(|i| format!("tag {i:02}")).collect();
+    let all: Vec<&str> = tags.iter().map(String::as_str).collect();
+    *world.index.lock().unwrap() = Some(vec![
+        item("f0000.txt", None, &all),
+        item("f0001.txt", None, &["tag 07"]),
+    ]);
+    let (head, mut visual, _) = open_marks(cx, 3, &[], &world);
+    testing::settle(&mut visual, "the tags", |visual| chips_of(&head, visual).len() == 30);
+    assert_eq!(chips_of(&head, &mut visual)[0], ("tag 07".to_owned(), 2));
+    testing::click(&mut visual, ("pane-head-label", 0usize));
+    assert_eq!(filter_of(&mut visual), "tag:\"tag 07\"");
+    testing::click(&mut visual, ("pane-head-label", 0usize));
+    assert_eq!(filter_of(&mut visual), "");
+    testing::click(&mut visual, "pane-head-more-labels");
+    testing::choose(&mut visual, "Tag tag 29: 1");
+    assert_eq!(filter_of(&mut visual), "tag:\"tag 29\"");
 }
 
 #[gpui_kit::test]
@@ -1208,7 +1255,12 @@ fn the_folder_in_the_head_is_in_the_color_of_its_label_and_follows_it(cx: &mut T
 fn in_a_narrow_pane_the_kinds_keep_their_chips_and_the_labels_take_what_is_left() {
     // Two kinds' chips (206 px with the 6 between them) and three labels', each 56 more with its gap.
     let drawn = |room: f32| split_room(&[100., 100.], 40., 70., &[50., 50., 50.], 6., room);
-    let fit = |kinds: usize, rest: bool, labels: usize| Fit { kinds, rest, labels };
+    let fit = |kinds: usize, rest: bool, labels: usize| Fit {
+        kinds,
+        rest,
+        labels,
+        more_labels: false,
+    };
     assert_eq!(drawn(374.), fit(2, false, 3));
     assert_eq!(drawn(373.), fit(2, false, 2));
     // Room for the kinds, not for a label: the kinds are whole.
@@ -1320,7 +1372,7 @@ fn an_arabic_label_name_mirrors_the_chips_and_nothing_overlaps(cx: &mut TestAppC
         item("f0001.txt", Some("قيد المراجعة"), &[]),
     ]);
     let (head, mut visual, _) = open_marks(cx, 3, &[], &world);
-    wait_for_chips(&head, &mut visual, &[("قيد المراجعة", 1), ("مهم جدا", 1)]);
+    wait_for_chips(&head, &mut visual, &[("قيد المراجعة", 1), ("مهم جدا", 1), ("وسم", 1)]);
     testing::set_rtl(true);
     visual.update(|_, cx| head.update(cx, |_, cx| cx.notify()));
     let (a, b, title) = visual.update(|window, cx| {

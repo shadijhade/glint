@@ -1,7 +1,7 @@
 //! How a pane head is drawn: the name block, the chips and the end block. The line under them is `band.rs`.
 
 use super::band::{Pointed, tone};
-use super::head::{Head, LabelChip, label_query};
+use super::head::{Head, LabelChip};
 use super::lenses::Lens;
 use super::{CHIPS, PaneHead, cover};
 use crate::components::file_grid::open_folder;
@@ -175,15 +175,11 @@ const fn heft(weight: HeadWeight) -> FontWeight {
 }
 
 impl PaneHead {
-    /// A label's chip: its color is its dot's alone; lit (the box holds its filter) is the kit's own state.
+    /// A label's chip or a tag's: its color is its dot's alone; lit (the box holds its filter) is the kit's own state.
     fn label_chip(i: usize, head: &Head, label: &LabelChip, t: &theme::Tokens, cx: &mut Context<Self>) -> AnyElement {
-        let query = label_query(&label.name);
+        let query = label.query();
         let lit = head.filter.trim() == query;
-        let said = t!(
-            "Label {name}: {n}",
-            name = label.name.clone(),
-            n = format_count(label.count)
-        );
+        let said = label.said();
         let tab = head.tab;
         Button::new(("pane-head-label", i))
             .custom(
@@ -342,8 +338,10 @@ pub(super) struct Fit {
     /// The kinds after those have one for them all ("+3"), which is the only one where not even the commonest fits
     /// beside it ("8 kinds").
     pub rest: bool,
-    /// How many of the labels have one each.
+    /// How many of the labels and tags have one each.
     pub labels: usize,
+    /// The labels and tags after those have one for them all.
+    pub more_labels: bool,
 }
 
 /// What gets a chip in `room`, given how wide each would be: the kinds first (the commonest few), then one chip for the
@@ -690,7 +688,22 @@ impl PaneHead {
         // Reckoned for every kind, which is as wide as it gets.
         let rest = chip_width(&[rest_words(1, kinds.len())], window);
         let all = chip_width(&[rest_words(0, kinds.len())], window);
-        split_room(&kinds, rest, all, &labels, gap, room - pills_room)
+        let split = |room: f32| split_room(&kinds, rest, all, &labels, gap, room - pills_room);
+        let fit = split(room);
+        if fit.labels == labels.len() {
+            return fit;
+        }
+        // One chip more has those that have none, and takes its room before the others do. Where not even the commonest
+        // kind would be left beside it, it isn't there.
+        let more = chip_width(&[rest_words(1, labels.len())], window) + rem * 0.25;
+        let beside = split(room - more - gap);
+        if beside.kinds == 0 && !beside.rest && !kinds.is_empty() {
+            return fit;
+        }
+        Fit {
+            more_labels: room - pills_room >= more,
+            ..beside
+        }
     }
 
     /// The smart buttons at the very end, then the chips before them: one box whose width doesn't depend on
@@ -750,7 +763,11 @@ impl PaneHead {
             .children(head.labels.iter().take(fit.labels).enumerate().map(|(i, label)| {
                 let chip = Self::label_chip(i, head, label, t, cx);
                 cover::grounded(chip, cx)
-            }));
+            }))
+            .children(
+                self.more_labels_chip(head, fit, t, cx)
+                    .map(|chip| cover::grounded(chip, cx)),
+            );
         let pills = lenses
             .iter()
             .filter(|_| pills != Pills::Gone)

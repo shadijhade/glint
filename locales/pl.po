@@ -15544,6 +15544,7 @@ msgstr "Tagi: {tags}"
 #: crates/glint-views/src/components/miniature/head.rs
 #: crates/glint-views/src/components/pane_head/draw.rs
 #: crates/glint-views/src/components/preview/pane/several.rs
+#: crates/glint-views/src/dialogs/tags.rs
 #: crates/glint-views/src/plugins/page/tiles/draw.rs
 msgid "+{n}"
 msgstr "+{n}"
@@ -17491,10 +17492,6 @@ msgid "What's in this folder"
 msgstr "Zawartość tego folderu"
 
 #: crates/glint-views/src/components/pane_head/draw.rs
-msgid "Label {name}: {n}"
-msgstr "Etykieta {name}: {n}"
-
-#: crates/glint-views/src/components/pane_head/draw.rs
 #: crates/glint-views/src/components/status_bar/summary.rs
 msgid "{name}: {count}"
 msgstr "{name}: {count}"
@@ -17540,6 +17537,14 @@ msgid "Move them into the files"
 msgstr "Przenieś do plików"
 
 #: crates/glint-views/src/components/pane_head/head.rs
+msgid "Tag {name}: {n}"
+msgstr "Tag {name}: {n}"
+
+#: crates/glint-views/src/components/pane_head/head.rs
+msgid "Label {name}: {n}"
+msgstr "Etykieta {name}: {n}"
+
+#: crates/glint-views/src/components/pane_head/head.rs
 msgid "{shown} of {count} shown"
 msgstr "Wyświetlono {shown} z {count}"
 
@@ -17566,6 +17571,11 @@ msgstr "Przeniesiono oznaczenia do plików ({n})"
 #: crates/glint-views/src/components/pane_head/mod.rs
 msgid "About this folder"
 msgstr "Informacje o tym folderze"
+
+#: crates/glint-views/src/components/pane_head/rest.rs
+#: crates/glint-views/src/components/settings/files.rs
+msgid "Labels and tags"
+msgstr "Etykiety i tagi"
 
 #. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
 #: crates/glint-views/src/components/pane_head/tiled.rs
@@ -20782,6 +20792,15 @@ msgstr ""
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs
+msgid "Tag names in the grid"
+msgstr "Nazwy tagów w siatce"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid "Where a tile has room for it, each tag says its name beside its color"
+msgstr "Gdy kafelek ma na to miejsce, każdy tag pokazuje nazwę obok koloru"
+
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
 msgid "Drag labels and tags"
 msgstr "Przeciąganie etykiet i tagów"
 
@@ -20794,10 +20813,6 @@ msgstr ""
 "Pliki upuszczone na etykietę lub tag na pasku bocznym otrzymują je, podobnie "
 "jak plik lub folder, na który przeciągnięto etykietę lub tag. Jeśli element "
 "jest zaznaczony, otrzymują je wszystkie zaznaczone"
-
-#: crates/glint-views/src/components/settings/files.rs
-msgid "Labels and tags"
-msgstr "Etykiety i tagi"
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs

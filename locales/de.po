@@ -15521,6 +15521,7 @@ msgstr "Tags: {tags}"
 #: crates/glint-views/src/components/miniature/head.rs
 #: crates/glint-views/src/components/pane_head/draw.rs
 #: crates/glint-views/src/components/preview/pane/several.rs
+#: crates/glint-views/src/dialogs/tags.rs
 #: crates/glint-views/src/plugins/page/tiles/draw.rs
 msgid "+{n}"
 msgstr "+{n}"
@@ -17360,10 +17361,6 @@ msgid "What's in this folder"
 msgstr "Was in diesem Ordner ist"
 
 #: crates/glint-views/src/components/pane_head/draw.rs
-msgid "Label {name}: {n}"
-msgstr "Label {name}: {n}"
-
-#: crates/glint-views/src/components/pane_head/draw.rs
 #: crates/glint-views/src/components/status_bar/summary.rs
 msgid "{name}: {count}"
 msgstr "{name}: {count}"
@@ -17397,6 +17394,14 @@ msgid "Move them into the files"
 msgstr "In die Dateien verschieben"
 
 #: crates/glint-views/src/components/pane_head/head.rs
+msgid "Tag {name}: {n}"
+msgstr "Tag {name}: {n}"
+
+#: crates/glint-views/src/components/pane_head/head.rs
+msgid "Label {name}: {n}"
+msgstr "Label {name}: {n}"
+
+#: crates/glint-views/src/components/pane_head/head.rs
 msgid "{shown} of {count} shown"
 msgstr "{shown} von {count} angezeigt"
 
@@ -17423,6 +17428,11 @@ msgstr "Die Markierungen von {n} in die Dateien verschoben"
 #: crates/glint-views/src/components/pane_head/mod.rs
 msgid "About this folder"
 msgstr "Über diesen Ordner"
+
+#: crates/glint-views/src/components/pane_head/rest.rs
+#: crates/glint-views/src/components/settings/files.rs
+msgid "Labels and tags"
+msgstr "Labels und Tags"
 
 #. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
 #: crates/glint-views/src/components/pane_head/tiled.rs
@@ -20594,6 +20604,16 @@ msgstr ""
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs
+msgid "Tag names in the grid"
+msgstr "Tag-Namen im Raster"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid "Where a tile has room for it, each tag says its name beside its color"
+msgstr ""
+"Wo eine Kachel Platz dafür hat, steht der Name jedes Tags neben seiner Farbe"
+
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
 msgid "Drag labels and tags"
 msgstr "Labels und Tags ziehen"
 
@@ -20607,10 +20627,6 @@ msgstr ""
 "erhalten es. Ebenso eine Datei oder ein Ordner, wenn ein Label oder Tag "
 "darauf gezogen wird. Bei einem ausgewählten Element erhält es die ganze "
 "Auswahl"
-
-#: crates/glint-views/src/components/settings/files.rs
-msgid "Labels and tags"
-msgstr "Labels und Tags"
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs

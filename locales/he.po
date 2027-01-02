@@ -15265,6 +15265,7 @@ msgstr "תגיות: {tags}"
 #: crates/glint-views/src/components/miniature/head.rs
 #: crates/glint-views/src/components/pane_head/draw.rs
 #: crates/glint-views/src/components/preview/pane/several.rs
+#: crates/glint-views/src/dialogs/tags.rs
 #: crates/glint-views/src/plugins/page/tiles/draw.rs
 msgid "+{n}"
 msgstr "+{n}"
@@ -17183,10 +17184,6 @@ msgid "What's in this folder"
 msgstr "מה יש בתיקייה זו"
 
 #: crates/glint-views/src/components/pane_head/draw.rs
-msgid "Label {name}: {n}"
-msgstr "תווית {name}: {n}"
-
-#: crates/glint-views/src/components/pane_head/draw.rs
 #: crates/glint-views/src/components/status_bar/summary.rs
 msgid "{name}: {count}"
 msgstr "{name}: {count}"
@@ -17232,6 +17229,14 @@ msgid "Move them into the files"
 msgstr "העבר אותם לתוך הקבצים"
 
 #: crates/glint-views/src/components/pane_head/head.rs
+msgid "Tag {name}: {n}"
+msgstr "תגית {name}: {n}"
+
+#: crates/glint-views/src/components/pane_head/head.rs
+msgid "Label {name}: {n}"
+msgstr "תווית {name}: {n}"
+
+#: crates/glint-views/src/components/pane_head/head.rs
 msgid "{shown} of {count} shown"
 msgstr "מוצגים {shown} מתוך {count}"
 
@@ -17258,6 +17263,11 @@ msgstr "הועברו הסימונים של {n} לתוך הקבצים"
 #: crates/glint-views/src/components/pane_head/mod.rs
 msgid "About this folder"
 msgstr "אודות תיקייה זו"
+
+#: crates/glint-views/src/components/pane_head/rest.rs
+#: crates/glint-views/src/components/settings/files.rs
+msgid "Labels and tags"
+msgstr "תוויות ותגיות"
 
 #. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
 #: crates/glint-views/src/components/pane_head/tiled.rs
@@ -20418,6 +20428,15 @@ msgstr ""
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs
+msgid "Tag names in the grid"
+msgstr "שמות התגיות ברשת"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid "Where a tile has room for it, each tag says its name beside its color"
+msgstr "כשיש מקום באריח, כל תגית מציגה את שמה ליד הצבע שלה"
+
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
 msgid "Drag labels and tags"
 msgstr "גרירת תוויות ותגיות"
 
@@ -20429,10 +20448,6 @@ msgid ""
 msgstr ""
 "קבצים שמשחררים על תווית או תגית בסרגל הצד מקבלים אותה, וכך גם קובץ או תיקייה "
 "שגוררים אליהם תווית או תגית. אם הפריט נבחר, כל הפריטים שנבחרו מקבלים אותה"
-
-#: crates/glint-views/src/components/settings/files.rs
-msgid "Labels and tags"
-msgstr "תוויות ותגיות"
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs

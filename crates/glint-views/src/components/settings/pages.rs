@@ -1398,6 +1398,11 @@ pub const SEARCH: &[Entry] = &[
     ),
     entry(
         Page::Labels,
+        glint_model::english!("Tag names in the grid"),
+        "badge pill text word thumbnail tile picture label tags show",
+    ),
+    entry(
+        Page::Labels,
         glint_model::english!("Drag labels and tags"),
         "drag and drop sidebar files onto a label tag finder",
     ),

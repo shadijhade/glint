@@ -15600,6 +15600,7 @@ msgstr "الوسوم: {tags}"
 #: crates/glint-views/src/components/miniature/head.rs
 #: crates/glint-views/src/components/pane_head/draw.rs
 #: crates/glint-views/src/components/preview/pane/several.rs
+#: crates/glint-views/src/dialogs/tags.rs
 #: crates/glint-views/src/plugins/page/tiles/draw.rs
 msgid "+{n}"
 msgstr "+{n}"
@@ -17813,10 +17814,6 @@ msgid "What's in this folder"
 msgstr "محتويات هذا المجلد"
 
 #: crates/glint-views/src/components/pane_head/draw.rs
-msgid "Label {name}: {n}"
-msgstr "التصنيف {name}: {n}"
-
-#: crates/glint-views/src/components/pane_head/draw.rs
 #: crates/glint-views/src/components/status_bar/summary.rs
 msgid "{name}: {count}"
 msgstr "{name}: {count}"
@@ -17892,6 +17889,14 @@ msgid "Move them into the files"
 msgstr "نقلها إلى داخل الملفات"
 
 #: crates/glint-views/src/components/pane_head/head.rs
+msgid "Tag {name}: {n}"
+msgstr "الوسم {name}: {n}"
+
+#: crates/glint-views/src/components/pane_head/head.rs
+msgid "Label {name}: {n}"
+msgstr "التصنيف {name}: {n}"
+
+#: crates/glint-views/src/components/pane_head/head.rs
 msgid "{shown} of {count} shown"
 msgstr "يُعرض {shown} من {count}"
 
@@ -17918,6 +17923,11 @@ msgstr "تم نقل علامات العناصر ({n}) إلى داخل الملف
 #: crates/glint-views/src/components/pane_head/mod.rs
 msgid "About this folder"
 msgstr "عن هذا المجلد"
+
+#: crates/glint-views/src/components/pane_head/rest.rs
+#: crates/glint-views/src/components/settings/files.rs
+msgid "Labels and tags"
+msgstr "التصنيفات والوسوم"
 
 #. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
 #: crates/glint-views/src/components/pane_head/tiled.rs
@@ -21255,6 +21265,15 @@ msgstr ""
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs
+msgid "Tag names in the grid"
+msgstr "أسماء الوسوم في الشبكة"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid "Where a tile has room for it, each tag says its name beside its color"
+msgstr "حيث يتّسع المربع، يظهر اسم كل وسم بجانب لونه"
+
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
 msgid "Drag labels and tags"
 msgstr "سحب التصنيفات والوسوم"
 
@@ -21267,10 +21286,6 @@ msgstr ""
 "الملفات التي تُفلت على تصنيف أو وسم في الشريط الجانبي تأخذه، وكذلك الملف أو "
 "المجلد الذي يُسحب إليه أحدهما. وإذا كان العنصر محددًا أخذته كل العناصر "
 "المحددة"
-
-#: crates/glint-views/src/components/settings/files.rs
-msgid "Labels and tags"
-msgstr "التصنيفات والوسوم"
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs

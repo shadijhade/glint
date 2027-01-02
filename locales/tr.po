@@ -15349,6 +15349,7 @@ msgstr "Etiketler: {tags}"
 #: crates/glint-views/src/components/miniature/head.rs
 #: crates/glint-views/src/components/pane_head/draw.rs
 #: crates/glint-views/src/components/preview/pane/several.rs
+#: crates/glint-views/src/dialogs/tags.rs
 #: crates/glint-views/src/plugins/page/tiles/draw.rs
 msgid "+{n}"
 msgstr "+{n}"
@@ -17177,10 +17178,6 @@ msgid "What's in this folder"
 msgstr "Bu klasörde neler var"
 
 #: crates/glint-views/src/components/pane_head/draw.rs
-msgid "Label {name}: {n}"
-msgstr "Renk etiketi {name}: {n}"
-
-#: crates/glint-views/src/components/pane_head/draw.rs
 #: crates/glint-views/src/components/status_bar/summary.rs
 msgid "{name}: {count}"
 msgstr "{name}: {count}"
@@ -17214,6 +17211,14 @@ msgid "Move them into the files"
 msgstr "Dosyalara taşı"
 
 #: crates/glint-views/src/components/pane_head/head.rs
+msgid "Tag {name}: {n}"
+msgstr "Etiket {name}: {n}"
+
+#: crates/glint-views/src/components/pane_head/head.rs
+msgid "Label {name}: {n}"
+msgstr "Renk etiketi {name}: {n}"
+
+#: crates/glint-views/src/components/pane_head/head.rs
 msgid "{shown} of {count} shown"
 msgstr "{count} öğeden {shown} tanesi gösteriliyor"
 
@@ -17240,6 +17245,11 @@ msgstr "{n}'nin işaretleri dosyalara taşındı"
 #: crates/glint-views/src/components/pane_head/mod.rs
 msgid "About this folder"
 msgstr "Bu klasör hakkında"
+
+#: crates/glint-views/src/components/pane_head/rest.rs
+#: crates/glint-views/src/components/settings/files.rs
+msgid "Labels and tags"
+msgstr "Renk etiketleri ve etiketler"
 
 #. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
 #: crates/glint-views/src/components/pane_head/tiled.rs
@@ -20397,6 +20407,15 @@ msgstr ""
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs
+msgid "Tag names in the grid"
+msgstr "Izgarada etiket adları"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid "Where a tile has room for it, each tag says its name beside its color"
+msgstr "Döşemede yer varsa her etiketin adı renginin yanında görünür"
+
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
 msgid "Drag labels and tags"
 msgstr "Renk etiketlerini ve etiketleri sürükleme"
 
@@ -20409,10 +20428,6 @@ msgstr ""
 "Kenar çubuğundaki bir renk etiketinin veya etiketin üzerine bırakılan "
 "dosyalar onu alır; üzerine bir renk etiketi veya etiket sürüklenen dosya ya "
 "da klasör de alır. Öğe seçiliyse seçilenlerin tümü alır"
-
-#: crates/glint-views/src/components/settings/files.rs
-msgid "Labels and tags"
-msgstr "Renk etiketleri ve etiketler"
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs

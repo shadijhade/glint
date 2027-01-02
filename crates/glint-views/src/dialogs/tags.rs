@@ -170,6 +170,60 @@ pub fn tag_dots(id: impl Into<ElementId>, tags: &[String], cx: &App) -> Option<i
     )
 }
 
+/// The most tags that a tile says the names of. One line more counts the others.
+const MOST_NAMES: usize = 3;
+
+/// The same tags as [`tag_dots`], each its sign and its name on a line of its own, no wider than `widest`: for a tile that has
+/// room for it ([issue 220](https://github.com/shadijhade/glint/issues/220)).
+pub fn tag_names(id: impl Into<ElementId>, tags: &[String], widest: Pixels, cx: &App) -> Option<impl IntoElement> {
+    if tags.is_empty() {
+        return None;
+    }
+    let t = theme::tokens(cx);
+    let text = t!("Tags: {tags}", tags = crate::i18n::list(tags));
+    let tip = text.clone();
+    // The last line there is room for is that of the last tag, or of all that have none.
+    let named = if tags.len() > MOST_NAMES {
+        MOST_NAMES - 1
+    } else {
+        tags.len()
+    };
+    let line = || {
+        row_start()
+            .max_w(widest)
+            .items_center()
+            .gap(space(1.))
+            .px(space(1.5))
+            .py(space(0.5))
+            .rounded(theme::size::RADIUS_PILL)
+            .bg(t.background)
+            .shadow(theme::elevation::raised(cx))
+    };
+    let name = |tag: &String| {
+        line()
+            .child(tag_sign(tag, t.background, cx).flex_none())
+            .child(div().min_w_0().truncate().child(isolate(tag.clone())))
+    };
+    let others = tags.len() - named;
+    let others = (others > 0).then(|| line().child(t!("+{n}", n = others)));
+    Some(
+        col()
+            .id(id)
+            .role(Role::Group)
+            .aria_label(text)
+            .test_support()
+            .flex_none()
+            .items_start()
+            .gap(space(0.5))
+            .text_size(theme::size::XXS)
+            .line_height(rems(1.))
+            .text_color(t.foreground)
+            .tooltip(move |window, cx| tooltip(tip.clone(), window, cx))
+            .children(tags.iter().take(named).map(name))
+            .children(others),
+    )
+}
+
 /// Adds `add` to and takes `remove` off the tags of `paths`: [`set_marks`] with a tags change, so a backend that knows
 /// marks gives it an Undo step too.
 pub fn set_tags(window: &mut Window, cx: &mut App, paths: Vec<String>, add: Vec<String>, remove: Vec<String>) {

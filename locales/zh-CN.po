@@ -14959,6 +14959,7 @@ msgstr "标签：{tags}"
 #: crates/glint-views/src/components/miniature/head.rs
 #: crates/glint-views/src/components/pane_head/draw.rs
 #: crates/glint-views/src/components/preview/pane/several.rs
+#: crates/glint-views/src/dialogs/tags.rs
 #: crates/glint-views/src/plugins/page/tiles/draw.rs
 msgid "+{n}"
 msgstr "+{n}"
@@ -16708,10 +16709,6 @@ msgid "What's in this folder"
 msgstr "此文件夹中的内容"
 
 #: crates/glint-views/src/components/pane_head/draw.rs
-msgid "Label {name}: {n}"
-msgstr "颜色标签 {name}：{n}"
-
-#: crates/glint-views/src/components/pane_head/draw.rs
 #: crates/glint-views/src/components/status_bar/summary.rs
 msgid "{name}: {count}"
 msgstr "{name}：{count}"
@@ -16745,6 +16742,14 @@ msgid "Move them into the files"
 msgstr "将它们移入文件"
 
 #: crates/glint-views/src/components/pane_head/head.rs
+msgid "Tag {name}: {n}"
+msgstr "标签 {name}：{n}"
+
+#: crates/glint-views/src/components/pane_head/head.rs
+msgid "Label {name}: {n}"
+msgstr "颜色标签 {name}：{n}"
+
+#: crates/glint-views/src/components/pane_head/head.rs
 msgid "{shown} of {count} shown"
 msgstr "已显示 {count} 个中的 {shown} 个"
 
@@ -16771,6 +16776,11 @@ msgstr "已将 {n} 项的标记移入文件"
 #: crates/glint-views/src/components/pane_head/mod.rs
 msgid "About this folder"
 msgstr "关于此文件夹"
+
+#: crates/glint-views/src/components/pane_head/rest.rs
+#: crates/glint-views/src/components/settings/files.rs
+msgid "Labels and tags"
+msgstr "颜色标签和标签"
 
 #. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
 #: crates/glint-views/src/components/pane_head/tiled.rs
@@ -19758,6 +19768,15 @@ msgstr "以颜色标签或标签的颜色显示的小丝带，用在侧边栏、
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs
+msgid "Tag names in the grid"
+msgstr "在网格中显示标签名称"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid "Where a tile has room for it, each tag says its name beside its color"
+msgstr "磁贴有足够空间时，每个标签在其颜色旁显示名称"
+
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
 msgid "Drag labels and tags"
 msgstr "拖动颜色标签和标签"
 
@@ -19767,10 +19786,6 @@ msgid ""
 "or a folder that one is dragged onto. With a selected item, all that is "
 "selected gets it"
 msgstr "拖放到侧边栏中颜色标签或标签上的文件会获得它；把颜色标签或标签拖到文件或文件夹上也一样。如果该项目已选中，所有选中的项目都会获得它"
-
-#: crates/glint-views/src/components/settings/files.rs
-msgid "Labels and tags"
-msgstr "颜色标签和标签"
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs

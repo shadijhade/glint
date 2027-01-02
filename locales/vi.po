@@ -15304,6 +15304,7 @@ msgstr "Thẻ: {tags}"
 #: crates/glint-views/src/components/miniature/head.rs
 #: crates/glint-views/src/components/pane_head/draw.rs
 #: crates/glint-views/src/components/preview/pane/several.rs
+#: crates/glint-views/src/dialogs/tags.rs
 #: crates/glint-views/src/plugins/page/tiles/draw.rs
 msgid "+{n}"
 msgstr "+{n}"
@@ -17126,10 +17127,6 @@ msgid "What's in this folder"
 msgstr "Có gì trong thư mục này"
 
 #: crates/glint-views/src/components/pane_head/draw.rs
-msgid "Label {name}: {n}"
-msgstr "Nhãn {name}: {n}"
-
-#: crates/glint-views/src/components/pane_head/draw.rs
 #: crates/glint-views/src/components/status_bar/summary.rs
 msgid "{name}: {count}"
 msgstr "{name}: {count}"
@@ -17163,6 +17160,14 @@ msgid "Move them into the files"
 msgstr "Chuyển vào trong các tệp"
 
 #: crates/glint-views/src/components/pane_head/head.rs
+msgid "Tag {name}: {n}"
+msgstr "Thẻ {name}: {n}"
+
+#: crates/glint-views/src/components/pane_head/head.rs
+msgid "Label {name}: {n}"
+msgstr "Nhãn {name}: {n}"
+
+#: crates/glint-views/src/components/pane_head/head.rs
 msgid "{shown} of {count} shown"
 msgstr "Đang hiện {shown} trên {count}"
 
@@ -17189,6 +17194,11 @@ msgstr "Đã chuyển dấu của {n} vào trong tệp"
 #: crates/glint-views/src/components/pane_head/mod.rs
 msgid "About this folder"
 msgstr "Về thư mục này"
+
+#: crates/glint-views/src/components/pane_head/rest.rs
+#: crates/glint-views/src/components/settings/files.rs
+msgid "Labels and tags"
+msgstr "Nhãn và thẻ"
 
 #. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
 #: crates/glint-views/src/components/pane_head/tiled.rs
@@ -20314,6 +20324,15 @@ msgstr ""
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs
+msgid "Tag names in the grid"
+msgstr "Tên thẻ trong lưới"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid "Where a tile has room for it, each tag says its name beside its color"
+msgstr "Khi ô đủ chỗ, mỗi thẻ hiện tên bên cạnh màu của nó"
+
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
 msgid "Drag labels and tags"
 msgstr "Kéo nhãn và thẻ"
 
@@ -20326,10 +20345,6 @@ msgstr ""
 "Tệp được thả vào một nhãn hoặc thẻ trong thanh bên sẽ được gắn nhãn hoặc thẻ "
 "đó, và tệp hay thư mục được kéo nhãn hoặc thẻ vào cũng vậy. Với mục đã chọn, "
 "mọi mục đã chọn đều được gắn"
-
-#: crates/glint-views/src/components/settings/files.rs
-msgid "Labels and tags"
-msgstr "Nhãn và thẻ"
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs

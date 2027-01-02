@@ -15430,6 +15430,7 @@ msgstr "Etiquetas: {tags}"
 #: crates/glint-views/src/components/miniature/head.rs
 #: crates/glint-views/src/components/pane_head/draw.rs
 #: crates/glint-views/src/components/preview/pane/several.rs
+#: crates/glint-views/src/dialogs/tags.rs
 #: crates/glint-views/src/plugins/page/tiles/draw.rs
 msgid "+{n}"
 msgstr "+{n}"
@@ -17267,10 +17268,6 @@ msgid "What's in this folder"
 msgstr "Qué hay en esta carpeta"
 
 #: crates/glint-views/src/components/pane_head/draw.rs
-msgid "Label {name}: {n}"
-msgstr "Rótulo {name}: {n}"
-
-#: crates/glint-views/src/components/pane_head/draw.rs
 #: crates/glint-views/src/components/status_bar/summary.rs
 msgid "{name}: {count}"
 msgstr "{name}: {count}"
@@ -17304,6 +17301,14 @@ msgid "Move them into the files"
 msgstr "Moverlas a los archivos"
 
 #: crates/glint-views/src/components/pane_head/head.rs
+msgid "Tag {name}: {n}"
+msgstr "Etiqueta {name}: {n}"
+
+#: crates/glint-views/src/components/pane_head/head.rs
+msgid "Label {name}: {n}"
+msgstr "Rótulo {name}: {n}"
+
+#: crates/glint-views/src/components/pane_head/head.rs
 msgid "{shown} of {count} shown"
 msgstr "Mostrando {shown} de {count}"
 
@@ -17330,6 +17335,11 @@ msgstr "Se movieron las marcas de {n} a los archivos"
 #: crates/glint-views/src/components/pane_head/mod.rs
 msgid "About this folder"
 msgstr "Acerca de esta carpeta"
+
+#: crates/glint-views/src/components/pane_head/rest.rs
+#: crates/glint-views/src/components/settings/files.rs
+msgid "Labels and tags"
+msgstr "Rótulos y etiquetas"
 
 #. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
 #: crates/glint-views/src/components/pane_head/tiled.rs
@@ -20494,6 +20504,17 @@ msgstr ""
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs
+msgid "Tag names in the grid"
+msgstr "Nombres de las etiquetas en la cuadrícula"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid "Where a tile has room for it, each tag says its name beside its color"
+msgstr ""
+"Donde el mosaico tiene espacio, cada etiqueta muestra su nombre junto a su "
+"color"
+
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
 msgid "Drag labels and tags"
 msgstr "Arrastrar rótulos y etiquetas"
 
@@ -20506,10 +20527,6 @@ msgstr ""
 "Los archivos que se sueltan sobre un rótulo o una etiqueta de la barra "
 "lateral lo reciben, igual que el archivo o la carpeta sobre los que se "
 "arrastra uno. Si el elemento está seleccionado, lo recibe toda la selección"
-
-#: crates/glint-views/src/components/settings/files.rs
-msgid "Labels and tags"
-msgstr "Rótulos y etiquetas"
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs

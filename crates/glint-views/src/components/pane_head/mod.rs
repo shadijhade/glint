@@ -123,6 +123,8 @@ pub struct PaneHead {
     pointed: Option<band::Pointed>,
     /// The menu of the kinds with no chip of their own.
     rest: rest::Rest,
+    /// That of the labels and the tags with none.
+    more_labels: rest::Rest,
     /// The menu of drives and places, under the folder's picture.
     places: Dropdown,
     probes: Probes,
@@ -215,6 +217,7 @@ impl PaneHead {
             place: KnownPlace::default(),
             pointed: None,
             rest: rest::Rest::default(),
+            more_labels: rest::Rest::default(),
             places: Dropdown::default(),
             probes,
             facts,
@@ -268,6 +271,7 @@ impl PaneHead {
                     // What the pointer was on, and the menu, were the last place's.
                     self.pointed = None;
                     self.rest.close();
+                    self.more_labels.close();
                     self.places.close();
                     self.last_place = Some(place);
                     self.asked = None;
@@ -681,6 +685,7 @@ impl PaneHead {
             .child(measured(&self.across, cx.entity_id()))
             .children(cover::gives_way(cx).then(|| self.written.over_head(style.align, looks.name(), cx.entity_id())))
             .children(self.rest.layer())
+            .children(self.more_labels.layer())
             .children(self.places.layer());
         cover::placed(front, cover)
     }

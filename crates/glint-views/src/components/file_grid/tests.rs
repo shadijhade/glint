@@ -2957,6 +2957,38 @@ mod marked_tiles {
         assert!(names.contains(&"a.jpg".to_string()), "{names:?}");
     }
 
+    /// [#220](https://github.com/shadijhade/glint/issues/220)
+    #[gpui_kit::test]
+    fn tags_say_their_names_on_tiles_with_room_for_them_once_settings_say_so(cx: &mut TestAppContext) {
+        let _guard = testing::lock();
+        let path = "C:\\x\\تقرير الربع.pdf";
+        let mut env = marked_env(
+            cx,
+            &[(path, marks(None, &["Work", "A tag with a rather long name"], None))],
+        );
+        let tags = |env: &mut Env| {
+            env.visual.update(|window, cx| {
+                window.render_frame(cx);
+                let drawn = window.try_find(("file-grid-tags", 3usize))?.bounds();
+                Some((drawn, window.find(("file-grid-tile", 3usize)).bounds()))
+            })
+        };
+        env.settle(|env| tags(env).is_some());
+        let (dots, _) = tags(&mut env).expect("two dots");
+        env.visual
+            .update(|_, cx| state::update(cx, |settings| settings.marks.names = true));
+        let (names, tile) = tags(&mut env).expect("two names");
+        assert!(names.size.width > dots.size.width * 2. && names.size.height > dots.size.height * 2.);
+        assert!(tile.contains(&names.origin) && tile.contains(&names.bottom_right()));
+        // The smallest tiles have room for the dots alone. The grid has the keyboard first.
+        env.click(1);
+        for _ in 0..2 {
+            env.act(&GridSmaller);
+        }
+        let (small, _) = tags(&mut env).expect("two dots");
+        assert_eq!(small.size, dots.size);
+    }
+
     #[gpui_kit::test]
     fn right_to_left_the_pill_is_under_the_name_s_picture_and_nothing_overlaps(cx: &mut TestAppContext) {
         let _guard = testing::lock();

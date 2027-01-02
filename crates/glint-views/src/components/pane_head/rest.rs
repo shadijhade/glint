@@ -1,11 +1,11 @@
 //! The chip of the kinds that have none of their own ("+3", or "8 kinds" in a pane with room for no other), and the menu
 //! it opens: each with its color, how many there are and what they weigh. With it the head has words for every part of
-//! the line under it, however narrow the pane.
+//! the line under it, however narrow the pane. The labels and the tags that have no chip have one like it.
 
 use super::PaneHead;
 use super::band::{Pointed, tone};
 use super::draw::{Fit, kind_words, rest_words};
-use super::head::Head;
+use super::head::{Head, LabelChip};
 use crate::components::menus::{Dropdown, Entry, MenuViewEvent, Node, Opens, Run};
 use crate::components::status_bar::summary::{Category, chip_active};
 use crate::explorer::TabId;
@@ -47,7 +47,7 @@ impl Rest {
     }
 }
 
-/// What a row of the menu chooses: the filter that shows only its kind, in this tab.
+/// What a row of a menu chooses: the filter that shows only its kind, or what has its label or its tag, in this tab.
 #[derive(Clone, Debug, PartialEq, Eq)]
 struct OnlyKind {
     tab: TabId,
@@ -74,7 +74,90 @@ fn rows(tab: TabId, kinds: &[Category], filter: &str) -> Vec<Node> {
         .collect()
 }
 
+/// A row for each of these `labels` and tags, the one that is shown alone checked.
+fn label_rows(tab: TabId, labels: &[LabelChip], filter: &str) -> Vec<Node> {
+    let row = |label: &LabelChip| {
+        let query = label.query();
+        let is_lit = filter.trim() == query;
+        let mut row = Entry::new(label.said(), IconName::Check, Run::pick(OnlyKind { tab, query }))
+            .toned(u32::from(Rgba::from(label.color)) >> 8)
+            .checked(is_lit);
+        row.icon = None;
+        row.node()
+    };
+    labels.iter().map(row).collect()
+}
+
 impl PaneHead {
+    /// The chip for the labels and the tags with none of their own, where there are any: a tag and how many they are. It is
+    /// lit while one of them is shown alone.
+    pub(super) fn more_labels_chip(
+        &self,
+        head: &Head,
+        fit: Fit,
+        t: &theme::Tokens,
+        cx: &mut Context<Self>,
+    ) -> Option<AnyElement> {
+        let labels = head.labels.get(fit.labels..).filter(|_| fit.more_labels)?;
+        let lit = labels.iter().any(|label| head.filter.trim() == label.query());
+        let names: Vec<&str> = labels.iter().map(|label| label.name.as_str()).collect();
+        let (names, from) = (SharedString::from(i18n::list(&names)), fit.labels);
+        let words = rest_words(1, labels.len());
+        let (still, over) = if lit {
+            (t.selected, t.selected_hover)
+        } else {
+            (t.accent.opacity(0.6), t.pressed)
+        };
+        let button = Button::new("pane-head-more-labels")
+            .custom(
+                ButtonCustomVariant::new(cx)
+                    .color(still)
+                    .foreground(if lit { t.foreground } else { t.muted_foreground })
+                    .hover(over)
+                    .active(over),
+            )
+            .compact()
+            .rounded(theme::size::RADIUS_PILL)
+            .border_1()
+            .border_color(t.stroke)
+            .tooltip(names.clone())
+            .accessibility_label(label_and_value(&t!("Labels and tags"), &names))
+            .on_click(cx.listener(move |this, _, window, cx| this.open_labels(from, window, cx)))
+            .child(
+                row_start()
+                    .items_center()
+                    .gap(space(1.5))
+                    .px(space(1.))
+                    .text_size(theme::size::XS)
+                    .child(icon(IconName::Tags).size_3().flex_none())
+                    .child(words),
+            );
+        let place = div().relative().flex_none();
+        Some(
+            place
+                .child(button)
+                .child(self.more_labels.menu.place())
+                .into_any_element(),
+        )
+    }
+
+    /// Shows the labels and tags from `from` on in a menu under their chip, taking the keyboard.
+    fn open_labels(&mut self, from: usize, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(head) = self.head.as_ref() else { return };
+        let nodes = label_rows(head.tab, head.labels.get(from..).unwrap_or_default(), &head.filter);
+        let label = t!("Labels and tags");
+        let menu = &mut self.more_labels.menu;
+        menu.open(nodes, label, Opens::DownToStart, window, cx, Self::on_labels_menu);
+    }
+
+    fn on_labels_menu(&mut self, event: MenuViewEvent, window: &mut Window, cx: &mut Context<Self>) {
+        let run = self.more_labels.menu.heard(event, window, cx);
+        if let Some(only) = run.as_ref().and_then(Run::picked::<OnlyKind>) {
+            self.toggle(only.tab, &only.query, cx);
+        }
+        cx.notify();
+    }
+
     /// The chip that counts the kinds with none of their own; none when there are none. It is lit, with the kind's
     /// color, while one of them is shown alone.
     pub(super) fn rest_chip(
