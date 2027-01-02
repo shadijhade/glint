@@ -469,6 +469,88 @@ impl<T> Future for Later<T> {
     }
 }
 
+/// A work that several wait for. It goes on for as long as one of them does: when nobody waits any more, it is given up.
+pub struct Shared<T> {
+    ends: Later<T>,
+    waiting: Rc<Waiting>,
+}
+
+/// Who waits for a work.
+#[derive(Default)]
+struct Waiting {
+    count: Cell<usize>,
+    /// Is there once nobody does any more.
+    nobody: Later<()>,
+}
+
+/// One who waits, until this is dropped.
+struct Waits(Rc<Waiting>);
+
+impl Drop for Waits {
+    fn drop(&mut self) {
+        let left = self.0.count.get() - 1;
+        self.0.count.set(left);
+        if left == 0 {
+            self.0.nobody.give(());
+        }
+    }
+}
+
+impl<T> Clone for Shared<T> {
+    fn clone(&self) -> Self {
+        Self {
+            ends: self.ends.clone(),
+            waiting: Rc::clone(&self.waiting),
+        }
+    }
+}
+
+impl<T: Clone + 'static> Shared<T> {
+    /// Begins `work`. It belongs to none of those who wait, so that what stops one of them doesn't stop it.
+    #[must_use]
+    pub fn begin(work: impl Future<Output = T> + 'static) -> Self {
+        let begun = Self {
+            ends: Later::new(),
+            waiting: Rc::default(),
+        };
+        let (ends, waiting) = (begun.ends.clone(), Rc::clone(&begun.waiting));
+        spawn(async move {
+            let nobody = async {
+                waiting.nobody.seen().await;
+                None
+            };
+            if let Some(end) = first_of(async { Some(work.await) }, nobody).await {
+                ends.give(end);
+            }
+        });
+        begun
+    }
+
+    /// Whether the work has ended.
+    #[must_use]
+    pub fn has_ended(&self) -> bool {
+        self.ends.is_there()
+    }
+
+    /// Whether it goes on, and ends sometime.
+    #[must_use]
+    pub fn goes_on(&self) -> bool {
+        !self.has_ended() && !self.waiting.nobody.is_there()
+    }
+
+    /// Waits for the end of the work. One that was given up has none.
+    pub fn seen(&self) -> impl Future<Output = T> + use<T> {
+        // From here on somebody waits, and not only from the first look on.
+        self.waiting.count.set(self.waiting.count.get() + 1);
+        let (ends, waits) = (self.ends.clone(), Waits(Rc::clone(&self.waiting)));
+        async move {
+            let end = ends.seen().await;
+            drop(waits);
+            end
+        }
+    }
+}
+
 /// Lets one after another do something: who asks for a turn gets it once all who asked before have ended theirs.
 #[derive(Default)]
 pub struct Turns {
@@ -686,6 +768,54 @@ mod tests {
         });
         pass(10.0);
         assert_eq!(*ends.borrow(), Some((1, 2, vec![3, 4], 6)));
+    }
+
+    #[test]
+    fn a_work_goes_on_for_as_long_as_somebody_waits_for_it() {
+        stand_still(0.0);
+        let steps = Rc::new(Cell::new(0));
+        let counts = Rc::clone(&steps);
+        let begin = move || {
+            let counts = Rc::clone(&counts);
+            Shared::begin(async move {
+                for _ in 0..10 {
+                    sleep(10.0).await;
+                    counts.set(counts.get() + 1);
+                }
+                counts.get()
+            })
+        };
+        let said = Rc::new(RefCell::new(Vec::new()));
+        // One who waits for the end of it, unless that takes longer than `patience`.
+        let waits = |work: &Shared<i32>, patience: f64| {
+            let (said, seen) = (Rc::clone(&said), work.seen());
+            spawn(async move {
+                let late = async {
+                    sleep(patience).await;
+                    -1
+                };
+                let end = first_of(seen, late).await;
+                said.borrow_mut().push((end, now()));
+            });
+        };
+        let work = begin();
+        waits(&work, 35.0);
+        waits(&work, 500.0);
+        pass(50.0);
+        assert!(work.goes_on() && !work.has_ended());
+        pass(100.0);
+        assert_eq!(*said.borrow(), [(-1, 35.0), (10, 100.0)]);
+        assert!(work.has_ended() && !work.goes_on());
+        waits(&work, 500.0);
+        until_idle();
+        assert_eq!(said.borrow().last(), Some(&(10, 150.0)));
+
+        // Nobody waits for the end of the next one.
+        let work = begin();
+        waits(&work, 25.0);
+        pass(200.0);
+        assert!(!work.goes_on() && !work.has_ended());
+        assert_eq!((steps.get(), running()), (12, 0));
     }
 
     #[test]

@@ -12,6 +12,7 @@ use super::page::{Cell as Value, Filled, Pressed, Shown, View};
 use super::picture::Picture;
 use super::run::{self, Later, Turns};
 use super::talk::{Answered, Asking, Going, Hears, Talk};
+use super::wire::written_with;
 use super::words::{self, Languages};
 use hooks::Searches;
 use serde_json::{Map, Value as Json, json};
@@ -371,7 +372,7 @@ impl Hears for Served {
         let stop = asking.stop.clone();
         let call = Call {
             signal: Some(stop.clone()),
-            owner: page.unwrap_or(asking.id),
+            owner: Some(page.unwrap_or(asking.id)),
             page,
             is_press: method == "press",
             tidies: Rc::default(),
@@ -542,7 +543,7 @@ struct Page {
     /// What the plugin said last that is in each field, and what it knows to be there, by the fields' ids.
     fields: RefCell<BTreeMap<String, Known<Json>>>,
     /// The same of what is ticked among tiles, by how those look.
-    lists: RefCell<BTreeMap<String, Known<String>>>,
+    lists: RefCell<BTreeMap<String, Known<Vec<u8>>>>,
     /// The ends of the functions that run.
     running: RefCell<Vec<Later<()>>>,
     /// One press after another, and the same of what agents have called.
@@ -866,9 +867,12 @@ impl Page {
             if let Some(old) = version.checked_sub(KEPT) {
                 self.states.borrow_mut().remove(&old);
             }
-            let params = json!({ "page": self.id, "version": version, "shown": state.json });
+            let about = [("page", self.id), ("version", version)];
+            let about = about.into_iter().map(|(key, number)| (key.to_owned(), json!(number)));
+            let text = state.text.as_deref().unwrap_or_default();
+            let params = written_with(&about.collect(), &[("shown", text)]);
             let pictures: Arc<[u8]> = std::mem::take(&mut state.pictures).into();
-            self.talk.tell("show", params, Arc::clone(&pictures))?;
+            self.talk.tell_written("show", params, Arc::clone(&pictures))?;
             state.pictures = pictures.to_vec();
         }
         self.states

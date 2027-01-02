@@ -827,7 +827,10 @@ impl Files {
     fn free(&self, path: &str, own: Option<&str>) -> String {
         let is_file = own.map_or_else(|| name_of(path).contains('.'), |own| !self.is_folder(own));
         let (stem, kind) = match path.rsplit_once('.') {
-            Some((stem, kind)) if is_file && !kind.contains('\\') => (stem, format!(".{kind}")),
+            // A name that only begins with a dot has no type.
+            Some((stem, kind)) if is_file && !kind.contains('\\') && !stem.ends_with('\\') => {
+                (stem, format!(".{kind}"))
+            }
             _ => (path, String::new()),
         };
         let own = own.map(str::to_lowercase);

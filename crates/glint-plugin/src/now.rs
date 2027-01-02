@@ -8,7 +8,7 @@ use serde_json::{Value as Json, json};
 use std::cell::RefCell;
 use std::future::Future;
 use std::pin::Pin;
-use std::rc::Rc;
+use std::rc::{Rc, Weak};
 use std::sync::Arc;
 use std::task::{Context, Poll};
 
@@ -50,8 +50,8 @@ impl Default for App {
 pub struct Call {
     /// Stops when nobody waits for the call any more. `None` for what has to be done even so.
     pub signal: Option<Stop>,
-    /// The number of the call whose end is that of all it began.
-    pub owner: u64,
+    /// The number of the call whose end is that of all it began. What is begun for none ends with the last one.
+    pub owner: Option<u64>,
     /// The number of the page that somebody looks at, if they do.
     pub page: Option<u64>,
     /// Whether it is for something that the person did on the page.
@@ -97,6 +97,22 @@ pub fn connect_log(logs: Logs) {
 #[must_use]
 pub fn call() -> Option<Rc<Call>> {
     CALL.with(|call| call.borrow().clone())
+}
+
+/// What the works for one call of Glint's have in common, as those for all values in the columns of a list.
+#[derive(Clone)]
+pub struct Together(Weak<RefCell<Vec<run::Later<()>>>>);
+
+impl PartialEq for Together {
+    fn eq(&self, other: &Self) -> bool {
+        Weak::ptr_eq(&self.0, &other.0)
+    }
+}
+
+/// What the code that runs has in common with all else that is for the same call, if it is for one.
+#[must_use]
+pub fn together() -> Option<Together> {
+    call().map(|call| Together(Rc::downgrade(&call.tidies)))
 }
 
 /// What stops the code that runs.
@@ -185,10 +201,10 @@ pub async fn ask_with(method: &str, params: Json, bytes: Arc<[u8]>) -> Done<Answ
 ///
 /// As [`ask`].
 pub async fn begin(method: &str, mut params: Json, bytes: Arc<[u8]>) -> Done<Answered> {
-    if let (Some(call), Some(params)) = (call(), params.as_object_mut())
+    if let (Some(owner), Some(params)) = (call().and_then(|call| call.owner), params.as_object_mut())
         && !params.contains_key("for")
     {
-        params.insert("for".into(), json!(call.owner));
+        params.insert("for".into(), json!(owner));
     }
     ask_with(method, params, bytes).await
 }
@@ -256,13 +272,13 @@ mod tests {
         for owner in [3, 4] {
             let seen = Rc::clone(&seen);
             let call = Call {
-                owner,
+                owner: Some(owner),
                 page: Some(owner),
                 ..Call::default()
             };
             run::spawn(within(call, async move {
                 run::sleep(f64::from(u32::try_from(owner).unwrap_or(0))).await;
-                seen.borrow_mut().push(super::call().map(|call| call.owner));
+                seen.borrow_mut().push(super::call().and_then(|call| call.owner));
                 even_so(async {
                     run::pause().await;
                 })
@@ -287,7 +303,7 @@ mod tests {
         let hears = Rc::clone(&ends);
         let call = Call {
             signal: Some(stop.clone()),
-            owner: 9,
+            owner: Some(9),
             ..Call::default()
         };
         run::spawn(within(call, async move {
@@ -324,10 +340,10 @@ mod tests {
         let logged = Rc::new(RefCell::new(Vec::new()));
         let logs = Rc::clone(&logged);
         connect_log(Rc::new(move |fault: &Fault| logs.borrow_mut().push(fault.clone())));
-        let owner = Rc::new(Cell::new(0));
+        let owner = Rc::new(Cell::new(None));
         let sets = Rc::clone(&owner);
         let own = Call {
-            owner: 5,
+            owner: Some(5),
             ..Call::default()
         };
         run::spawn(within(own, async move {
@@ -335,14 +351,14 @@ mod tests {
             goes_on(async { Err(Fault::said("Nothing there")) });
             goes_on(async { Err(Fault::Stopped) });
             run::pause().await;
-            sets.set(call().map_or(0, |call| call.owner));
+            sets.set(call().and_then(|call| call.owner));
         }));
         run::until_idle();
         assert_eq!(
             *logged.borrow(),
             [Fault::broken("it broke"), Fault::said("Nothing there")]
         );
-        assert_eq!((owner.get(), call().is_none()), (5, true));
+        assert_eq!((owner.get(), call().is_none()), (Some(5), true));
     }
 
     #[test]

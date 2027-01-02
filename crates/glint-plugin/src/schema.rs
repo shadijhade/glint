@@ -2,6 +2,7 @@
 //! the tables below. A schema with more in it is refused: the plugin would count on what nobody looks at.
 
 use super::fault::{Done, Fault};
+use super::letters::is_space;
 use serde_json::{Map, Value as Json};
 
 /// The most that an agent is told of at once: how many things, how many names in one of them, and how many characters.
@@ -21,6 +22,14 @@ const LIMITS: [(&str, &str); 6] = [
     ("minItems", "array"),
     ("maxItems", "array"),
 ];
+
+/// The pattern of a text that is one line, and has something in it from the first character on. It is the only one that is
+/// looked at: nothing here reads others.
+pub const ONE_LINE: &str = "^\\S[^\\r\\n]*$";
+
+fn is_one_line(text: &str) -> bool {
+    !text.is_empty() && !text.starts_with(is_space) && !text.contains(['\r', '\n'])
+}
 
 /// Whether `value` is of the type that is called `kind`.
 fn is_of(kind: &str, value: &Json) -> bool {
@@ -67,6 +76,7 @@ pub fn check_schema(schema: &Json, at: &str) -> Done {
             "enum" | "required" => value.is_array(),
             "properties" | "items" => value.is_object(),
             "additionalProperties" => value.is_boolean() || value.is_object(),
+            "pattern" => value == ONE_LINE,
             key if WORDS.contains(&key) => value.is_string(),
             key if LIMITS.iter().any(|(limit, _)| *limit == key) => value.is_number(),
             _ => return complain(format!("Glint doesn't look at \"{key}\"")),
@@ -145,6 +155,12 @@ fn wrongs_of(schema: &Json, value: &Json, at: &str, wrongs: &mut Vec<String>) {
             _ => continue,
         };
         wrongs.push(says(wrong));
+    }
+    if let Json::String(text) = value
+        && schema.contains_key("pattern")
+        && !is_one_line(text)
+    {
+        wrongs.push(says(format!("{value} doesn't fit {ONE_LINE}")));
     }
     if let (Json::Array(items), Some(each)) = (value, schema.get("items").filter(|items| items.is_object())) {
         for (number, item) in items.iter().enumerate() {
@@ -264,7 +280,7 @@ mod tests {
         for (schema, wrong) in [
             (json!([]), "t: this is no JSON schema"),
             (json!({"type": "text"}), "t: \"text\" can't be its \"type\""),
-            (json!({"pattern": "a+"}), "t: Glint doesn't look at \"pattern\""),
+            (json!({"pattern": "a+"}), "t: \"a+\" can't be its \"pattern\""),
             (
                 json!({"properties": {"a": {"minimum": "1"}}}),
                 "t.properties.a: \"1\" can't be its \"minimum\"",
@@ -283,6 +299,12 @@ mod tests {
         let right = json!({"step": "Dusk", "strength": 40, "show": "tiles", "colors": ["#fff"], "more": {"a": 1}});
         assert_eq!(wrong_in(&takes(), &right), "");
         assert_eq!(wrong_in(&json!({}), &json!({"anything": 1})), "");
+        let line = json!({"type": "string", "pattern": ONE_LINE});
+        assert_eq!(wrong_in(&line, &json!("A line: ä")), "");
+        for wrong in ["", " a", "a\nb", "a\r"] {
+            let said = format!("{} doesn't fit {ONE_LINE}", json!(wrong));
+            assert_eq!(wrong_in(&line, &json!(wrong)), said);
+        }
         let wrong = json!({
             "strength": 140.5,
             "show": "sky",

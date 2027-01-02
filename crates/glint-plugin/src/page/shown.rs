@@ -7,8 +7,10 @@ use super::{
 };
 use crate::fault::{Done, Fault};
 use crate::js;
+use crate::page::cell::writes;
 use crate::picture::Seen;
-use crate::talk::Going;
+use crate::talk::{Going, whole};
+use crate::wire::written_with;
 use serde_json::{Map, Value as Json, json};
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::rc::Rc;
@@ -17,7 +19,43 @@ use std::rc::Rc;
 const CHANGE: &str = "change";
 
 /// How a list's things are drawn: by which key, each of them, and the path of the first file in each.
-type DrawnList = (&'static str, Vec<Json>, Vec<Option<String>>);
+type DrawnList = (&'static str, Rows, Vec<Option<String>>);
+
+/// A block as Glint reads it, as JSON.
+type Written = Vec<u8>;
+
+/// Tiles, or the rows of a table, as JSON with a comma between them: a page can have thousands, and is drawn for each thing
+/// that the person does there.
+#[derive(Default)]
+struct Rows {
+    text: Vec<u8>,
+    /// Where each of them ends.
+    ends: Vec<usize>,
+}
+
+impl Rows {
+    fn add(&mut self, write: impl FnOnce(&mut Vec<u8>)) {
+        if !self.ends.is_empty() {
+            self.text.push(b',');
+        }
+        write(&mut self.text);
+        self.ends.push(self.text.len());
+    }
+
+    fn each(&self) -> impl Iterator<Item = &[u8]> {
+        let mut begin = 0;
+        self.ends.iter().map(move |end| {
+            let row = self.text.get(begin..*end).unwrap_or_default();
+            begin = end + 1;
+            row
+        })
+    }
+
+    /// All of them as one list.
+    fn written(&self) -> Written {
+        listed(&[&self.text])
+    }
+}
 
 /// What a page says of a field.
 pub struct Said {
@@ -29,9 +67,9 @@ pub struct Said {
 
 /// What a page says of its tiles or its table.
 pub struct Listed {
-    /// How each tile or row is written, as a text: those that look the same have the same. It is only there where somebody
-    /// has to hear of other ticks.
-    looks: Vec<String>,
+    /// How each tile or row is written: those that look the same have the same. It is only there where somebody has to hear
+    /// of other ticks.
+    looks: Rows,
     /// Which of them the page says are ticked.
     pub says: Option<Vec<usize>>,
     /// Whether only one can be.
@@ -42,9 +80,9 @@ pub struct Listed {
 
 /// A page as it was shown once: what Glint draws of it, and what Glint can call there.
 pub struct Shown {
-    /// What Glint reads. `None` once something newer is shown.
-    pub json: Option<Json>,
-    /// The bytes of its pictures. In `json` each has its part of them.
+    /// What Glint reads, as JSON. `None` once something newer is shown.
+    pub text: Option<Vec<u8>>,
+    /// The bytes of its pictures. In `text` each has its part of them.
     pub pictures: Vec<u8>,
     /// What its buttons, tiles and pictures call, by the names that Glint has for that.
     pub functions: HashMap<String, Does>,
@@ -68,7 +106,7 @@ impl Shown {
     /// When there is more on it than a page can have, or two things with one id.
     pub fn of(view: &View, is_moving: bool) -> Done<Self> {
         let mut shown = Self {
-            json: None,
+            text: None,
             pictures: Vec::new(),
             functions: HashMap::new(),
             fields: BTreeMap::new(),
@@ -83,87 +121,102 @@ impl Shown {
         let blocks = shown.blocks(blocks)?;
         let mut page = Map::new();
         put(&mut page, "title", title);
-        page.insert("blocks".into(), Json::Array(blocks));
-        shown.json = Some(Json::Object(page));
+        shown.text = Some(written_with(&page, &[("blocks", &listed(&blocks))]));
         Ok(shown)
     }
 
     /// Something newer is shown now. What the person did before they saw that is still to be told.
     pub fn ages(&mut self) {
-        self.json = None;
+        self.text = None;
         self.pictures = Vec::new();
     }
 
     /// Whether nobody can tell it from `other`.
     #[must_use]
     pub fn is_like(&self, other: &Self) -> bool {
-        self.json.is_some() && self.json == other.json && self.pictures == other.pictures
+        self.text.is_some() && self.text == other.text && self.pictures == other.pictures
     }
 
     /// The rows of the list `id` that have these `numbers`, as a text. It is the same for as long as they look the
     /// same.
     #[must_use]
-    pub fn looks_of(&self, id: &str, numbers: Option<&[usize]>) -> String {
+    pub fn looks_of(&self, id: &str, numbers: Option<&[usize]>) -> Vec<u8> {
         let (Some(list), Some(numbers)) = (self.lists.get(id), numbers) else {
-            return String::new();
+            return Vec::new();
         };
+        if numbers.is_empty() {
+            return Vec::new();
+        }
+        let mut is_meant = vec![false; list.looks.ends.len()];
+        for number in numbers {
+            if let Some(is_meant) = is_meant.get_mut(*number) {
+                *is_meant = true;
+            }
+        }
         // Those that look the same are told apart by their order.
-        let mut alike: HashMap<&str, usize> = HashMap::new();
-        let mut looks = Vec::new();
-        for (number, look) in list.looks.iter().enumerate() {
+        let mut alike: HashMap<&[u8], usize> = HashMap::with_capacity(is_meant.len());
+        let mut looks: Vec<(&[u8], usize)> = Vec::with_capacity(numbers.len());
+        for (look, is_meant) in list.looks.each().zip(is_meant) {
             let before = alike.entry(look).or_default();
-            if numbers.contains(&number) {
-                looks.push(format!("{look} {before}"));
+            if is_meant {
+                looks.push((look, *before));
             }
             *before += 1;
         }
-        looks.sort();
-        looks.join("\n")
+        looks.sort_unstable();
+        let mut text = Vec::with_capacity(list.looks.text.len());
+        for (look, before) in looks {
+            text.extend_from_slice(look);
+            text.push(b' ');
+            writes(&mut text, &before.into());
+            text.push(b'\n');
+        }
+        text
     }
 
     /// The blocks in `list`. There can be lists in it too, and nothing for what isn't there just now.
-    fn blocks(&mut self, list: Vec<Block>) -> Done<Vec<Json>> {
+    fn blocks(&mut self, list: Vec<Block>) -> Done<Vec<Written>> {
         let mut flat = Vec::new();
         flatten(list, &mut flat);
-        let mut blocks: Vec<Json> = Vec::new();
+        let mut blocks: Vec<Written> = Vec::new();
         // Fields one after another are one form, and buttons one line.
-        let mut gathers = "";
+        let mut gathers: Option<Gathers> = None;
         for block in flat {
-            let one = match &block {
+            let kind = match &block {
                 Block::Field(_) => "form",
                 Block::Button(_) => "buttons",
                 _ => "",
             };
-            if !one.is_empty() && one != gathers {
-                let id = self.name(one, None)?;
-                blocks.push(json!({ "id": id, one: [] }));
+            blocks.extend(gathers.take_if(|gathers| gathers.kind != kind).map(Gathers::written));
+            if gathers.is_none() && !kind.is_empty() {
+                let id = self.name(kind, None)?;
+                let each = Vec::new();
+                gathers = Some(Gathers { kind, id, each });
             }
-            gathers = one;
-            match block {
-                Block::Field(field) => {
-                    let field = self.field(field)?;
-                    if let Some(form) = gathered(&mut blocks, "form") {
-                        form.push(field);
-                        check_count(form.len(), MOST_FIELDS, "fields one after another")?;
-                    }
+            let one = match block {
+                Block::Field(field) => self.field(field)?,
+                Block::Button(button) => self.button(button)?,
+                other => {
+                    blocks.extend(self.block(other)?);
+                    continue;
                 }
-                Block::Button(button) => {
-                    let button = self.button(button)?;
-                    if let Some(buttons) = gathered(&mut blocks, "buttons") {
-                        buttons.push(button);
-                    }
+            };
+            if let Some(gathers) = &mut gathers {
+                gathers.each.push(one);
+                if kind == "form" {
+                    check_count(gathers.each.len(), MOST_FIELDS, "fields one after another")?;
                 }
-                other => blocks.extend(self.block(other)?),
             }
         }
+        blocks.extend(gathers.map(Gathers::written));
         self.count += blocks.len();
         check_count(self.count, MOST_BLOCKS, "blocks on a page")?;
         Ok(blocks)
     }
 
     /// The `block` as Glint reads it, unless there is nothing in it.
-    fn block(&mut self, block: Block) -> Done<Option<Json>> {
-        Ok(Some(match block {
+    fn block(&mut self, block: Block) -> Done<Option<Written>> {
+        let written = match block {
             Block::Nothing | Block::Many(_) | Block::Field(_) | Block::Button(_) => return Ok(None),
             Block::Text(text) => {
                 self.text_length += text.len();
@@ -177,7 +230,7 @@ impl Shown {
                 written.insert("id".into(), json!(self.name("note", None)?));
                 Json::Object(written)
             }
-            Block::Facts(facts) => return self.facts(facts),
+            Block::Facts(facts) => return Ok(self.facts(facts)?.map(text_of)),
             Block::Bars(bars, most) => self.bars(bars, most)?,
             Block::List(list) => {
                 let kind = match list.draws {
@@ -186,7 +239,8 @@ impl Shown {
                 };
                 let id = self.name(kind, list.id.clone())?;
                 let list = self.list(*list, &id)?;
-                json!({ "id": id, kind: list })
+                let id = Map::from_iter([("id".to_owned(), json!(id))]);
+                return Ok(Some(written_with(&id, &[(kind, &list)])));
             }
             Block::Picture(picture) => {
                 let id = self.name("picture", picture.id.clone())?;
@@ -209,14 +263,15 @@ impl Shown {
                 for column in columns {
                     let blocks = self.blocks(column)?;
                     if !blocks.is_empty() {
-                        written.push(Json::Array(blocks));
+                        written.push(listed(&blocks));
                     }
                 }
                 self.is_beside = false;
                 if written.is_empty() {
                     return Ok(None);
                 }
-                json!({ "id": id, "columns": written })
+                let id = Map::from_iter([("id".to_owned(), json!(id))]);
+                return Ok(Some(written_with(&id, &[("columns", &listed(&written))])));
             }
             Block::Tabs(tabs) => {
                 let id = self.name("tabs", None)?;
@@ -253,7 +308,8 @@ impl Shown {
                 written.insert("id".into(), json!(id));
                 block
             }
-        }))
+        };
+        Ok(Some(text_of(written)))
     }
 
     /// What there is to say of something, unless nothing of it is known.
@@ -281,14 +337,15 @@ impl Shown {
     fn drawn(&mut self, draws: Draws, written: &mut Map<String, Json>) -> Done<DrawnList> {
         let (heads, rows, groups) = match draws {
             Draws::Tiles(tiles) => {
-                let tiles = tiles.into_iter().map(|tile| {
+                let mut each = Rows::default();
+                for tile in tiles {
                     let mut one = Map::new();
                     put(&mut one, "picture", tile.picture.map(|picture| self.picture(&picture)));
                     put(&mut one, "title", tile.title);
                     put(&mut one, "detail", tile.detail);
-                    Json::Object(one)
-                });
-                return Ok(("each", tiles.collect(), Vec::new()));
+                    each.add(|text| text.extend_from_slice(&text_of(Json::Object(one))));
+                }
+                return Ok(("each", each, Vec::new()));
             }
             Draws::Table { heads, rows, groups } => (heads, rows, groups),
         };
@@ -306,13 +363,23 @@ impl Shown {
         }
         let file_in = |row: &Vec<Cell>| row.iter().find_map(Cell::path).map(str::to_owned);
         let paths = rows.iter().map(file_in).collect();
-        let rows = rows
-            .into_iter()
-            .map(|row| Json::Array(row.into_iter().map(Cell::written).collect()));
-        Ok(("rows", rows.collect(), paths))
+        let mut each = Rows::default();
+        for row in rows {
+            each.add(|text| {
+                text.push(b'[');
+                for (number, cell) in row.iter().enumerate() {
+                    if number > 0 {
+                        text.push(b',');
+                    }
+                    cell.write(text);
+                }
+                text.push(b']');
+            });
+        }
+        Ok(("rows", each, paths))
     }
 
-    fn list(&mut self, list: List, id: &str) -> Done<Json> {
+    fn list(&mut self, list: List, id: &str) -> Done<Written> {
         let List {
             draws,
             more,
@@ -344,38 +411,27 @@ impl Shown {
             });
             written.insert("open".into(), json!(open));
         }
-        if let Some(stands) = stands {
-            let mut items = Vec::with_capacity(stands.len());
-            for (number, one) in stands.into_iter().enumerate() {
-                // The first file in a row is what it stands for: that needn't be said twice.
-                let first = firsts.get(number).and_then(Option::as_deref);
-                items.push(match one {
-                    Some(one) if first != Some(one.path()) => one.written()?,
-                    _ => Json::Null,
-                });
+        // The files and folders that the rows stand for.
+        let (mut items, mut stands_for_any) = (vec![b'['], false);
+        for (number, one) in stands.into_iter().flatten().enumerate() {
+            if number > 0 {
+                items.push(b',');
             }
-            if items.iter().any(|item| !item.is_null()) {
-                written.insert("items".into(), Json::Array(items));
+            // The first file in a row is what it stands for: that needn't be said twice.
+            let first = firsts.get(number).and_then(Option::as_deref);
+            match one.filter(|one| first != Some(one.path())) {
+                Some(one) => {
+                    one.write(&mut items)?;
+                    stands_for_any = true;
+                }
+                None => items.extend_from_slice(b"null"),
             }
         }
+        items.push(b']');
         let entries = self.menu(menu, id)?;
         if !entries.is_empty() {
             written.insert("menu".into(), Json::Array(entries));
         }
-        self.lists.insert(
-            id.to_owned(),
-            Listed {
-                looks: if change.is_some() {
-                    each.iter().map(Json::to_string).collect()
-                } else {
-                    Vec::new()
-                },
-                says: picked,
-                is_one: pick == Some(Pick::One),
-                change,
-            },
-        );
-        written.insert(key.into(), Json::Array(each));
         if let Some(order) = order {
             let order = self.function(format!("order {id}"), move |pressed: Pressed| {
                 order(pressed.order.unwrap_or_default())
@@ -383,7 +439,24 @@ impl Shown {
             written.insert("order".into(), json!(order));
         }
         put(&mut written, "total", total);
-        Ok(Json::Object(written))
+        let rows = each.written();
+        let mut ready: Vec<(&str, &[u8])> = vec![(key, &rows)];
+        if stands_for_any {
+            ready.push(("items", &items));
+        }
+        let mut written = Json::Object(written);
+        whole(&mut written);
+        let list = written.as_object().map(|written| written_with(written, &ready));
+        self.lists.insert(
+            id.to_owned(),
+            Listed {
+                looks: if change.is_some() { each } else { Rows::default() },
+                says: picked,
+                is_one: pick == Some(Pick::One),
+                change,
+            },
+        );
+        Ok(list.unwrap_or_default())
     }
 
     /// The `menu` of the rows of the list `id`.
@@ -668,9 +741,38 @@ fn flatten(list: Vec<Block>, flat: &mut Vec<Block>) {
     }
 }
 
-/// The fields or the buttons that the last of `blocks` gathers.
-fn gathered<'a>(blocks: &'a mut [Json], kind: &str) -> Option<&'a mut Vec<Json>> {
-    blocks.last_mut()?.get_mut(kind)?.as_array_mut()
+/// Fields or buttons one after another, which are one block.
+struct Gathers {
+    kind: &'static str,
+    id: String,
+    each: Vec<Json>,
+}
+
+impl Gathers {
+    fn written(self) -> Written {
+        text_of(json!({ "id": self.id, self.kind: self.each }))
+    }
+}
+
+/// `value` as JSON.
+fn text_of(mut value: Json) -> Written {
+    whole(&mut value);
+    let mut text = Vec::new();
+    writes(&mut text, &value);
+    text
+}
+
+/// A list of what is written already, as JSON.
+fn listed(each: &[impl AsRef<[u8]>]) -> Written {
+    let mut text = vec![b'['];
+    for (number, one) in each.iter().enumerate() {
+        if number > 0 {
+            text.push(b',');
+        }
+        text.extend_from_slice(one.as_ref());
+    }
+    text.push(b']');
+    text
 }
 
 /// `name`, with a number when it `is_taken`.

@@ -53,6 +53,13 @@ pub enum Said {
         /// What there is to it.
         params: Json,
     },
+    /// Tells something that is large, and written already.
+    Written {
+        /// What it is about.
+        method: String,
+        /// What there is to it, as JSON.
+        params: Vec<u8>,
+    },
     /// Answers a call.
     Answer {
         /// The number of the call.
@@ -60,6 +67,20 @@ pub enum Said {
         /// What was asked for.
         answer: Result<Json, Failure>,
     },
+}
+
+impl Said {
+    /// The same, for whoever reads what there is to it.
+    #[must_use]
+    pub fn read(self) -> Self {
+        match self {
+            Self::Written { method, params } => Self::Tell {
+                method,
+                params: serde_json::from_slice(&params).unwrap_or_default(),
+            },
+            said => said,
+        }
+    }
 }
 
 /// Why a call came to nothing.
@@ -190,6 +211,7 @@ impl Message {
     pub fn write(self, to: &mut impl Write) -> io::Result<()> {
         let mut line = Map::new();
         line.insert("jsonrpc".into(), "2.0".into());
+        let mut ready = None;
         let mut put = |key: &str, value: Json| line.insert(key.to_owned(), value);
         match self.said {
             Said::Call { id, method, params } => {
@@ -200,6 +222,10 @@ impl Message {
             Said::Tell { method, params } => {
                 put("method", method.into());
                 put("params", params);
+            }
+            Said::Written { method, params } => {
+                put("method", method.into());
+                ready = Some(params);
             }
             Said::Answer { id, answer } => {
                 put("id", id.into());
@@ -213,12 +239,34 @@ impl Message {
             line.insert("bytes".into(), self.bytes.len().into());
         }
         // JSON has no line break in it: one in a text is written `\n`.
-        let mut line = serde_json::to_vec(&line)?;
+        let mut line = match &ready {
+            Some(params) => written_with(&line, &[("params", params)]),
+            None => serde_json::to_vec(&line)?,
+        };
         line.push(b'\n');
         to.write_all(&line)?;
         to.write_all(&self.bytes)?;
         to.flush()
     }
+}
+
+/// `object` as JSON, with more in it that is written already: each of `ready` is a key and what there is to it.
+pub(crate) fn written_with(object: &Map<String, Json>, ready: &[(&str, &[u8])]) -> Vec<u8> {
+    let room: usize = ready.iter().map(|(key, text)| key.len() + text.len() + 4).sum();
+    let mut text = Vec::with_capacity(room + 256);
+    // Nothing can go wrong with that: only what isn't JSON can't be written, and a file that is full.
+    let _ = serde_json::to_writer(&mut text, object);
+    text.pop();
+    for (key, value) in ready {
+        if text.len() > 1 {
+            text.push(b',');
+        }
+        let _ = serde_json::to_writer(&mut text, key);
+        text.push(b':');
+        text.extend_from_slice(value);
+    }
+    text.push(b'}');
+    text
 }
 
 #[cfg(test)]

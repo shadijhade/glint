@@ -146,6 +146,13 @@ impl Glint {
         id
     }
 
+    /// Calls the plugin, and nothing has gone on yet: [`Self::settle`] lets it. The number of the call.
+    pub fn begin(&self, method: &str, params: Json) -> u64 {
+        let id = self.next();
+        self.calls(id, method, params);
+        id
+    }
+
     /// The number of the call that comes next.
     fn next(&self) -> u64 {
         let id = self.last.get() + 1;
@@ -154,12 +161,16 @@ impl Glint {
     }
 
     fn call_as(&self, id: u64, method: &str, params: Json) {
+        self.calls(id, method, params);
+        self.settle();
+    }
+
+    fn calls(&self, id: u64, method: &str, params: Json) {
         self.talk.hear(Message::new(Said::Call {
             id,
             method: method.into(),
             params,
         }));
-        self.settle();
     }
 
     /// Tells the plugin something, and lets it do what it can.
@@ -248,6 +259,12 @@ impl Glint {
             held.presses.push((press, is_in_passing));
         }
         self.call_as(press, "press", Json::Object(params));
+    }
+
+    /// Whether the plugin has such a call and hasn't answered it, or the page that it has shown for it is open.
+    fn is_under_way(&self, call: u64) -> bool {
+        let is_call = (1..=self.last.get()).contains(&call);
+        is_call && (!self.answered.borrow().contains_key(&call) || self.shown.borrow().contains_key(&call))
     }
 
     /// Whether a function runs for the page: what shows it, or what was pressed there.
@@ -423,7 +440,7 @@ impl Glint {
     }
 
     fn takes(&self, Message { said, bytes }: Message) {
-        match said {
+        match said.read() {
             Said::Call { id, method, params } => self.asked_for(id, method, params, &bytes),
             Said::Tell { method, params } if method == "show" => self.shows(&params, bytes),
             Said::Tell { method, params } => {
@@ -434,6 +451,7 @@ impl Glint {
                     self.goes(page, done);
                 }
             }
+            Said::Written { .. } => {}
             Said::Answer { id, answer } => {
                 self.agents.ends(id, &answer);
                 *self.bytes.borrow_mut() = bytes;
@@ -448,6 +466,11 @@ impl Glint {
             panic!("Glint can't read what is asked for with `{method}`: {why}\n{params}");
         }
         self.asked.borrow_mut().push((method.clone(), params.clone()));
+        // What is for a call ends with that, and isn't begun for one that is over.
+        if params["for"].as_u64().is_some_and(|call| !self.is_under_way(call)) {
+            let answer = Err(Failure::Cancelled);
+            return self.talk.hear(Message::new(Said::Answer { id, answer }));
+        }
         if let Some(what) = method.strip_prefix("agents.").filter(|_| self.agents.are_there()) {
             let running = self.running(params["page"].as_u64().unwrap_or(0));
             let press = running.iter().rfind(|(_, is_in_passing)| !is_in_passing);

@@ -150,10 +150,23 @@ impl Talk {
         self.send(Message::with_bytes(tell, bytes))
     }
 
+    /// Tells the other side something that is written already: `params` are JSON, in which a whole number has no fraction.
+    ///
+    /// # Errors
+    ///
+    /// As [`Self::tell`].
+    pub fn tell_written(&self, method: &str, params: Vec<u8>, bytes: Arc<[u8]>) -> Done {
+        let tell = Said::Written {
+            method: method.to_owned(),
+            params,
+        };
+        self.send(Message::with_bytes(tell, bytes))
+    }
+
     /// Takes a message that came from the other side.
     pub fn hear(self: &Rc<Self>, message: Message) {
         let Message { said, bytes } = message;
-        match said {
+        match said.read() {
             Said::Answer { id, answer } => {
                 let waits = self.waiting.borrow().get(&id).cloned();
                 if let Some(waits) = waits {
@@ -176,6 +189,7 @@ impl Talk {
                     hears.told(&method, &params);
                 }
             }
+            Said::Written { .. } => {}
         }
     }
 
@@ -226,6 +240,11 @@ impl Talk {
         if length > MOST_BYTES {
             return Err(too_many(length, "beside it", MOST_BYTES));
         }
+        if let Said::Written { params, .. } = &message.said
+            && params.len() + 256 > MOST_LINE
+        {
+            return Err(too_many(params.len() as u64, "of JSON", MOST_LINE as u64));
+        }
         // A text of megabytes is rare here. Its length is only known once it is written.
         if let Said::Call { params: said, .. } | Said::Tell { params: said, .. } | Said::Answer { answer: Ok(said), .. } =
             &message.said
@@ -243,7 +262,7 @@ impl Talk {
 
 /// `said` with every number that has no fraction written as one without: 20 and not 20.0. Glint reads a count or a
 /// strength as a whole number, and a script writes every number so.
-fn whole(said: &mut Json) {
+pub(crate) fn whole(said: &mut Json) {
     /// Up to here every whole number is one that a float holds exactly.
     const EXACT: f64 = 9_007_199_254_740_992.0;
     match said {
