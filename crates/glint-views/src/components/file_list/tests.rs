@@ -3837,6 +3837,20 @@ impl Ui {
     }
 }
 
+/// Somebody wants another size and never another view ([#232](https://github.com/shadijhade/glint/issues/232)).
+#[gpui_kit::test]
+fn ctrl_and_the_wheel_leave_the_list_alone_for_whoever_keeps_the_view(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut ui = open(cx, &small_disk(), "C:\\x");
+    ui.visual.update(|_, cx| {
+        state::update(cx, |settings| settings.grid.zoom_keeps_view = true);
+    });
+    let docs = ui.middle_of(0);
+    ui.zoom_at(docs, 3.);
+    ui.zoom_at(docs, 3.);
+    assert_eq!(ui.events(), [FileListEvent::Limit { inward: true }]);
+}
+
 #[gpui_kit::test]
 fn ctrl_and_the_wheel_ask_for_the_grid_and_never_change_the_folder(cx: &mut TestAppContext) {
     let _guard = testing::lock();

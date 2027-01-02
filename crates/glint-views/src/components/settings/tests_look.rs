@@ -139,6 +139,21 @@ fn the_status_bar_counts_in_numbers_once_that_is_chosen(cx: &mut TestAppContext)
     }
 }
 
+/// Issue #232.
+#[gpui_kit::test]
+fn the_views_buttons_and_what_the_wheel_changes_can_be_chosen(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (mut visual, _) = open_settings(cx, &Arc::new(Fake::new()), None);
+    go_to(&mut visual, "status-bar");
+    click(&mut visual, "settings-switch-status-views");
+    assert!(settings(&mut visual).status.view_buttons);
+    go_to(&mut visual, "grid");
+    for (answer, keeps) in [("Only the size", true), ("The size, then the view", false)] {
+        testing::click_label(&mut visual, answer);
+        assert_eq!(settings(&mut visual).grid.zoom_keeps_view, keeps);
+    }
+}
+
 /// Issue #193.
 #[gpui_kit::test]
 fn notices_go_to_the_status_bar_once_that_is_chosen(cx: &mut TestAppContext) {

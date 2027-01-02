@@ -517,7 +517,9 @@ fn the_zoom_makes_photos_larger_and_ends_in_the_list(cx: &mut TestAppContext) {
     assert!(env.tiling().height() > height * 1.3);
     env.click(0);
     env.act(&GridReset);
-    env.act(&GridSmaller);
+    for _ in 0..2 {
+        env.act(&GridSmaller);
+    }
     env.settled();
     assert_eq!(env.tile_size(), TileSize::Small);
     assert!(events.borrow().is_empty());

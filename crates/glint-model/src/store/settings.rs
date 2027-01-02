@@ -542,6 +542,9 @@ pub struct GridSettings {
     pub names: bool,
     /// Whether a folder is as wide as a photo in a tile of any size, not only in a large one, off by default.
     pub wide_folders: bool,
+    /// Whether Ctrl+wheel and a pinch change the size of the tiles alone, off by default: past the smallest they go to the
+    /// list, and from there back to the tiles.
+    pub zoom_keeps_view: bool,
 }
 
 impl Default for GridSettings {
@@ -551,6 +554,7 @@ impl Default for GridSettings {
             pictures_in_front: false,
             names: true,
             wide_folders: false,
+            zoom_keeps_view: false,
         }
     }
 }
@@ -1326,6 +1330,7 @@ impl Settings {
             self.grid.pictures_in_front,
             !self.grid.names,
             self.grid.wide_folders,
+            self.grid.zoom_keeps_view,
             self.thumbnails.type_icons,
             self.list.stripes,
             !self.quick_look.plays,
@@ -1472,6 +1477,7 @@ impl Serialize for Settings {
         write_chosen(&mut out, "folderPicturesInFront", &self.grid.pictures_in_front)?;
         write_switched_off(&mut out, "tileNames", self.grid.names)?;
         write_chosen(&mut out, "wideFolders", &self.grid.wide_folders)?;
+        write_chosen(&mut out, "zoomKeepsView", &self.grid.zoom_keeps_view)?;
         write_chosen(&mut out, "thumbnailTypeIcons", &self.thumbnails.type_icons)?;
         write_chosen(&mut out, "listStripes", &self.list.stripes)?;
         write_switched_off(&mut out, "quickLookPlays", self.quick_look.plays)?;
@@ -1668,6 +1674,7 @@ lenient_deserialize!(Settings {
     "folderPicturesInFront" => grid.pictures_in_front,
     "tileNames" => grid.names,
     "wideFolders" => grid.wide_folders,
+    "zoomKeepsView" => grid.zoom_keeps_view,
     "thumbnailTypeIcons" => thumbnails.type_icons,
     "listStripes" => list.stripes,
     "quickLookPlays" => quick_look.plays,

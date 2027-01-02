@@ -632,14 +632,13 @@ impl CommandBar {
     /// none is pressed and each goes back to the files.
     fn view_switch(&self, fold: Fold, t: &Tokens, cx: &mut Context<Self>) -> impl IntoElement {
         let f = &self.facts;
-        let size_name = glint_model::grid::TILE_SIZES
-            .iter()
-            .find(|spec| spec.size == f.tile_size)
-            .map_or("Medium", |spec| spec.label);
         let sizes = keyed_with(
             "Tile size: {size} (Ctrl+wheel, {0} and {1})",
             &[&actions::GridLarger, &actions::GridSmaller],
-            &[("size", glint_model::i18n::translate(i18n::language(), size_name))],
+            &[(
+                "size",
+                glint_model::i18n::translate(i18n::language(), f.tile_size.label()),
+            )],
         );
         let views = [
             (

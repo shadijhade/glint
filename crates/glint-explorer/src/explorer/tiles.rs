@@ -52,7 +52,7 @@ impl Explorer {
         let id = tab.unwrap_or_else(|| self.active_tab_id());
         let size = self.tile_size(Some(id), cx);
         let room = self.pane_of(id).and_then(|pane| self.grid_rooms.get(&pane));
-        room.map_or_else(|| zoom_tiles(size.as_str(), steps), |room| room.zoom(size, steps))
+        room.map_or_else(|| zoom_tiles(size, steps), |room| room.zoom(size, steps))
     }
 
     /// The grid of `pane` says what room it has.

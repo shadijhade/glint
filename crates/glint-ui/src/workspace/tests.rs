@@ -919,20 +919,21 @@ fn the_zoom_goes_from_the_list_to_the_grids_tiles_and_back_and_the_folder_stays(
             .map(|cue| cue.plan.name())
     });
     assert_eq!(cue, Some("morph"));
-    // On in: bigger tiles.
+    // On in: bigger tiles. In this window the next size comes to the same tiles as the smallest.
     zoom(&mut visual, ("file-grid-tile", 0), 3.);
     assert_eq!(
         state(&mut visual),
         (Some(Shown::Grid), TileSize::Medium, folder.clone())
     );
-    // Back out: smaller tiles, then the list again, in the folder it began in.
+    // Back out: the smallest tiles, then the list again, in the folder it began in.
+    let smallest = TileSize::SmallPlus;
     zoom(&mut visual, ("file-grid-tile", 0), -3.);
-    assert_eq!(state(&mut visual), (Some(Shown::Grid), TileSize::Small, folder.clone()));
+    assert_eq!(state(&mut visual), (Some(Shown::Grid), smallest, folder.clone()));
     zoom(&mut visual, ("file-grid-tile", 0), -3.);
-    assert_eq!(state(&mut visual), (Some(Shown::List), TileSize::Small, folder.clone()));
+    assert_eq!(state(&mut visual), (Some(Shown::List), smallest, folder.clone()));
     // The list is as far out as it goes.
     zoom(&mut visual, ("file-row", 0), -3.);
-    assert_eq!(state(&mut visual), (Some(Shown::List), TileSize::Small, folder));
+    assert_eq!(state(&mut visual), (Some(Shown::List), smallest, folder));
     // Out of photos it comes to the list too, and from there back to them.
     let view = |visual: &mut VisualTestContext| {
         visual.run_until_parked();

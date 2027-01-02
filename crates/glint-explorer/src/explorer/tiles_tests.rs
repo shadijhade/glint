@@ -57,8 +57,8 @@ fn zooming_steps_the_tabs_own_size_and_leaves_settings_alone(cx: &mut TestAppCon
     let h = harness(cx);
     assert_eq!(h.tiles(cx), TileSize::Medium);
     h.run(cx, |e, cx| e.zoom_grid(1, None, cx));
-    assert_eq!(h.tiles(cx), TileSize::Large);
-    h.run(cx, |e, cx| e.zoom_grid(10, None, cx));
+    assert_eq!(h.tiles(cx), TileSize::MediumPlus);
+    h.run(cx, |e, cx| e.zoom_grid(99, None, cx));
     assert_eq!(h.tiles(cx), TileSize::Gigantic, "clamped at the biggest");
     h.run(cx, |e, cx| e.zoom_grid(0, None, cx));
     assert_eq!(h.tiles(cx), TileSize::Medium, "0 is medium again");
@@ -70,8 +70,8 @@ fn zooming_steps_the_tabs_own_size_and_leaves_settings_alone(cx: &mut TestAppCon
     );
 }
 
-/// In a pane 400 px wide Medium and Large both have three tiles to a row, and the three biggest sizes one: a zoom from
-/// one to another of those would show nothing.
+/// In a pane 400 px wide the sizes from Medium to Large all have three tiles to a row, and those from Huge on one: a zoom
+/// from one to another of those would show nothing.
 #[gpui_kit::test]
 fn a_zoom_passes_over_the_sizes_that_look_the_same_in_its_pane(cx: &mut TestAppContext) {
     let _guard = testing::lock();
@@ -98,12 +98,12 @@ fn a_zoom_passes_over_the_sizes_that_look_the_same_in_its_pane(cx: &mut TestAppC
         });
         h.panes(cx)
     };
-    assert_eq!(zoom(cx, 1), [TileSize::XLarge, TileSize::Large]);
+    assert_eq!(zoom(cx, 1), [TileSize::LargePlus, TileSize::MediumPlus]);
     assert_eq!(zoom(cx, -1), [TileSize::Large, TileSize::Medium]);
-    assert_eq!(zoom(cx, 4), [TileSize::Huge, TileSize::Enormous]);
+    assert_eq!(zoom(cx, 2), [TileSize::Huge, TileSize::Large]);
     assert_eq!(
         zoom(cx, 1),
-        [TileSize::Huge, TileSize::Gigantic],
+        [TileSize::Huge, TileSize::LargePlus],
         "no bigger on the left"
     );
 }
@@ -117,12 +117,12 @@ fn each_pane_is_zoomed_by_itself(cx: &mut TestAppContext) {
     assert_eq!(h.panes(cx), [TileSize::Medium, TileSize::Medium]);
     // The right pane, which is the active one, then the left one by its tab.
     h.run(cx, |e, cx| e.zoom_grid(2, None, cx));
-    assert_eq!(h.panes(cx), [TileSize::Medium, TileSize::XLarge]);
+    assert_eq!(h.panes(cx), [TileSize::Medium, TileSize::Large]);
     h.run(cx, |e, cx| {
         let left = e.pane_tab_id(0);
         e.zoom_grid(-1, Some(left), cx);
     });
-    assert_eq!(h.panes(cx), [TileSize::Small, TileSize::XLarge]);
+    assert_eq!(h.panes(cx), [TileSize::SmallPlus, TileSize::Large]);
 }
 
 #[gpui_kit::test]

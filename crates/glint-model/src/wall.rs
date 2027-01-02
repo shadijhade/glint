@@ -800,7 +800,7 @@ mod tests {
         // One usual photo to a row in either of the largest, as high as the view lets it.
         let narrow = room(700.0, 1.0);
         assert_eq!(narrow.zoom(TileSize::Medium, 1), TileSize::Large);
-        let largest = narrow.zoom(TileSize::Small, 9);
+        let largest = narrow.zoom(TileSize::Small, 99);
         assert_eq!(narrow.zoom(largest, 1), largest);
         for spec in TILE_SIZES {
             let next = narrow.zoom(spec.size, 1);

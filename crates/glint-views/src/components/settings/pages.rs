@@ -1276,6 +1276,11 @@ pub const SEARCH: &[Entry] = &[
         "icons size grid zoom",
     ),
     entry(
+        Page::Files,
+        glint_model::english!("Ctrl+wheel changes"),
+        "zoom mouse scroll pinch touchpad size tiles icons stay keep switch view list grid",
+    ),
+    entry(
         Page::Copying,
         glint_model::english!("Ask before moving to the Recycle Bin"),
         "delete confirm recycle bin trash",

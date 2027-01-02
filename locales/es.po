@@ -4129,41 +4129,34 @@ msgid "Yesterday {time}"
 msgstr "Ayer {time}"
 
 #: crates/glint-model/src/grid.rs crates/glint-model/src/style.rs
-#: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/text.rs
 msgid "Small"
 msgstr "Pequeño"
 
 #: crates/glint-model/src/grid.rs crates/glint-model/src/style/sculpt.rs
-#: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/text.rs
 msgid "Medium"
 msgstr "Mediano"
 
 #: crates/glint-model/src/grid.rs crates/glint-model/src/style.rs
-#: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/text.rs
 msgid "Large"
 msgstr "Grande"
 
 #: crates/glint-model/src/grid.rs
-#: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/text.rs
 msgid "Extra large"
 msgstr "Muy grande"
 
 #: crates/glint-model/src/grid.rs crates/glint-model/src/style.rs
-#: crates/glint-views/src/components/settings/files.rs
 msgid "Huge"
 msgstr "Enorme"
 
 #: crates/glint-model/src/grid.rs
-#: crates/glint-views/src/components/settings/files.rs
 msgid "Enormous"
 msgstr "Inmenso"
 
 #: crates/glint-model/src/grid.rs
-#: crates/glint-views/src/components/settings/files.rs
 msgid "Gigantic"
 msgstr "Gigantesco"
 
@@ -20093,6 +20086,29 @@ msgid ""
 msgstr ""
 "En todas las pestañas, y también en Fotos. Allí, Ctrl+rueda, {0} y {1} lo "
 "cambian en una sola pestaña."
+
+#. the title of a setting: what turning the mouse wheel does while Ctrl is held.
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Ctrl+wheel changes"
+msgstr "Ctrl+rueda cambia"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid ""
+"So does a pinch on a touchpad. The view that comes after the smallest tiles "
+"is the list"
+msgstr ""
+"Pellizcar en un panel táctil hace lo mismo. Tras los mosaicos más pequeños "
+"viene la lista"
+
+#. after “Ctrl+wheel changes”.
+#: crates/glint-views/src/components/settings/files.rs
+msgid "The size, then the view"
+msgstr "El tamaño y luego la vista"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid "Only the size"
+msgstr "Solo el tamaño"
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs

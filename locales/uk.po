@@ -4217,41 +4217,34 @@ msgid "Yesterday {time}"
 msgstr "Вчора {time}"
 
 #: crates/glint-model/src/grid.rs crates/glint-model/src/style.rs
-#: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/text.rs
 msgid "Small"
 msgstr "Маленький"
 
 #: crates/glint-model/src/grid.rs crates/glint-model/src/style/sculpt.rs
-#: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/text.rs
 msgid "Medium"
 msgstr "Середній"
 
 #: crates/glint-model/src/grid.rs crates/glint-model/src/style.rs
-#: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/text.rs
 msgid "Large"
 msgstr "Великий"
 
 #: crates/glint-model/src/grid.rs
-#: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/text.rs
 msgid "Extra large"
 msgstr "Надвеликий"
 
 #: crates/glint-model/src/grid.rs crates/glint-model/src/style.rs
-#: crates/glint-views/src/components/settings/files.rs
 msgid "Huge"
 msgstr "Величезний"
 
 #: crates/glint-model/src/grid.rs
-#: crates/glint-views/src/components/settings/files.rs
 msgid "Enormous"
 msgstr "Колосальний"
 
 #: crates/glint-model/src/grid.rs
-#: crates/glint-views/src/components/settings/files.rs
 msgid "Gigantic"
 msgstr "Гігантський"
 
@@ -20617,6 +20610,27 @@ msgid ""
 msgstr ""
 "У всіх вкладках, зокрема для вигляду «Фото». Ctrl+колесо, {0} та {1} там "
 "змінюють це для однієї вкладки."
+
+#. the title of a setting: what turning the mouse wheel does while Ctrl is held.
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Ctrl+wheel changes"
+msgstr "Ctrl+коліщатко змінює"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid ""
+"So does a pinch on a touchpad. The view that comes after the smallest tiles "
+"is the list"
+msgstr "Зведення пальців на тачпаді теж. Після найменших плиток іде список"
+
+#. after “Ctrl+wheel changes”.
+#: crates/glint-views/src/components/settings/files.rs
+msgid "The size, then the view"
+msgstr "Розмір, потім вигляд"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid "Only the size"
+msgstr "Лише розмір"
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs

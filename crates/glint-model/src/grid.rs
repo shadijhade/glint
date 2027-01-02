@@ -12,16 +12,29 @@ use crate::num::nearest_f32;
 pub enum TileSize {
     /// The smallest tiles: a 4 rem thumbnail.
     Small,
+    /// A 5 rem thumbnail. It and the others called "plus" have no name that a person chooses them by: a zoom goes through
+    /// them on its way to the next that has one.
+    SmallPlus,
     /// A 6 rem thumbnail, the size an unknown setting falls back to.
     Medium,
+    /// A 7 rem thumbnail.
+    MediumPlus,
     /// An 8 rem thumbnail.
     Large,
+    /// A 10 rem thumbnail.
+    LargePlus,
     /// A 12 rem thumbnail.
     XLarge,
+    /// A 14 rem thumbnail.
+    XLargePlus,
     /// A 16 rem thumbnail.
     Huge,
+    /// A 20 rem thumbnail.
+    HugePlus,
     /// A 24 rem thumbnail.
     Enormous,
+    /// A 28 rem thumbnail.
+    EnormousPlus,
     /// The biggest tiles: a 32 rem thumbnail.
     Gigantic,
 }
@@ -32,20 +45,65 @@ impl TileSize {
     pub fn as_str(self) -> &'static str {
         match self {
             TileSize::Small => "small",
+            TileSize::SmallPlus => "smallplus",
             TileSize::Medium => "medium",
+            TileSize::MediumPlus => "mediumplus",
             TileSize::Large => "large",
+            TileSize::LargePlus => "largeplus",
             TileSize::XLarge => "xlarge",
+            TileSize::XLargePlus => "xlargeplus",
             TileSize::Huge => "huge",
+            TileSize::HugePlus => "hugeplus",
             TileSize::Enormous => "enormous",
+            TileSize::EnormousPlus => "enormousplus",
             TileSize::Gigantic => "gigantic",
         }
     }
 
-    /// The square its thumbnail fits in, in rem, as `TILE_SIZES` has it.
-    pub(crate) fn rem(self) -> f32 {
-        TILE_SIZES[tile_index(self.as_str())].rem
+    /// The square its thumbnail fits in, in rem.
+    pub(crate) const fn rem(self) -> f32 {
+        match self {
+            TileSize::Small => 4.0,
+            TileSize::SmallPlus => 5.0,
+            TileSize::Medium => 6.0,
+            TileSize::MediumPlus => 7.0,
+            TileSize::Large => 8.0,
+            TileSize::LargePlus => 10.0,
+            TileSize::XLarge => 12.0,
+            TileSize::XLargePlus => 14.0,
+            TileSize::Huge => 16.0,
+            TileSize::HugePlus => 20.0,
+            TileSize::Enormous => 24.0,
+            TileSize::EnormousPlus => 28.0,
+            TileSize::Gigantic => 32.0,
+        }
+    }
+
+    /// What it is called: as the one of [`TILE_SIZES`] that it is, or comes after.
+    #[must_use]
+    pub fn label(self) -> &'static str {
+        let named = TILE_SIZES.iter().rev().find(|spec| spec.rem <= self.rem());
+        named.unwrap_or(&TILE_SIZES[0]).label
     }
 }
+
+/// The sizes that a zoom goes through, smallest first. Each is between an eighth and a quarter larger than the one before, so
+/// that a notch of the wheel is a small step.
+pub const STEPS: [TileSize; 13] = [
+    TileSize::Small,
+    TileSize::SmallPlus,
+    TileSize::Medium,
+    TileSize::MediumPlus,
+    TileSize::Large,
+    TileSize::LargePlus,
+    TileSize::XLarge,
+    TileSize::XLargePlus,
+    TileSize::Huge,
+    TileSize::HugePlus,
+    TileSize::Enormous,
+    TileSize::EnormousPlus,
+    TileSize::Gigantic,
+];
 
 /// A row of `TILE_SIZES`.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -59,61 +117,57 @@ pub struct TileSpec {
     pub rem: f32,
 }
 
-/// The grid's tile sizes, smallest first: the square each thumbnail fits in, in rem (it scales with the text size).
+/// The grid's tile sizes that a person chooses by name, smallest first: the square each thumbnail fits in, in rem (it
+/// scales with the text size). A zoom goes through more of them.
 pub const TILE_SIZES: [TileSpec; 7] = [
     TileSpec {
         size: TileSize::Small,
         label: crate::english!("Small"),
-        rem: 4.0,
+        rem: TileSize::Small.rem(),
     },
     TileSpec {
         size: TileSize::Medium,
         label: crate::english!("Medium"),
-        rem: 6.0,
+        rem: TileSize::Medium.rem(),
     },
     TileSpec {
         size: TileSize::Large,
         label: crate::english!("Large"),
-        rem: 8.0,
+        rem: TileSize::Large.rem(),
     },
     TileSpec {
         size: TileSize::XLarge,
         label: crate::english!("Extra large"),
-        rem: 12.0,
+        rem: TileSize::XLarge.rem(),
     },
     TileSpec {
         size: TileSize::Huge,
         label: crate::english!("Huge"),
-        rem: 16.0,
+        rem: TileSize::Huge.rem(),
     },
     TileSpec {
         size: TileSize::Enormous,
         label: crate::english!("Enormous"),
-        rem: 24.0,
+        rem: TileSize::Enormous.rem(),
     },
     TileSpec {
         size: TileSize::Gigantic,
         label: crate::english!("Gigantic"),
-        rem: 32.0,
+        rem: TileSize::Gigantic.rem(),
     },
 ];
 
-/// Where a size is in `TILE_SIZES`; medium for one this version doesn't know (a setting saved by a newer one).
-fn tile_index(size: &str) -> usize {
-    TILE_SIZES.iter().position(|t| t.size.as_str() == size).unwrap_or(1)
-}
-
 /// The size `steps` up from `size` (down when negative), as far as the smallest and the biggest.
 #[must_use]
-pub fn zoom_tiles(size: &str, steps: i64) -> TileSize {
+pub fn zoom_tiles(size: TileSize, steps: i64) -> TileSize {
     let by = crate::num::usize_from_u64(steps.unsigned_abs());
-    let from = tile_index(size);
+    let from = STEPS.iter().position(|step| *step == size).unwrap_or(0);
     let moved = if steps < 0 {
         from.saturating_sub(by)
     } else {
         from.saturating_add(by)
     };
-    TILE_SIZES[moved.min(TILE_SIZES.len() - 1)].size
+    STEPS[moved.min(STEPS.len() - 1)]
 }
 
 /// A grid tile's measurements, in pixels.
@@ -213,7 +267,7 @@ impl GridRoom {
         let mut at = size;
         for _ in 0..steps.unsigned_abs() {
             let next = |from: TileSize| {
-                let to = zoom_tiles(from.as_str(), steps.signum());
+                let to = zoom_tiles(from, steps.signum());
                 (to != from).then_some(to)
             };
             let Some(seen) = std::iter::successors(next(at), |to| next(*to)).find(|to| !self.alike(at, *to)) else {
@@ -522,16 +576,16 @@ mod tests {
     #[test]
     fn zoom_tiles_steps_and_stops_at_the_ends() {
         let got = [
-            zoom_tiles("medium", 1),
-            zoom_tiles("medium", -1),
-            zoom_tiles("small", -1),
-            zoom_tiles("gigantic", 1),
-            zoom_tiles("small", 3),
-            zoom_tiles("gigantic", -9),
+            zoom_tiles(TileSize::Medium, 1),
+            zoom_tiles(TileSize::Medium, -1),
+            zoom_tiles(TileSize::Small, -1),
+            zoom_tiles(TileSize::Gigantic, 1),
+            zoom_tiles(TileSize::Small, 6),
+            zoom_tiles(TileSize::Gigantic, -99),
         ];
         let want = [
-            TileSize::Large,
-            TileSize::Small,
+            TileSize::MediumPlus,
+            TileSize::SmallPlus,
             TileSize::Small,
             TileSize::Gigantic,
             TileSize::XLarge,
@@ -540,12 +594,18 @@ mod tests {
         assert_eq!(got, want);
     }
 
+    /// [#232](https://github.com/shadijhade/glint/issues/232): a notch of the wheel made tiles half as large again.
     #[test]
-    fn zoom_tiles_unknown_size_is_medium() {
-        assert_eq!(
-            [zoom_tiles("boundless", 0), zoom_tiles("boundless", 1)],
-            [TileSize::Medium, TileSize::Large]
-        );
+    fn a_zoom_goes_up_in_small_steps_and_past_every_size_that_has_a_name() {
+        for pair in STEPS.windows(2) {
+            let larger = pair[1].rem() / pair[0].rem();
+            assert!((1.1..=1.25).contains(&larger), "{pair:?}: {larger}");
+        }
+        for spec in TILE_SIZES {
+            assert!(STEPS.contains(&spec.size));
+            assert_eq!(spec.size.label(), spec.label);
+        }
+        assert_eq!(TileSize::HugePlus.label(), "Huge");
     }
 
     /// A room `width` pixels wide and as tall as need be, at 16 px text on a screen that isn't scaled.
@@ -648,38 +708,25 @@ mod tests {
         let cols = |room: GridRoom| TILE_SIZES.map(|spec| room.fit(spec.size).cols);
         let narrow = room(520.0);
         assert_eq!(cols(narrow), [6, 4, 3, 2, 2, 1, 1]);
-        let got = [
-            narrow.zoom(TileSize::Large, 1),
-            narrow.zoom(TileSize::XLarge, 1),
-            narrow.zoom(TileSize::Enormous, 1),
-            narrow.zoom(TileSize::Gigantic, -1),
-            narrow.zoom(TileSize::Huge, -1),
-            narrow.zoom(TileSize::Small, 4),
-            narrow.zoom(TileSize::Gigantic, -99),
-            narrow.zoom(TileSize::Huge, 0),
-        ];
-        let want = [
-            TileSize::XLarge,
-            TileSize::Enormous,
-            TileSize::Enormous,
-            TileSize::Huge,
-            TileSize::Large,
-            TileSize::Enormous,
-            TileSize::Small,
-            TileSize::Huge,
-        ];
-        assert_eq!(got, want);
+        for (from, steps) in STEPS.iter().flat_map(|from| [(*from, 1), (*from, -1)]) {
+            let to = narrow.zoom(from, steps);
+            let passed = zoom_tiles(from, steps);
+            assert!(
+                to == from || narrow.fit(to) != narrow.fit(from),
+                "{from:?} {steps}: {to:?} looks the same"
+            );
+            assert!(
+                to == passed || narrow.fit(passed) == narrow.fit(from),
+                "{from:?} {steps}: {passed:?} was left out"
+            );
+        }
+        assert_eq!(narrow.zoom(TileSize::Gigantic, -99), TileSize::Small);
+        assert_eq!(narrow.zoom(TileSize::Huge, 0), TileSize::Huge);
         // With room for all of them each is a step, as it is where the room isn't known.
-        let wide = room(1900.0);
-        assert_eq!(cols(wide), [21, 16, 12, 9, 7, 5, 4]);
-        for spec in TILE_SIZES {
-            for steps in -7..=7 {
-                let size = spec.size;
-                assert_eq!(
-                    wide.zoom(size, steps),
-                    zoom_tiles(size.as_str(), steps),
-                    "{size:?} {steps}"
-                );
+        let wide = room(3800.0);
+        for size in STEPS {
+            for steps in -13..=13 {
+                assert_eq!(wide.zoom(size, steps), zoom_tiles(size, steps), "{size:?} {steps}");
             }
         }
     }

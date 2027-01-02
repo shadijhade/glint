@@ -340,7 +340,7 @@ impl FileGrid {
     }
 
     /// Ctrl+wheel over the grid: bigger tiles (wheel up, away from you, as in Explorer) or smaller ones, and out
-    /// to the list past the smallest ([`Self::zoom_by`]).
+    /// to the list past the smallest, unless Settings keep the view ([`Self::zoom_by`]).
     pub(super) fn ctrl_wheel(&mut self, event: &ScrollEvent, cx: &mut Context<Self>) {
         self.zoom_by(crate::stage::Notches::of_wheel(&event.delta), event.position, cx);
     }
@@ -363,7 +363,7 @@ impl FileGrid {
     /// `at`. It changes how the folder is laid out, never which folder it is: tiles go a size bigger or smaller
     /// a notch, and a notch out past the smallest is the list ([`FileGridEvent::ZoomOut`]), with the item under
     /// the pointer where it was. At the biggest the pane's stage gives a little, once a spin
-    /// ([`FileGridEvent::Limit`]).
+    /// ([`FileGridEvent::Limit`]), and at the smallest too for whoever keeps the view.
     fn zoom_by(&mut self, delta: f32, at: Point<Pixels>, cx: &mut Context<Self>) {
         // Tiles move to other rows as they zoom, which would make the rename box anew.
         if self.is_renaming() {
@@ -378,7 +378,7 @@ impl FileGrid {
         let inward = turn.steps > 0;
         if explorer.zoomed_size(turn.steps, tab, cx) != explorer.tile_size(tab, cx) {
             self.zoom_tiles(turn.steps, cx);
-        } else if !inward {
+        } else if !inward && !crate::state::settings(cx).grid.zoom_keeps_view {
             let anchor = self.anchor_at(Some(at));
             cx.emit(FileGridEvent::ZoomOut { anchor });
         } else if self.wheel.first_bump() {

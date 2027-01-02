@@ -970,21 +970,21 @@ fn zoom_actions_and_ctrl_wheel_change_the_tile_size(cx: &mut TestAppContext) {
     assert_eq!(env.tile_size(), TileSize::Medium);
     env.click(0);
     env.act(&GridLarger);
-    assert_eq!(env.tile_size(), TileSize::Large);
+    assert_eq!(env.tile_size(), TileSize::MediumPlus);
     env.act(&GridSmaller);
     env.act(&GridSmaller);
-    assert_eq!(env.tile_size(), TileSize::Small);
+    assert_eq!(env.tile_size(), TileSize::SmallPlus);
     env.act(&GridReset);
     assert_eq!(env.tile_size(), TileSize::Medium);
 
     // Ctrl+wheel: one notch up is a step bigger; a notch down is a step smaller; without Ctrl it scrolls instead.
     env.wheel(3., Modifiers::control());
-    assert_eq!(env.tile_size(), TileSize::Large);
+    assert_eq!(env.tile_size(), TileSize::MediumPlus);
     env.wheel(-3., Modifiers::control());
     assert_eq!(env.tile_size(), TileSize::Medium);
     env.wheel(3., Modifiers::default());
     assert_eq!(env.tile_size(), TileSize::Medium);
-    // The tiles really are bigger: a Large tile is wider than a Medium one.
+    // The tiles really are bigger.
     let width = |env: &mut Env| {
         env.visual.update(|window, cx| {
             window.render_frame(cx);
@@ -1010,9 +1010,9 @@ fn ctrl_wheel_zooms_the_pane_under_the_pointer_and_not_the_other(cx: &mut TestAp
     };
     assert_eq!(sizes(&env), [TileSize::Medium, TileSize::Medium]);
     env.wheel(3., Modifiers::control());
-    assert_eq!(sizes(&env), [TileSize::Large, TileSize::Medium]);
+    assert_eq!(sizes(&env), [TileSize::MediumPlus, TileSize::Medium]);
     env.pinch(0.5);
-    assert_eq!(sizes(&env), [TileSize::XLarge, TileSize::Medium]);
+    assert_eq!(sizes(&env), [TileSize::Large, TileSize::Medium]);
 }
 
 #[gpui_kit::test]
@@ -1031,7 +1031,7 @@ fn a_dialog_in_front_of_the_grid_takes_the_ctrl_wheel_and_the_pinch(cx: &mut Tes
     env.visual.update(WindowExt::close_dialog);
     env.frame();
     env.pinch(0.5);
-    assert_eq!(env.tile_size(), TileSize::Large);
+    assert_eq!(env.tile_size(), TileSize::MediumPlus);
 }
 
 #[gpui_kit::test]
@@ -2607,7 +2607,7 @@ fn the_zoom_ends_at_the_biggest_tiles_and_never_goes_into_the_folder_under_the_p
     let events = events_of(&mut env);
     // One size under the biggest there is in this window. The grid has the keyboard first.
     env.click(1);
-    for _ in glint_model::grid::TILE_SIZES {
+    for _ in glint_model::grid::STEPS {
         env.act(&GridLarger);
     }
     let biggest = env.tile_size();
@@ -2644,7 +2644,7 @@ fn every_notch_of_a_zoom_shows_until_the_tiles_are_at_their_biggest(cx: &mut Tes
     env.widen(520.);
     zoom_over(&mut env, 0, -3.);
     let mut pictures = vec![env.thumb()];
-    for _ in glint_model::grid::TILE_SIZES {
+    for _ in glint_model::grid::STEPS {
         zoom_over(&mut env, 0, 3.);
         if !events.borrow().is_empty() {
             break;
@@ -2657,7 +2657,7 @@ fn every_notch_of_a_zoom_shows_until_the_tiles_are_at_their_biggest(cx: &mut Tes
         events.borrow()
     );
     assert!(pictures.is_sorted_by(|a, b| a < b), "{pictures:?}");
-    assert!(pictures.len() > 2 && pictures.len() < glint_model::grid::TILE_SIZES.len());
+    assert!(pictures.len() > 2 && pictures.len() < glint_model::grid::STEPS.len());
 }
 
 #[gpui_kit::test]
@@ -2667,6 +2667,7 @@ fn past_the_smallest_tiles_the_zoom_asks_for_the_list(cx: &mut TestAppContext) {
     let mut env = env(cx, &disk(0), plain());
     let events = events_of(&mut env);
     env.click(0);
+    env.act(&GridSmaller);
     env.act(&GridSmaller);
     assert_eq!(env.tile_size(), TileSize::Small);
     // A notch out over a file's tile: the list is asked for, with that item where the pointer is. The folder
@@ -2681,6 +2682,30 @@ fn past_the_smallest_tiles_the_zoom_asks_for_the_list(cx: &mut TestAppContext) {
         "{:?}",
         events.borrow()
     );
+}
+
+/// Somebody wants another size and never another view ([#232](https://github.com/shadijhade/glint/issues/232)).
+#[gpui_kit::test]
+fn the_zoom_ends_at_the_smallest_tiles_for_whoever_keeps_the_view(cx: &mut TestAppContext) {
+    use glint_model::grid::TileSize;
+    let _guard = testing::lock();
+    let mut env = env(cx, &disk(0), plain());
+    let events = events_of(&mut env);
+    env.visual.update(|_, cx| {
+        state::update(cx, |settings| settings.grid.zoom_keeps_view = true);
+    });
+    env.click(0);
+    env.act(&GridSmaller);
+    env.act(&GridSmaller);
+    for _ in 0..3 {
+        zoom_over(&mut env, 2, -3.);
+    }
+    assert_eq!(env.tile_size(), TileSize::Small);
+    // Once for a spin of the wheel. On a PC that is busy these can be several.
+    let events = events.borrow();
+    assert!(!events.is_empty(), "the pane gives a little");
+    let is_limit = |event: &FileGridEvent| matches!(event, FileGridEvent::Limit { inward: false });
+    assert!(events.iter().all(is_limit), "{events:?}");
 }
 
 #[gpui_kit::test]

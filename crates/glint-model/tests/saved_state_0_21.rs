@@ -215,6 +215,7 @@ fn expected() -> AppState {
                 names: true,
                 wide_folders: false,
                 pictures_in_front: false,
+                zoom_keeps_view: false,
             },
             thumbnails: ThumbnailSettings::default(),
             list: ListSettings::default(),

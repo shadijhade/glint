@@ -897,7 +897,7 @@ fn the_tile_size_menu_sets_the_size_and_shows_the_grid(cx: &mut TestAppContext) 
     assert!(!rig.bar.read_with(&rig.cx, |bar, _| bar.menu_open()));
     rig.settle();
     let f = rig.facts();
-    assert_eq!(f.tile_size, TileSize::Large);
+    assert_eq!(f.tile_size, TileSize::MediumPlus);
     assert_eq!(f.view, Some(ViewMode::Grid));
     // Photos have sizes too, and stay photos.
     rig.click("view-photos");
@@ -905,7 +905,7 @@ fn the_tile_size_menu_sets_the_size_and_shows_the_grid(cx: &mut TestAppContext) 
     rig.press("enter");
     rig.settle();
     let f = rig.facts();
-    assert_eq!((f.tile_size, f.view), (TileSize::XLarge, Some(ViewMode::Photos)));
+    assert_eq!((f.tile_size, f.view), (TileSize::Large, Some(ViewMode::Photos)));
     testing::set_rtl(false);
 }
 

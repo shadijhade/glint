@@ -10,7 +10,7 @@ use crate::kit::prelude::*;
 use crate::platform::pickers;
 use crate::{actions, core_bridge, i18n, state, t, theme};
 use glint_model::entries::FoldersAt;
-use glint_model::grid::{TILE_SIZES, TileSize};
+use glint_model::grid::TILE_SIZES;
 use glint_model::location::Location;
 use glint_model::store::{NewTabAt, PreviewPlace, Settings, StartFolder, ViewMode};
 use std::path::{Path, PathBuf};
@@ -260,9 +260,28 @@ impl SettingsView {
                 &s.tile_size,
                 TILE_SIZES
                     .iter()
-                    .map(|spec| (spec.size, tile_label(spec.size)))
-                    .collect::<Vec<(TileSize, SharedString)>>(),
+                    .map(|spec| (spec.size, i18n::translate(spec.label)))
+                    .collect(),
                 |s, v| s.tile_size = v,
+                t,
+                cx,
+            ),
+            Self::choice(
+                named(
+                    "zoom",
+                    // For translators: the title of a setting: what turning the mouse wheel does while Ctrl is held.
+                    t!("Ctrl+wheel changes"),
+                    Some(t!(
+                        "So does a pinch on a touchpad. The view that comes after the smallest tiles is the list"
+                    )),
+                ),
+                &s.grid.zoom_keeps_view,
+                vec![
+                    // For translators: after “Ctrl+wheel changes”.
+                    (false, t!("The size, then the view")),
+                    (true, t!("Only the size")),
+                ],
+                |s, v| s.grid.zoom_keeps_view = v,
                 t,
                 cx,
             ),
@@ -998,18 +1017,5 @@ pub(super) fn where_the_preview_is(s: &Settings) -> SharedString {
         t!("Beside the files for as long as the sidebar expands on hover")
     } else {
         t!("In the sidebar it keeps its place under the folders, and the files have the whole width")
-    }
-}
-
-/// A grid tile size's name (`TILE_SIZES`' labels).
-fn tile_label(size: TileSize) -> SharedString {
-    match size {
-        TileSize::Small => t!("Small"),
-        TileSize::Medium => t!("Medium"),
-        TileSize::Large => t!("Large"),
-        TileSize::XLarge => t!("Extra large"),
-        TileSize::Huge => t!("Huge"),
-        TileSize::Enormous => t!("Enormous"),
-        TileSize::Gigantic => t!("Gigantic"),
     }
 }
