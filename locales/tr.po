@@ -3129,6 +3129,7 @@ msgstr "Izgara"
 #: crates/glint-views/src/components/command_bar/menus.rs
 #: crates/glint-views/src/components/menus/folder.rs
 #: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/status_bar/pieces.rs
 #: crates/glint-views/src/components/theme_gallery/stage.rs
 msgid "List"
 msgstr "Liste"
@@ -3386,6 +3387,7 @@ msgstr "Renk etiketleri, etiketler ve yorumlar"
 #: crates/glint-views/src/components/command_bar/groups.rs
 #: crates/glint-views/src/components/command_bar/mod.rs
 #: crates/glint-views/src/components/menus/folder.rs
+#: crates/glint-views/src/components/status_bar/pieces.rs
 msgid "View"
 msgstr "Görüntüle"
 
@@ -13477,12 +13479,14 @@ msgstr "İptal"
 #. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
 #: crates/glint-views/src/components/answer_bar/draw.rs
 #: crates/glint-views/src/components/command_bar/groups.rs
+#: crates/glint-views/src/components/status_bar/pieces.rs
 msgid "List ({0})"
 msgstr "Liste ({0})"
 
 #. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
 #: crates/glint-views/src/components/answer_bar/draw.rs
 #: crates/glint-views/src/components/command_bar/groups.rs
+#: crates/glint-views/src/components/status_bar/pieces.rs
 msgid "Grid, with thumbnails ({0})"
 msgstr "Izgara, küçük resimlerle ({0})"
 
@@ -14011,6 +14015,7 @@ msgstr "Daha küçük döşemeler"
 
 #: crates/glint-views/src/components/command_bar/menus.rs
 #: crates/glint-views/src/components/menus/folder.rs
+#: crates/glint-views/src/components/status_bar/pieces.rs
 msgid "Grid, with thumbnails"
 msgstr "Küçük resimlerle birlikte ızgara"
 
@@ -19320,6 +19325,34 @@ msgid ""
 msgstr ""
 "Ne zaman oluşturulduğu ve değiştirildiği, boyutundan sonra. Yer olmadığında "
 "gösterilmezler"
+
+#. how the bar under the files says how many there are: in words, or as "12 / 56 / 1".
+#: crates/glint-views/src/components/settings/appearance.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Item counts"
+msgstr "Öğe sayıları"
+
+#: crates/glint-views/src/components/settings/appearance.rs
+msgid ""
+"As numbers they are the selected, all and the hidden items. Point at them "
+"for the words"
+msgstr ""
+"Sayı olarak sırasıyla seçili, tüm ve gizli öğelerdir. Sözcüklerle görmek "
+"için üzerlerine gel"
+
+#: crates/glint-views/src/components/settings/appearance.rs
+msgid "In words"
+msgstr "Sözcüklerle"
+
+#: crates/glint-views/src/components/settings/appearance.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "List and grid buttons"
+msgstr "Liste ve ızgara düğmeleri"
+
+#: crates/glint-views/src/components/settings/appearance.rs
+msgid ""
+"At the end of the status bar, where they stay while the toolbar is hidden"
+msgstr "Durum çubuğunun sonunda; araç çubuğu gizliyken de orada kalırlar"
 
 #. where Glint says what it did or what went wrong, such as "Moved 3 items", with Undo.
 #: crates/glint-views/src/components/settings/appearance.rs

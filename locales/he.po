@@ -3102,6 +3102,7 @@ msgstr "רשת"
 #: crates/glint-views/src/components/command_bar/menus.rs
 #: crates/glint-views/src/components/menus/folder.rs
 #: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/status_bar/pieces.rs
 #: crates/glint-views/src/components/theme_gallery/stage.rs
 msgid "List"
 msgstr "רשימה"
@@ -3359,6 +3360,7 @@ msgstr "תוויות, תגיות והערות"
 #: crates/glint-views/src/components/command_bar/groups.rs
 #: crates/glint-views/src/components/command_bar/mod.rs
 #: crates/glint-views/src/components/menus/folder.rs
+#: crates/glint-views/src/components/status_bar/pieces.rs
 msgid "View"
 msgstr "תצוגה"
 
@@ -13395,12 +13397,14 @@ msgstr "ביטול"
 #. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
 #: crates/glint-views/src/components/answer_bar/draw.rs
 #: crates/glint-views/src/components/command_bar/groups.rs
+#: crates/glint-views/src/components/status_bar/pieces.rs
 msgid "List ({0})"
 msgstr "רשימה ({0})"
 
 #. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
 #: crates/glint-views/src/components/answer_bar/draw.rs
 #: crates/glint-views/src/components/command_bar/groups.rs
+#: crates/glint-views/src/components/status_bar/pieces.rs
 msgid "Grid, with thumbnails ({0})"
 msgstr "רשת, עם תמונות ממוזערות ({0})"
 
@@ -13920,6 +13924,7 @@ msgstr "אריחים קטנים יותר"
 
 #: crates/glint-views/src/components/command_bar/menus.rs
 #: crates/glint-views/src/components/menus/folder.rs
+#: crates/glint-views/src/components/status_bar/pieces.rs
 msgid "Grid, with thumbnails"
 msgstr "רשת, עם תמונות ממוזערות"
 
@@ -19383,6 +19388,34 @@ msgid ""
 "When it was created and modified, after its size. They are left out where "
 "there is no room for them"
 msgstr "מתי הוא נוצר ומתי השתנה, אחרי הגודל שלו. הם מושמטים כשאין להם מקום"
+
+#. how the bar under the files says how many there are: in words, or as "12 / 56 / 1".
+#: crates/glint-views/src/components/settings/appearance.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Item counts"
+msgstr "ספירת הפריטים"
+
+#: crates/glint-views/src/components/settings/appearance.rs
+msgid ""
+"As numbers they are the selected, all and the hidden items. Point at them "
+"for the words"
+msgstr ""
+"במספרים אלה הפריטים הנבחרים, כולם והמוסתרים. הצביעו עליהם כדי לראות אותם "
+"במילים"
+
+#: crates/glint-views/src/components/settings/appearance.rs
+msgid "In words"
+msgstr "במילים"
+
+#: crates/glint-views/src/components/settings/appearance.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "List and grid buttons"
+msgstr "לחצני רשימה ורשת"
+
+#: crates/glint-views/src/components/settings/appearance.rs
+msgid ""
+"At the end of the status bar, where they stay while the toolbar is hidden"
+msgstr "בסוף שורת המצב, ושם הם נשארים גם כשסרגל הכלים מוסתר"
 
 #. where Glint says what it did or what went wrong, such as "Moved 3 items", with Undo.
 #: crates/glint-views/src/components/settings/appearance.rs

@@ -801,6 +801,7 @@ pub struct HiddenSettings {
 
 /// What the bar under the files says.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+#[expect(clippy::struct_excessive_bools, reason = "each is a switch of its own")]
 pub struct StatusSettings {
     /// Whether it leaves out how long things took, off by default.
     pub hide_times: bool,
@@ -810,6 +811,20 @@ pub struct StatusSettings {
     pub dates: StatusDates,
     /// Whether the notices are on it and not over the files, off by default.
     pub notices: bool,
+    /// How it counts the items.
+    pub counts: StatusCounts,
+    /// Whether the list and the grid have a button each at its end, off by default.
+    pub view_buttons: bool,
+}
+/// How the bar under the files counts the items.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum StatusCounts {
+    /// "56 items · 1 hidden item · 12 selected items".
+    #[default]
+    Words,
+    /// The selected, all and the hidden ones: "12 / 56 / 1".
+    Numbers,
 }
 
 /// The dates of the one selected item that the bar under the files says, none by default.
@@ -1291,6 +1306,8 @@ impl Settings {
             self.status.hide_buttons,
             is_chosen(&self.status.dates),
             self.status.notices,
+            is_chosen(&self.status.counts),
+            self.status.view_buttons,
             self.title_bar.mode_switch,
             self.title_bar.one_row,
             self.windows_icons.folders,
@@ -1510,6 +1527,8 @@ impl Serialize for Settings {
         write_chosen(&mut out, "hideTimes", &self.status.hide_times)?;
         write_chosen(&mut out, "hideStatusButtons", &self.status.hide_buttons)?;
         write_chosen(&mut out, "statusDates", &self.status.dates)?;
+        write_chosen(&mut out, "statusCounts", &self.status.counts)?;
+        write_chosen(&mut out, "statusViewButtons", &self.status.view_buttons)?;
         write_chosen(&mut out, "noticesInStatusBar", &self.status.notices)?;
         write_chosen(&mut out, "modeSwitch", &self.title_bar.mode_switch)?;
         write_chosen(&mut out, "oneRow", &self.title_bar.one_row)?;
@@ -1719,6 +1738,8 @@ lenient_deserialize!(Settings {
     "hideTimes" => status.hide_times,
     "hideStatusButtons" => status.hide_buttons,
     "statusDates" => status.dates,
+    "statusCounts" => status.counts,
+    "statusViewButtons" => status.view_buttons,
     "noticesInStatusBar" => status.notices,
     "modeSwitch" => title_bar.mode_switch,
     "oneRow" => title_bar.one_row,

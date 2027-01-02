@@ -3283,6 +3283,7 @@ msgstr "Сітка"
 #: crates/glint-views/src/components/command_bar/menus.rs
 #: crates/glint-views/src/components/menus/folder.rs
 #: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/status_bar/pieces.rs
 #: crates/glint-views/src/components/theme_gallery/stage.rs
 msgid "List"
 msgstr "Список"
@@ -3540,6 +3541,7 @@ msgstr "Мітки, теги та коментарі"
 #: crates/glint-views/src/components/command_bar/groups.rs
 #: crates/glint-views/src/components/command_bar/mod.rs
 #: crates/glint-views/src/components/menus/folder.rs
+#: crates/glint-views/src/components/status_bar/pieces.rs
 msgid "View"
 msgstr "Вигляд"
 
@@ -13706,12 +13708,14 @@ msgstr "Скасувати"
 #. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
 #: crates/glint-views/src/components/answer_bar/draw.rs
 #: crates/glint-views/src/components/command_bar/groups.rs
+#: crates/glint-views/src/components/status_bar/pieces.rs
 msgid "List ({0})"
 msgstr "Список ({0})"
 
 #. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
 #: crates/glint-views/src/components/answer_bar/draw.rs
 #: crates/glint-views/src/components/command_bar/groups.rs
+#: crates/glint-views/src/components/status_bar/pieces.rs
 msgid "Grid, with thumbnails ({0})"
 msgstr "Сітка з ескізами ({0})"
 
@@ -14239,6 +14243,7 @@ msgstr "Менші плитки"
 
 #: crates/glint-views/src/components/command_bar/menus.rs
 #: crates/glint-views/src/components/menus/folder.rs
+#: crates/glint-views/src/components/status_bar/pieces.rs
 msgid "Grid, with thumbnails"
 msgstr "Сітка з ескізами"
 
@@ -19952,6 +19957,36 @@ msgid ""
 msgstr ""
 "Коли його створено та змінено, після його розміру. Там, де для них немає "
 "місця, вони не показуються"
+
+#. how the bar under the files says how many there are: in words, or as "12 / 56 / 1".
+#: crates/glint-views/src/components/settings/appearance.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Item counts"
+msgstr "Лічильники елементів"
+
+#: crates/glint-views/src/components/settings/appearance.rs
+msgid ""
+"As numbers they are the selected, all and the hidden items. Point at them "
+"for the words"
+msgstr ""
+"Числами — вибрані, усі та приховані елементи. Наведіть на них вказівник, щоб "
+"побачити слова"
+
+#: crates/glint-views/src/components/settings/appearance.rs
+msgid "In words"
+msgstr "Словами"
+
+#: crates/glint-views/src/components/settings/appearance.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "List and grid buttons"
+msgstr "Кнопки списку та сітки"
+
+#: crates/glint-views/src/components/settings/appearance.rs
+msgid ""
+"At the end of the status bar, where they stay while the toolbar is hidden"
+msgstr ""
+"У кінці рядка стану, де вони залишаються й тоді, коли панель інструментів "
+"сховано"
 
 #. where Glint says what it did or what went wrong, such as "Moved 3 items", with Undo.
 #: crates/glint-views/src/components/settings/appearance.rs

@@ -1,11 +1,11 @@
 //! Tests of the pages a look is made on: Themes, the colors and the light of Appearance, and Layout.
 
-use super::tests::{Fake, click, go_to, has, label_of, open_settings, settings};
+use super::tests::{Fake, click, go_to, has, label_of, open_settings, reveal, settings};
 use super::{Page, pages, widgets};
 use crate::kit::prelude::*;
 use crate::state;
 use crate::testing;
-use glint_model::store::{Settings, Theme};
+use glint_model::store::{Settings, StatusCounts, Theme};
 use glint_model::style::{
     BarAlign, BarEdge, BarPart, BarShape, BarWords, Color, Corners, Density, GlowFrom, Head, HeadSize, Palette,
     SidebarAt, Style, TabsAt, ThemeFile,
@@ -124,12 +124,28 @@ fn the_status_bars_buttons_can_be_hidden(cx: &mut TestAppContext) {
     assert!(settings(&mut visual).status.hide_buttons);
 }
 
+/// Issue #229.
+#[gpui_kit::test]
+fn the_status_bar_counts_in_numbers_once_that_is_chosen(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (mut visual, _) = open_settings(cx, &Arc::new(Fake::new()), None);
+    go_to(&mut visual, "status-bar");
+    for (answer, counts) in [
+        ("12 / 56 / 1", StatusCounts::Numbers),
+        ("In words", StatusCounts::Words),
+    ] {
+        testing::click_label(&mut visual, answer);
+        assert_eq!(settings(&mut visual).status.counts, counts);
+    }
+}
+
 /// Issue #193.
 #[gpui_kit::test]
 fn notices_go_to_the_status_bar_once_that_is_chosen(cx: &mut TestAppContext) {
     let _guard = testing::lock();
-    let (mut visual, _) = open_settings(cx, &Arc::new(Fake::new()), None);
+    let (mut visual, view) = open_settings(cx, &Arc::new(Fake::new()), None);
     go_to(&mut visual, "status-bar");
+    reveal(&mut visual, &view, "settings-choice-notices-1");
     assert!(!settings(&mut visual).status.notices);
     testing::click_label(&mut visual, "In the status bar");
     assert!(settings(&mut visual).status.notices);

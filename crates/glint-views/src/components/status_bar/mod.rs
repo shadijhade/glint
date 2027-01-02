@@ -47,6 +47,8 @@ const LARGE: f32 = 32.;
 const EXTRA_LARGE: f32 = 36.;
 /// How many kinds the popover lists as chips.
 const CHIPS: usize = 6;
+/// How wide the two buttons for the view are at the bar's end, with what keeps them from the words, in rems.
+const VIEWS: f32 = 3.25;
 /// How long the room of the line under what is selected is kept while nothing is known to say there. Aware
 /// looks into a folder once the selection has settled, and most answer within this.
 const LINE_WAIT: Duration = Duration::from_millis(400);
@@ -783,11 +785,20 @@ impl StatusBar {
     fn rooms(&self, window: &Window, cx: &App) -> [Wide; 2] {
         let Ends { each, meet } = self.ends.get();
         let status = &state::settings(cx).status;
-        let mut end = if each > 0. {
-            Wide::beside(each, window)
-        } else {
-            Wide::of(window)
+        let beside = |taken: f32| {
+            if each > 0. {
+                // It is in the dock, however little room that leaves it.
+                Wide::beside((each - taken).max(1.), window)
+            } else {
+                Wide::of(window)
+            }
         };
+        let views = if self.shows_views(window, cx) {
+            f32::from(window.rem_size()) * VIEWS
+        } else {
+            0.
+        };
+        let (start, mut end) = (beside(0.), beside(views));
         if status.hide_times {
             end.told = Told::Never;
         }
@@ -800,9 +811,21 @@ impl StatusBar {
             };
             end.up_to_the_end(dates, window)
         } else {
-            end
+            Wide {
+                told: end.told,
+                ..start
+            }
         };
         [start, end]
+    }
+
+    /// Whether the buttons for the view are at the bar's end: Settings have them there, the tab shows files, and there is room
+    /// for them.
+    fn shows_views(&self, window: &Window, cx: &App) -> bool {
+        let Ends { each, .. } = self.ends.get();
+        let has_room = each <= 0. || each >= f32::from(window.rem_size()) * VIEWS;
+        let shows_files = !self.summary.this_pc && self.summary.page_of.is_none();
+        state::settings(cx).status.view_buttons && shows_files && has_room
     }
 
     /// The bar's two ends, each in its room. An end never runs under the island: it is cut at its own room, or the start
@@ -810,8 +833,12 @@ impl StatusBar {
     /// between them. Each end takes the pointer over what it shows (it occludes the dock, whose empty room moves the
     /// window). The start is as tall as the bar: its words are cut at its sides, not over and under themselves while they
     /// glide.
-    fn in_their_rooms(left: impl IntoElement, right: Option<AnyElement>, start: Wide) -> (Div, Option<Div>) {
-        let most = start.is_docked().then(|| px(start.side));
+    fn in_their_rooms(
+        left: impl IntoElement,
+        right: Option<AnyElement>,
+        [start, end]: [Wide; 2],
+    ) -> (Div, Option<Div>) {
+        let [most, most_at_end] = [start, end].map(|wide| wide.is_docked().then(|| px(wide.side)));
         let left = div()
             .min_w_0()
             .h_full()
@@ -833,7 +860,7 @@ impl StatusBar {
                 .flex()
                 .pack_end()
                 .child(right);
-            let held = match most {
+            let held = match most_at_end {
                 Some(most) => held.flex_none().max_w(most),
                 None => held.flex_1(),
             };
@@ -853,6 +880,7 @@ impl Render for StatusBar {
         if self.dirty {
             self.refresh_summary(cx);
         }
+        self.summary.counts = state::settings(cx).status.counts;
         // One focus handle per segment of the breakdown, kept across frames so the keyboard stays where it was.
         let kinds = self.summary.spectrum.len();
         while self.segment_focus.len() < kinds {
@@ -892,7 +920,8 @@ impl Render for StatusBar {
             cx,
         );
         let right = notice.or_else(|| self.right(s, insight, wide, thumbs.as_ref(), &t, cx));
-        let (left, right) = Self::in_their_rooms(left, right, start);
+        let (left, right) = Self::in_their_rooms(left, right, [start, wide]);
+        let views = self.shows_views(window, cx).then(|| self.view_buttons(cx));
         let popover = (s.has_listing && !s.this_pc && s.find.is_none() && self.details_open)
             .then(|| self.details(s, thumbs.as_ref(), &t, cx));
         let activity =
@@ -919,6 +948,7 @@ impl Render for StatusBar {
             .text_start()
             .child(left)
             .children(right)
+            .children(views)
             .children(popover)
             .children(activity)
     }

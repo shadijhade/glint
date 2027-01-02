@@ -13,6 +13,7 @@ use glint_model::english;
 use glint_model::entries::{FileEntry, is_link, is_recycled};
 use glint_model::file_types::{TYPE_GROUPS, TypeGroup, group_filter, type_group};
 use glint_model::format::{format_count, plural};
+use glint_model::store::StatusCounts;
 
 /// A size as the status bar says it: in its reading order inside an Arabic line too ([`crate::kit::ltr_unit`]).
 pub(super) fn format_size(bytes: u64) -> String {
@@ -187,6 +188,8 @@ pub struct Summary {
     pub uncounted: bool,
     /// Items the "Show hidden items" setting left out.
     pub hidden: usize,
+    /// How the items are counted, as Settings say.
+    pub counts: StatusCounts,
     /// What the whole folder weighs with all that is below it, once every part of it is known ([`weight_of`]). None too while
     /// the search box narrows it.
     pub weight: Option<u64>,
@@ -266,6 +269,7 @@ impl Summary {
             shown: tab.rows.len(),
             uncounted: !tab.is_counted(),
             hidden: tab.rows.hidden,
+            counts: StatusCounts::Words,
             weight: weight_of(tab, sizes).filter(|_| tab.filter.trim().is_empty()),
             selected,
             selected_files,
@@ -493,8 +497,27 @@ pub(crate) fn count_parts(s: &Summary) -> Vec<String> {
 
 /// [`count_parts`], and how much each of them matters.
 pub(super) fn count_facts(s: &Summary) -> Vec<(String, Worth)> {
+    if s.counts == StatusCounts::Numbers && !s.uncounted && !is_closed(s) {
+        return vec![(in_numbers(s), Worth::Full)];
+    }
+    count_words(s)
+}
+
+/// "12 / 56 / 1": how many are selected, how many there are, and how many are hidden. All three are always there, or nobody
+/// could tell which one is missing.
+fn in_numbers(s: &Summary) -> String {
+    [s.selected, s.shown, s.hidden].map(format_count).join(" / ")
+}
+
+/// Whether Windows keeps the folder closed, and there is nothing to count.
+fn is_closed(s: &Summary) -> bool {
+    s.rights.no_access && !s.has_listing && s.find.is_none()
+}
+
+/// [`count_facts`] in words, whatever Settings say.
+pub(super) fn count_words(s: &Summary) -> Vec<(String, Worth)> {
     let mut facts = Vec::new();
-    if s.rights.no_access && !s.has_listing && s.find.is_none() {
+    if is_closed(s) {
         facts.push((t!("No access").to_string(), Worth::Full));
     } else if !s.uncounted {
         facts.push((items(s.shown).to_string(), Worth::Full));

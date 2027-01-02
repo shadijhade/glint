@@ -3234,6 +3234,7 @@ msgstr "Raster"
 #: crates/glint-views/src/components/command_bar/menus.rs
 #: crates/glint-views/src/components/menus/folder.rs
 #: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/status_bar/pieces.rs
 #: crates/glint-views/src/components/theme_gallery/stage.rs
 msgid "List"
 msgstr "Liste"
@@ -3491,6 +3492,7 @@ msgstr "Labels, Tags und Kommentare"
 #: crates/glint-views/src/components/command_bar/groups.rs
 #: crates/glint-views/src/components/command_bar/mod.rs
 #: crates/glint-views/src/components/menus/folder.rs
+#: crates/glint-views/src/components/status_bar/pieces.rs
 msgid "View"
 msgstr "Ansicht"
 
@@ -13630,12 +13632,14 @@ msgstr "Abbrechen"
 #. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
 #: crates/glint-views/src/components/answer_bar/draw.rs
 #: crates/glint-views/src/components/command_bar/groups.rs
+#: crates/glint-views/src/components/status_bar/pieces.rs
 msgid "List ({0})"
 msgstr "Liste ({0})"
 
 #. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
 #: crates/glint-views/src/components/answer_bar/draw.rs
 #: crates/glint-views/src/components/command_bar/groups.rs
+#: crates/glint-views/src/components/status_bar/pieces.rs
 msgid "Grid, with thumbnails ({0})"
 msgstr "Raster mit Miniaturansichten ({0})"
 
@@ -14171,6 +14175,7 @@ msgstr "Kleinere Kacheln"
 
 #: crates/glint-views/src/components/command_bar/menus.rs
 #: crates/glint-views/src/components/menus/folder.rs
+#: crates/glint-views/src/components/status_bar/pieces.rs
 msgid "Grid, with thumbnails"
 msgstr "Raster mit Miniaturansichten"
 
@@ -19514,6 +19519,35 @@ msgid ""
 msgstr ""
 "Wann es erstellt und geändert wurde, nach seiner Größe. Wo der Platz nicht "
 "reicht, werden sie weggelassen"
+
+#. how the bar under the files says how many there are: in words, or as "12 / 56 / 1".
+#: crates/glint-views/src/components/settings/appearance.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Item counts"
+msgstr "Anzahl der Elemente"
+
+#: crates/glint-views/src/components/settings/appearance.rs
+msgid ""
+"As numbers they are the selected, all and the hidden items. Point at them "
+"for the words"
+msgstr ""
+"Als Zahlen sind es die ausgewählten, alle und die ausgeblendeten Elemente. "
+"Zeigen Sie darauf, um sie in Worten zu sehen"
+
+#: crates/glint-views/src/components/settings/appearance.rs
+msgid "In words"
+msgstr "In Worten"
+
+#: crates/glint-views/src/components/settings/appearance.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "List and grid buttons"
+msgstr "Schaltflächen für Liste und Raster"
+
+#: crates/glint-views/src/components/settings/appearance.rs
+msgid ""
+"At the end of the status bar, where they stay while the toolbar is hidden"
+msgstr ""
+"Am Ende der Statusleiste, wo sie auch bei ausgeblendeter Symbolleiste bleiben"
 
 #. where Glint says what it did or what went wrong, such as "Moved 3 items", with Undo.
 #: crates/glint-views/src/components/settings/appearance.rs

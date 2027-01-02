@@ -669,6 +669,16 @@ pub const SEARCH: &[Entry] = &[
     ),
     entry(
         Page::Layout,
+        glint_model::english!("Item counts"),
+        "status bar bottom numbers only short selected hidden total compact brief space words",
+    ),
+    entry(
+        Page::Layout,
+        glint_model::english!("List and grid buttons"),
+        "status bar bottom view switch details thumbnails icons corner toolbar hidden",
+    ),
+    entry(
+        Page::Layout,
         glint_model::english!("Where notices appear"),
         "status bar notification message toast popup corner undo cover files position",
     ),

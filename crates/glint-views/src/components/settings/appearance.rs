@@ -9,7 +9,7 @@ use crate::components::style::{keep, knobs::Section};
 use crate::kit::prelude::*;
 use crate::theme;
 use crate::{actions, state, t};
-use glint_model::store::{Accent, Backdrop, HiddenSettings, InterfaceSize, Settings, StatusDates, Theme};
+use glint_model::store::{Accent, Backdrop, HiddenSettings, InterfaceSize, Settings, StatusCounts, StatusDates, Theme};
 
 impl SettingsView {
     /// The theme and its colors, how large all of it is, and the language it speaks.
@@ -177,6 +177,34 @@ impl SettingsView {
                     "When it was created and modified, after its size. They are left out where there is no room for them"
                 )),
                 Self::status_dates(s.status.dates),
+                t,
+            ),
+            Self::choice(
+                named(
+                    "status-counts",
+                    // For translators: how the bar under the files says how many there are: in words, or as "12 / 56 / 1".
+                    t!("Item counts"),
+                    Some(t!(
+                        "As numbers they are the selected, all and the hidden items. Point at them for the words"
+                    )),
+                ),
+                &s.status.counts,
+                vec![
+                    (StatusCounts::Words, t!("In words")),
+                    (StatusCounts::Numbers, "12 / 56 / 1".into()),
+                ],
+                |s, v| s.status.counts = v,
+                t,
+                cx,
+            ),
+            Self::flag(
+                "status-views",
+                t!("List and grid buttons"),
+                Some(t!(
+                    "At the end of the status bar, where they stay while the toolbar is hidden"
+                )),
+                s.status.view_buttons,
+                |s, v| s.status.view_buttons = v,
                 t,
             ),
             Self::choice(

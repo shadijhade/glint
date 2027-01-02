@@ -546,6 +546,8 @@ fn a_new_tab_opens_behind_and_the_bar_says_the_times_until_that_was_chosen() {
             && !json.contains("hideTimes")
             && !json.contains("hideStatusButtons")
             && !json.contains("statusDates")
+            && !json.contains("statusCounts")
+            && !json.contains("statusViewButtons")
             && !json.contains("noticesInStatusBar"),
         "{json}"
     );
@@ -558,10 +560,12 @@ fn a_new_tab_opens_behind_and_the_bar_says_the_times_until_that_was_chosen() {
             modified: true,
         },
         notices: true,
+        counts: StatusCounts::Numbers,
+        view_buttons: true,
     };
     let json = persisted_json(&state).unwrap();
     assert!(json.contains(r#""newTabsInFront":true"#), "{json}");
-    let kept = r#""hideTimes":true,"hideStatusButtons":true,"statusDates":true,"noticesInStatusBar":true"#;
+    let kept = r#""hideTimes":true,"hideStatusButtons":true,"statusDates":true,"statusCounts":"numbers","statusViewButtons":true,"noticesInStatusBar":true"#;
     assert!(json.contains(kept), "{json}");
     assert_eq!(load_persisted(&json), state);
 }

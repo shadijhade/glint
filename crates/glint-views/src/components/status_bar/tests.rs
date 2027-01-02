@@ -13,7 +13,7 @@ use crate::testing::{self, has, index, role_of};
 use glint_kit::testing::passes_on;
 use glint_model::format::format_duration;
 use glint_model::location::Location;
-use glint_model::store::ViewMode;
+use glint_model::store::{StatusCounts, ViewMode};
 use gpui_kit::test::{TestQueryExt as _, TestWindowExt as _};
 use gpui_kit::{ElementId, Entity, TestAppContext, VisualTestContext};
 use std::path::{Path, PathBuf};
@@ -245,6 +245,58 @@ fn the_bar_is_a_status_region_and_counts_the_folder_and_hidden_items(cx: &mut Te
     );
     let s = bar_summary(&setup);
     assert_eq!((s.shown, s.hidden), (4, 1));
+}
+
+/// Somebody wants the numbers alone. A screen reader still says what they count
+/// ([#229](https://github.com/shadijhade/glint/issues/229)).
+#[gpui_kit::test]
+fn the_items_are_counted_in_numbers_once_that_is_chosen(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut setup = setup(cx, index(IndexState::Off, vec![]), Ok(index(IndexState::On, vec![])));
+    go(&mut setup, "C:\\a");
+    setup.visual.update(|_, cx| {
+        state::update(cx, |settings| settings.status.counts = StatusCounts::Numbers);
+    });
+    assert!(has(&mut setup.visual, "4 items · 1 hidden item"));
+    assert_eq!(summary::counts(&bar_summary(&setup)), "0 / 4 / 1");
+    with_explorer(&mut setup, |e, cx| {
+        e.select_only(Some(Path::new("C:\\a\\notes.md")), cx);
+    });
+    assert!(has(
+        &mut setup.visual,
+        "4 items · 1 hidden item · 1 selected item · 200 B"
+    ));
+    assert_eq!(summary::counts(&bar_summary(&setup)), "1 / 4 / 1 · 200 B");
+}
+
+/// The corner where File Explorer has them, whatever becomes of the toolbar
+/// ([#232](https://github.com/shadijhade/glint/issues/232)).
+#[gpui_kit::test]
+fn the_list_and_the_grid_have_a_button_each_at_the_bars_end_once_that_is_chosen(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut setup = setup(cx, index(IndexState::Off, vec![]), Ok(index(IndexState::On, vec![])));
+    go(&mut setup, "C:\\a");
+    assert!(!testing::has_id(&mut setup.visual, "status-bar-grid"));
+    setup.visual.update(|_, cx| {
+        state::update(cx, |settings| settings.status.view_buttons = true);
+    });
+    let view = |setup: &Setup| {
+        let tab = |e: &Explorer| e.active_tab().map(|tab| tab.view);
+        setup.explorer.read_with(&setup.visual, |e, _| tab(e))
+    };
+    for (button, shown) in [("status-bar-grid", ViewMode::Grid), ("status-bar-list", ViewMode::List)] {
+        click(&mut setup, button);
+        assert_eq!(view(&setup), Some(shown));
+    }
+    // They are the last thing on the bar.
+    let end = testing::by_id(&mut setup.visual, "status-bar-grid").bounds().right();
+    let bar = testing::by_id(&mut setup.visual, "status-bar").bounds().right();
+    assert!(bar - end <= px(17.), "{end:?} of {bar:?}");
+    // This PC has no views.
+    with_explorer(&mut setup, |e, cx| {
+        e.navigate(Location::default(), NavOptions::default(), cx);
+    });
+    assert!(!testing::has_id(&mut setup.visual, "status-bar-grid"));
 }
 
 /// The bar counts what there is. Of a folder whose first listing is on its way it says nothing: "0 items" would be said

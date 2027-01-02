@@ -12,10 +12,12 @@ use super::{
 };
 use crate::components::keyed::keyed;
 use crate::components::shortened::{FactLine, width_at};
+use crate::components::shown::choose_view;
 use crate::components::viz;
 use crate::kit::prelude::*;
 use crate::{actions, explorer, i18n, state, t, theme};
 use glint_model::format::{format_count, now_ms};
+use glint_model::store::{StatusCounts, ViewMode};
 
 impl StatusBar {
     /// What is known about the selected entries, from what Aware has found out (nothing without it). Looks up at
@@ -72,7 +74,7 @@ impl StatusBar {
     /// Beside the island, with little room, the words start at the selection: it has a line of its own.
     fn brief(s: &Summary, wide: Wide) -> bool {
         let is_weighed = s.weight.is_some_and(|bytes| bytes > 0) && s.find.is_none();
-        !wide.sentence && (s.selected > 0 || is_weighed)
+        !wide.sentence && (s.selected > 0 || (is_weighed && s.counts == StatusCounts::Words))
     }
 
     /// Whether the words are those ([`Self::brief`]), and then whether a line of what is known of the selection
@@ -94,10 +96,15 @@ impl StatusBar {
         cx: &mut Context<Self>,
     ) -> impl IntoElement + use<> {
         let brief = Self::brief(s, wide);
+        let counts_items = s.page_of.is_none() && !s.this_pc;
+        // What the numbers count is said in their tooltip, and to a screen reader.
+        let spelled = (s.counts == StatusCounts::Numbers && counts_items).then(|| sentence::spelled(s, deep));
         let text: SharedString = if let Some(plugin) = &s.page_of {
             t!("A page of the plugin “{name}”", name = isolate(plugin.clone()))
         } else if s.this_pc {
             drives(s.drives)
+        } else if let Some(spelled) = &spelled {
+            spelled.clone()
         } else if brief {
             sentence::words(&sentence::pieces_in(s, deep, true))
         } else {
@@ -109,12 +116,12 @@ impl StatusBar {
             // Little room: what is selected on one line, what is known of it under it.
             let [first, rest] = sentence::on_two_lines(s, deep);
             two_lines(
-                Self::first_line(first),
-                (!rest.is_empty()).then(|| Self::whole_facts("status-known", rest)),
+                Self::first_line(first, spelled),
+                (!rest.is_empty()).then(|| Self::whole_facts("status-known", rest, None)),
                 line.kept,
             )
-        } else if s.page_of.is_none() && !s.this_pc {
-            Self::whole_facts("status-facts", sentence::facts(s, deep))
+        } else if counts_items {
+            Self::whole_facts("status-facts", sentence::facts(s, deep), spelled)
         } else {
             div().truncate().child(text.clone()).into_any_element()
         };
@@ -298,17 +305,68 @@ impl StatusBar {
         )
     }
 
-    /// Facts on one line. Those that it has no room for are left out whole, what matters least first, and are in its tooltip.
-    fn whole_facts(id: &'static str, facts: Vec<(String, sentence::Worth)>) -> AnyElement {
+    /// The list and the grid, a button each, in the corner where File Explorer has them. In any other view neither is pressed.
+    pub(super) fn view_buttons(&self, cx: &App) -> AnyElement {
+        let view = self.explorer.read(cx).active_tab().map(|tab| tab.view);
+        let button = |id: &'static str, sign: IconName, name: SharedString, tip: SharedString, shows: ViewMode| {
+            Button::new(id)
+                .ghost()
+                .xsmall()
+                .icon(sign)
+                .selected(view == Some(shows))
+                .toggled(view == Some(shows))
+                .accessibility_label(name)
+                .tooltip(tip)
+                .on_click(move |_, _, cx| choose_view(shows, cx))
+        };
+        let (list, grid) = (
+            button(
+                "status-bar-list",
+                IconName::List,
+                t!("List"),
+                keyed("List ({0})", &[&actions::ListView]),
+                ViewMode::List,
+            ),
+            button(
+                "status-bar-grid",
+                IconName::LayoutGrid,
+                t!("Grid, with thumbnails"),
+                keyed("Grid, with thumbnails ({0})", &[&actions::GridView]),
+                ViewMode::Grid,
+            ),
+        );
+        row_start()
+            .id("status-bar-views")
+            .role(Role::Group)
+            .aria_label(t!("View"))
+            .flex_none()
+            .occlude()
+            .gap(space(0.5))
+            .child(list)
+            .child(grid)
+            .into_any_element()
+    }
+
+    /// Facts on one line. Those that it has no room for are left out whole, what matters least first, and are in its tooltip,
+    /// unless that is to say them all as they are `spelled`.
+    fn whole_facts(
+        id: &'static str,
+        facts: Vec<(String, sentence::Worth)>,
+        spelled: Option<SharedString>,
+    ) -> AnyElement {
         let line = FactLine::of_unequal(facts).line();
-        let tip = line.tooltip();
-        div().id(id).truncate().child(line).tooltip(tip).into_any_element()
+        let all = div().id(id).truncate();
+        let all = match spelled {
+            Some(words) => all.tooltip(move |window, cx| tooltip(words.clone(), window, cx)),
+            None => all.tooltip(line.tooltip()),
+        };
+        all.child(line).into_any_element()
     }
 
     /// The first of two lines. A fact alone on it is cut where it has no room.
-    fn first_line(mut facts: Vec<(String, sentence::Worth)>) -> AnyElement {
-        if facts.len() > 1 {
-            return Self::whole_facts("status-first", facts);
+    fn first_line(mut facts: Vec<(String, sentence::Worth)>, spelled: Option<SharedString>) -> AnyElement {
+        if facts.len() > 1 || spelled.is_some() {
+            return Self::whole_facts("status-first", facts, spelled);
         }
         let only = facts.pop().map(|(said, _)| said).unwrap_or_default();
         div().truncate().child(only).into_any_element()
@@ -360,7 +418,7 @@ impl StatusBar {
         // Where the start is tight, what is selected is a line of its own and the numbers roll under it.
         let head = brief.then(|| {
             let [first, _] = sentence::on_two_lines(s, deep);
-            Self::first_line(first)
+            Self::first_line(first, None)
         });
         let row = row_start()
             .items_center()

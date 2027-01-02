@@ -6,7 +6,7 @@
 //! for all of it, what matters least goes first ([`Worth`]).
 //! Nothing here touches GPUI's windows, so the words are tested on their own.
 
-use super::summary::{self, Summary, count_facts, counts, format_size};
+use super::summary::{self, Summary, count_facts, count_words, counts, format_size};
 use crate::i18n::{self, Separator};
 use crate::kit::isolate_name;
 use crate::kit::prelude::*;
@@ -15,7 +15,7 @@ use glint_model::aware::{CopiedHash, Media, Probed, Verdict, verdict};
 use glint_model::entries::{FileEntry, is_link, is_recycled};
 use glint_model::format::{format_date, format_dimensions, format_frame_rate, plural};
 use glint_model::num::{nearest_f64, usize_from_u64};
-use glint_model::store::StatusDates;
+use glint_model::store::{StatusCounts, StatusDates};
 use glint_model::text::shortened;
 use std::borrow::Borrow;
 
@@ -338,7 +338,7 @@ pub fn pieces(s: &Summary, deep: &Deep) -> Vec<Piece> {
 #[must_use]
 pub fn pieces_in(s: &Summary, deep: &Deep, brief: bool) -> Vec<Piece> {
     // The counts without the files' size: the size is a piece of its own, with what is known of the folders.
-    let head = if brief && s.selected > 0 {
+    let head = if brief && s.selected > 0 && s.counts == StatusCounts::Words {
         summary::selected(s.selected)
     } else {
         let counted: Vec<String> = count_facts(s).into_iter().map(|(said, _)| said).collect();
@@ -395,6 +395,14 @@ pub(super) fn on_two_lines(s: &Summary, deep: &Deep) -> [Vec<(String, Worth)>; 2
     let known = first.split_off(first.len().min(1));
     let (dates, rest): (Vec<_>, Vec<_>) = known.into_iter().partition(|(_, worth)| *worth == Worth::Date);
     [if dates.is_empty() { first } else { dates }, rest]
+}
+
+/// [`counts_deep`] in words, whatever Settings say: for a screen reader, and for whoever points at the numbers.
+#[must_use]
+pub fn spelled(s: &Summary, deep: &Deep) -> SharedString {
+    let known = said(pieces(s, deep).get(1..).unwrap_or(&[]));
+    let all: Vec<String> = count_words(s).into_iter().chain(known).map(|(said, _)| said).collect();
+    i18n::join(&all, Separator::Dot).into()
 }
 
 /// The dock's start words: `counts`, with what `deep` knows.
