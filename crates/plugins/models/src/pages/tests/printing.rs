@@ -153,7 +153,9 @@ fn of_several_files_the_first_with_a_fault_is_shown() {
 fn what_somebody_stops_can_go_on() {
     let (cube, faulty) = (cube(), faulty());
     let window = window(&[("D:\\a.stl", &cube), ("D:\\b.stl", &cube), ("D:\\c.stl", &cube)]);
-    window.glint.stops_at(1.5);
+    // As the second begins, before Glint has given anything of it. Once it is read, it can be over before anybody hears how
+    // far it is.
+    window.glint.stops_at(1.0);
     let page = window.begin("checkForPrinting", &["D:\\a.stl", "D:\\b.stl", "D:\\c.stl"]);
     assert_eq!(json!(rows(&page)).to_string().matches("Ready").count(), 1);
     page.press("Go on checking");
