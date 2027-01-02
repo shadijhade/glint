@@ -28,6 +28,7 @@ pub mod marked;
 pub mod menus;
 pub mod miniature;
 pub mod mosaic;
+pub(crate) mod moved;
 pub mod operations;
 pub mod palette;
 pub mod pane_bars;

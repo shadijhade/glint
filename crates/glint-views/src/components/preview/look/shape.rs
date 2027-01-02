@@ -3,6 +3,7 @@
 //! A picture or a video has the box in its own shape, so nothing is around it but the box's header and its tools. The box
 //! is in the middle of the window, or where it was dragged to.
 
+use crate::components::moved::within_reach;
 use crate::components::preview::frame::HEADER;
 use crate::components::preview::picture::drawn_in;
 use crate::kit::prelude::*;
@@ -25,8 +26,6 @@ const SMALL_HEIGHT: f32 = 16.;
 /// The most a recording's card takes across, in rem, and about how high it is with its details folded.
 const CARD_WIDTH: f32 = 44.;
 const CARD_HEIGHT: f32 = 16.5;
-/// How much of the box's width stays in the window wherever it is dragged to, in rem.
-const LEAST_SEEN: f32 = 6.;
 
 /// What the box takes the shape of.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -178,12 +177,7 @@ impl Ground {
 
     /// The box at `at`, or as near to it as the pointer still gets hold of its header.
     fn within_reach(self, at: Bounds<Pixels>) -> Bounds<Pixels> {
-        let seen = self.rems(LEAST_SEEN);
-        let origin = point(
-            at.left().min(self.viewport.width - seen).max(seen - at.size.width),
-            at.top().min(self.viewport.height - self.rems(HEADER / 4.)).max(px(0.)),
-        );
-        Bounds::new(origin, at.size)
+        within_reach(at, self.viewport, self.rems(HEADER / 4.), px(self.rem))
     }
 }
 

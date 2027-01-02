@@ -217,8 +217,8 @@ pub(crate) struct DialogProps {
     opens_from: Option<gpui::Bounds<Pixels>>,
     /// Glint: it is read from right to left (see [`Dialog::right_to_left`]).
     right_to_left: bool,
-    /// Glint: what is behind the dialog is dimmed (see [`Dialog::dims`]).
-    dims: bool,
+    /// Glint: how much of the usual dimness is over what is behind the dialog (see [`Dialog::dims_by`]).
+    dims: f32,
     /// Glint: where its foot is, from the top of the window (see [`Dialog::stands_on`]).
     stands_on: Option<Pixels>,
     /// Glint: how far it was moved from where it is by itself (see [`Dialog::moved_by`]).
@@ -240,7 +240,7 @@ impl Default for DialogProps {
             entrance: DialogEntrance::default(),
             opens_from: None,
             right_to_left: false,
-            dims: true,
+            dims: 1.,
             stands_on: None,
             moved_by: gpui::Point::default(),
         }
@@ -594,8 +594,14 @@ impl Dialog {
 
     /// Glint: whether what is behind the dialog is dimmed while it is open, `true` by default. A press beside the dialog
     /// closes it either way.
-    pub fn dims(mut self, dims: bool) -> Self {
-        self.props.dims = dims;
+    pub fn dims(self, dims: bool) -> Self {
+        self.dims_by(if dims { 1. } else { 0. })
+    }
+
+    /// Glint: how much of its usual dimness is over what is behind the dialog, from 0 to 1, for a dialog that stops
+    /// dimming it while it is open.
+    pub fn dims_by(mut self, share: f32) -> Self {
+        self.props.dims = share.clamp(0., 1.);
         self
     }
 
@@ -751,7 +757,8 @@ impl RenderOnce for Dialog {
         let visibility = self
             .motion
             .map_or(1.0, |motion| motion.visibility.clamp(0., 1.));
-        let dims = self.props.overlay_visible && self.props.dims;
+        let dims = self.props.overlay_visible && self.props.dims > 0.;
+        let dimness = overlay_color(true, cx).opacity(self.props.dims);
         let fade_overlay = closing && dims;
         let travel = motion.distance_short.to_pixels(window.rem_size());
         let width = self
@@ -799,7 +806,7 @@ impl RenderOnce for Dialog {
                     .w(view_size.width)
                     .h(view_size.height)
                     .when(fade_overlay, |this| {
-                        this.child(div().absolute().inset_0().bg(overlay_color(true, cx)))
+                        this.child(div().absolute().inset_0().bg(dimness))
                     })
                     .child(
                         self.base
@@ -816,9 +823,7 @@ impl RenderOnce for Dialog {
                                         .absolute()
                                         .size_full()
                                         .window_control_area(WindowControlArea::Drag)
-                                        .when(dims, |overlay| {
-                                            overlay.bg(overlay_color(true, cx))
-                                        }),
+                                        .when(dims, |overlay| overlay.bg(dimness)),
                                 )
                             })
                             .on_ok(move |event, window, cx| !closing && on_ok(event, window, cx))

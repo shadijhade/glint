@@ -3,6 +3,7 @@
 
 use super::shape::{Ground, Kept, Shape};
 use super::{Home, Look};
+use crate::components::moved::drags;
 use crate::components::preview::picture::ahead;
 use crate::kit::prelude::*;
 use crate::{core_bridge, theme};
@@ -16,19 +17,6 @@ use std::rc::Rc;
 const AROUND: f32 = 28.;
 /// How wide the line around the box is until one was drawn, both sides together.
 const LINE: Pixels = px(2.);
-/// How far the pointer goes in a press that drags nothing: a hand slips, and a pen more than a mouse.
-const SLIP: f64 = 4.;
-
-/// Whether the pointer that was pressed at `from` and is at `to` drags.
-fn drags(from: Point<Pixels>, to: Point<Pixels>) -> bool {
-    (to - from).magnitude() > SLIP
-}
-
-/// Whether `click` is the end of a drag: the button came up somewhere else.
-pub(in crate::components::preview) fn ends_a_drag(click: &ClickEvent) -> bool {
-    matches!(click, ClickEvent::Mouse(press) if drags(press.down.position, press.up.position))
-}
-
 /// The box while the pointer holds it.
 #[derive(Clone, Copy, Debug)]
 struct Held {

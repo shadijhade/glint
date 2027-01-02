@@ -5,7 +5,7 @@ use super::moves::Drag;
 use super::tools::ENDS;
 use super::{Backdrop, Load, PictureView, Ready, release_retired, retire};
 use crate::components::menus::OpenMenu;
-use crate::components::preview::on_page::following;
+use crate::components::moved::following;
 use crate::components::preview::room::Room;
 use crate::components::preview::toolbar::percent_of;
 use crate::components::preview::trouble::{Told, cant_show};

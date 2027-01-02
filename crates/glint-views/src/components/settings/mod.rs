@@ -61,6 +61,8 @@ mod tests_look;
 #[cfg(test)]
 mod tests_menu_rows;
 #[cfg(test)]
+mod tests_moved;
+#[cfg(test)]
 mod tests_plugins;
 #[cfg(test)]
 mod tests_services;
@@ -70,6 +72,7 @@ pub use pages::Page;
 pub(crate) use widgets::side_names;
 
 use crate::components::miniature::SHAPE;
+use crate::components::moved::{Moved, Moves, moving};
 use crate::components::style::rows::Knobs;
 use crate::kit::prelude::*;
 use crate::notices::OFFER_FOR;
@@ -219,7 +222,15 @@ pub struct SettingsView {
     pub(crate) integration: Entity<integration::FileExplorerRows>,
     pub about: Option<AnyView>,
     pub(crate) editors: Vec<Opener>,
+    /// Where they were dragged to.
+    moved: Moved,
     _subscriptions: Vec<Subscription>,
+}
+
+impl Moves for SettingsView {
+    fn moved(&mut self) -> &mut Moved {
+        &mut self.moved
+    }
 }
 
 impl SettingsView {
@@ -400,6 +411,7 @@ impl SettingsView {
             integration,
             about,
             editors: Vec::new(),
+            moved: Moved::default(),
             _subscriptions: subscriptions,
         };
         this.load_editors(window, cx);
@@ -817,6 +829,7 @@ impl Render for SettingsView {
             .role(Role::Group)
             .aria_label(t!("Settings"))
             .test_support()
+            .relative()
             .h(height)
             .w_full()
             .text_size(theme::size::SM)
@@ -841,9 +854,10 @@ impl Render for SettingsView {
                     .flex_1()
                     .min_w_0()
                     .h_full()
-                    .child(self.page_header(found.map(|found| found.len()), narrow, picture, &t))
+                    .child(self.page_header(found.map(|found| found.len()), narrow, picture, &t, cx))
                     .child(self.page_scroll(body, cx)),
             )
+            .child(moving(self, cx))
     }
 }
 
@@ -897,7 +911,7 @@ pub fn open_with(
     cx.set_global(Open(view.downgrade()));
     // 58 rem wide, but never wider than 92% of the window.
     let width = (window.viewport_size().width * 0.92).min(theme::rem_size(cx) * 58.);
-    dialogs::show_whole(window, cx, width, view.clone());
+    dialogs::show_moving(window, cx, width, view.clone());
     let focus = view.read(cx).focus.clone();
     window.defer(cx, move |window, cx| window.focus(&focus, cx));
     view

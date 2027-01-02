@@ -8,9 +8,11 @@
 //! 4. A headless test opens it with fake data from a `Source` the model takes, so no test touches the real core.
 //! 5. An action (`ShowRecentChanges`), and where it makes sense a button, opens it; the workspace handles the action.
 
+use crate::components::moved::Moves;
 use crate::kit::breaks_at_folders;
 use crate::kit::prelude::*;
 use crate::{i18n, theme};
+use glint_model::num::nearest_f32;
 use std::path::Path;
 
 pub mod action_run;
@@ -216,6 +218,19 @@ pub fn show_whole<V: Render>(window: &mut Window, cx: &mut App, width: Pixels, v
     show_with(window, cx, view, Around::view_alone(width));
 }
 
+/// [`show_whole`] for a view that is dragged by its top: Settings, beside which one sees what they change. What is behind
+/// it is dimmed until it was moved.
+pub(crate) fn show_moving<V: Moves>(window: &mut Window, cx: &mut App, width: Pixels, view: Entity<V>) {
+    let moves = view.clone();
+    let around = Around {
+        moved: Some(Box::new(move |window, cx| {
+            moves.update(cx, |view, cx| view.moved().by(window, cx))
+        })),
+        ..Around::view_alone(width)
+    };
+    show_with(window, cx, view, around);
+}
+
 /// [`show`] for a dialog about one item of the pane the keyboard is in: it opens out of that item's row or tile
 /// (`Dialog::opens_from`, as Quick Look does), and plainly when the item isn't on screen.
 pub fn show_out_of<V: Render>(
@@ -273,6 +288,7 @@ pub fn show_live<V: Live>(window: &mut Window, cx: &mut App, view: Entity<V>) {
             over.update(cx, |view, cx| view.over(window, cx))
         })),
         opens_from: None,
+        moved: None,
     };
     show_with(window, cx, view, around);
 }
@@ -282,6 +298,9 @@ type Now<T> = Box<dyn Fn(&App) -> T>;
 
 /// What lies over all of a dialog ([`Live::over`]).
 type Over = Box<dyn Fn(&mut Window, &mut App) -> Vec<AnyElement>>;
+
+/// How far a dialog was moved from where it is by itself, if it was.
+type MovedBy = Box<dyn Fn(&mut Window, &mut App) -> Option<Point<Pixels>>>;
 
 /// What a person's wish to leave a dialog comes to. Whether it closes.
 type Leaving = std::rc::Rc<dyn Fn(&mut Window, &mut App) -> bool>;
@@ -295,6 +314,8 @@ struct Around {
     over: Option<Over>,
     /// The path of the item it opens out of.
     opens_from: Option<String>,
+    /// It can be dragged, and is so far from where it was.
+    moved: Option<MovedBy>,
 }
 
 impl Around {
@@ -313,6 +334,7 @@ impl Around {
             leave: std::rc::Rc::new(|_, _| true),
             over: None,
             opens_from: None,
+            moved: None,
         }
     }
 }
@@ -346,6 +368,16 @@ fn show_with<V: Render>(window: &mut Window, cx: &mut App, view: Entity<V>, arou
         };
         let dialog = match &around.over {
             Some(over) => dialog.over(over(window, cx)),
+            None => dialog,
+        };
+        let dialog = match &around.moved {
+            Some(moved) => {
+                let by = moved(window, cx);
+                // Whoever moves it wants to see what is behind it.
+                let dark = usize::from(by.is_none());
+                let share = nearest_f32(dark) + settling(("dialog-dims", id), dark, true, window, cx);
+                dialog.moved_by(by.unwrap_or_default()).dims_by(share)
+            }
             None => dialog,
         };
         let leave = around.leave.clone();

@@ -4,9 +4,10 @@
 use super::select::Drag;
 use super::{PasswordBox, PdfView, State, Zoom};
 use crate::actions::FindInPreview;
+use crate::components::moved::following;
 use crate::components::preview::cards::password_card;
 use crate::components::preview::find::{FindCommand, FindStatus, Searched};
-use crate::components::preview::on_page::{following, lines_of, marked, selected_tone};
+use crate::components::preview::on_page::{lines_of, marked, selected_tone};
 use crate::components::preview::previewer::{Copyable, Previewer, type_over};
 use crate::components::preview::room::Room;
 use crate::components::preview::toolbar::{ZoomCommand, tool_button, zoom_level};

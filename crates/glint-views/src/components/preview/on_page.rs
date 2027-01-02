@@ -5,7 +5,7 @@ use crate::kit::prelude::*;
 use crate::theme;
 use glint_model::cut::Cut;
 use glint_model::page_text::{Area, PageText};
-use gpui_kit::{CursorStyle, DispatchPhase, MouseButton, MouseMoveEvent, MouseUpEvent, canvas, fill};
+use gpui_kit::{canvas, fill};
 use std::ops::Range;
 
 /// What a press of the button takes at a time.
@@ -125,40 +125,6 @@ pub(super) fn lines_of(text: &PageText, width: f32, height: f32, window: &Window
         )
     });
     Some(div().absolute().inset_0().children(lines))
-}
-
-/// Tells the view where the pointer goes in the window (`moved`) and that its button came up (`let_go`), also outside
-/// of what was pressed. While it is `held`, it shows as that cursor.
-pub(super) fn following<V: 'static>(
-    held: Option<CursorStyle>,
-    moved: fn(&mut V, &MouseMoveEvent, &mut Context<V>),
-    let_go: fn(&mut V, &mut Context<V>),
-    cx: &Context<V>,
-) -> impl IntoElement + use<V> {
-    let view = cx.weak_entity();
-    canvas(
-        |_, _, _| {},
-        move |_, (), window, _| {
-            if let Some(cursor) = held {
-                window.set_window_cursor_style(cursor);
-            }
-            window.on_mouse_event({
-                let view = view.clone();
-                move |event: &MouseMoveEvent, phase, _, cx| {
-                    if phase == DispatchPhase::Capture {
-                        view.update(cx, |view, cx| moved(view, event, cx)).ok();
-                    }
-                }
-            });
-            window.on_mouse_event(move |event: &MouseUpEvent, phase, _, cx| {
-                if phase == DispatchPhase::Capture && event.button == MouseButton::Left {
-                    view.update(cx, let_go).ok();
-                }
-            });
-        },
-    )
-    .absolute()
-    .inset_0()
 }
 
 #[cfg(test)]

@@ -9,7 +9,7 @@ use super::{
 };
 use crate::components::file_grid::thumbnail::picture_of;
 use crate::components::keyed::keyed;
-use crate::components::preview::look::ends_a_drag;
+use crate::components::moved::ends_a_drag;
 use crate::components::preview::picture::{drawn_in, measuring, release_retired};
 use crate::components::preview::previewer::{Framed, Previewer};
 use crate::components::preview::room::Room;
