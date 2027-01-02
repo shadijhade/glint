@@ -85,17 +85,13 @@ msgstr ""
 #: crates/glint-core/src/archive/add.rs
 msgid ""
 "The archive's marks file isn't text Glint can read, so nothing was added"
-msgstr ""
-"Файл маркерів архіву не є текстовим, який може прочитати Glint, тому нічого "
-"не було додано"
+msgstr "Файл позначок архіву містить текст у форматі, який Glint не може прочитати, тому нічого не додано"
 
 #: crates/glint-core/src/archive/add.rs
 msgid ""
 "The new archive didn't read back as it was written, so the archive was left "
 "as it was"
-msgstr ""
-"Новий архів не відтворювався так, як був записаний, тому його залишили без "
-"змін"
+msgstr "Під час повторного читання вміст нового архіву не збігся із записаними даними, тому вихідний архів залишився без змін"
 
 #: crates/glint-core/src/archive/add.rs
 msgid ""
@@ -114,11 +110,11 @@ msgstr "Нічого не вдалося прочитати"
 
 #: crates/glint-core/src/archive/compress.rs
 msgid "the compressor failed"
-msgstr "компресор вийшов з ладу"
+msgstr "потік стиснення аварійно завершився"
 
 #: crates/glint-core/src/archive/compress.rs
 msgid "The new archive didn't read back as it was written"
-msgstr "Новий архів не відтворював дані так, як вони були записані"
+msgstr "Під час повторного читання вміст нового архіву не збігся із записаними даними"
 
 #: crates/glint-core/src/archive/compress.rs
 #: crates/glint-core/src/data_folder.rs
@@ -143,7 +139,7 @@ msgstr "воно закінчується до даних цього файлу 
 
 #: crates/glint-core/src/archive/damage.rs
 msgid "it ends after {written} of its {declared} bytes"
-msgstr "воно закінчується після байта {written} із набору байтів {declared}"
+msgstr "файл обривається після {written} із {declared} байтів"
 
 #: crates/glint-core/src/archive/damage.rs
 msgid "Glint couldn't make sense of it"
@@ -175,7 +171,7 @@ msgstr "це виходить за межі того, що може вмісти
 
 #: crates/glint-core/src/archive/damage.rs
 msgid "it isn't a tar archive or a compressed file Glint reads"
-msgstr "це не архів у форматі tar і не стиснений файл, як вказує Glint"
+msgstr "це не архів TAR і не файл у форматі стиснення, який підтримує Glint"
 
 #: crates/glint-core/src/archive/damage.rs
 msgid ""
@@ -241,7 +237,7 @@ msgstr "його контрольна сума CRC32 не збігається"
 
 #: crates/glint-core/src/archive/damage.rs
 msgid "it isn't a cabinet file"
-msgstr "це не файл з архіву"
+msgstr "це не CAB-архів"
 
 #: crates/glint-core/src/archive/damage.rs
 msgid "it ends in its header"
@@ -269,7 +265,7 @@ msgstr "його список файлів виходить за межі кін
 
 #: crates/glint-core/src/archive/damage.rs
 msgid "a file's folder isn't in the cabinet"
-msgstr "папка з файлом відсутня у шафі"
+msgstr "у CAB-архіві немає папки, до якої належить файл"
 
 #: crates/glint-core/src/archive/damage.rs
 msgid "it has files but no folders"
@@ -277,11 +273,11 @@ msgstr "у ньому є файли, але немає папок"
 
 #: crates/glint-core/src/archive/damage.rs
 msgid "its data goes on in the next cabinet file"
-msgstr "його дані продовжуються у наступному файлі шафи"
+msgstr "його дані продовжуються в наступному CAB-файлі"
 
 #: crates/glint-core/src/archive/damage.rs
 msgid "a data block is bigger than cabinets allow"
-msgstr "розмір блоку даних перевищує допустимі межі шаф"
+msgstr "розмір блоку даних перевищує обмеження формату CAB"
 
 #: crates/glint-core/src/archive/damage.rs
 msgid "a data block's checksum doesn't match"
@@ -317,12 +313,11 @@ msgstr "його таблиці неможливо прочитати ({why})"
 
 #: crates/glint-core/src/archive/damage.rs
 msgid "its cabinet “{cabinet}” can't be read ({why})"
-msgstr "номер його шафи «{cabinet}» неможливо розібрати ({why})"
+msgstr "CAB-файл «{cabinet}» не вдалося прочитати ({why})"
 
 #: crates/glint-core/src/archive/damage.rs
 msgid "it isn't in the cabinet the package says holds it"
-msgstr ""
-"його немає в шафі, де, згідно з зазначенням на упаковці, він має зберігатися"
+msgstr "файлу немає в CAB-архіві, у якому, згідно з інсталяційним пакетом, він має міститися"
 
 #: crates/glint-core/src/archive/damage.rs
 msgid "its data doesn't match its checksum"
@@ -358,7 +353,7 @@ msgstr "воно обривається посередині заголовка 
 
 #: crates/glint-core/src/archive/damage.rs
 msgid "it would expand {ratio} times over, to {size}"
-msgstr "це збільшило б розмір {ratio} у {size} разів"
+msgstr "під час розпакування його розмір збільшиться у {ratio} разів — до {size}"
 
 #: crates/glint-core/src/archive/damage.rs
 msgid "it expands more than a thousand times over"
@@ -503,13 +498,11 @@ msgstr "Glint не вдалося запустити процес, що зчит
 msgid ""
 "Glint can't read it: it's split across several cabinet files, which Glint "
 "doesn't read yet."
-msgstr ""
-"Glint не може його прочитати: він розбитий на кілька файлів шафи, які Glint "
-"поки що не читає."
+msgstr "Glint не може прочитати цей файл: його дані розподілено між кількома CAB-файлами, підтримку яких поки не реалізовано."
 
 #: crates/glint-core/src/archive/mod.rs
 msgid "Glint can't read it: it's a cabinet in format version {major}.{minor}."
-msgstr "Glint не може це прочитати: це шафа у форматі {major}.{minor}."
+msgstr "Glint не може прочитати цей файл: він використовує версію формату CAB {major}.{minor}."
 
 #: crates/glint-core/src/archive/mod.rs
 msgid "Glint can't read it: it's a 7z in format version {major}.{minor}."
@@ -578,9 +571,7 @@ msgstr "Glint не може його прочитати: це не пакет Wi
 msgid ""
 "Glint can't read it: it's in the cabinet “{cabinet}”, which isn't next to "
 "the package."
-msgstr ""
-"Glint не може це прочитати: це знаходиться у шафі «{cabinet}», яка "
-"розташована не поруч із пакунком."
+msgstr "Glint не може прочитати цей файл: CAB-файл «{cabinet}», у якому він міститься, не розташований поруч з інсталяційним пакетом."
 
 #: crates/glint-core/src/archive/mod.rs
 msgid ""
@@ -1203,12 +1194,11 @@ msgstr "У цій папці неможливо зберігати познач�
 
 #: crates/glint-core/src/marks/beside.rs crates/glint-model/src/marks/mod.rs
 msgid "This folder's marks file is too big to change"
-msgstr "Файл міток цієї папки занадто великий, щоб його можна було змінити"
+msgstr "Файл позначок цієї папки занадто великий, щоб його змінити"
 
 #: crates/glint-core/src/marks/carry.rs
 msgid "The marks file beside the original couldn't be read: {message}"
-msgstr ""
-"Файл з оцінками, що лежав поруч з оригіналом, не вдалося прочитати: {message}"
+msgstr "Не вдалося прочитати файл позначок поруч з оригіналом: {message}"
 
 #: crates/glint-core/src/marks/export.rs
 msgid "The export was stopped, and nothing was written."
@@ -1218,9 +1208,7 @@ msgstr "Експорт було зупинено, і нічого не було 
 msgid ""
 "Glint never writes XYplorer's own tag.dat: choose another name, and load it "
 "there with tagload"
-msgstr ""
-"Glint ніколи не записує власний тег XYplorer — .dat: виберіть іншу назву та "
-"завантажте її за допомогою команди tagload"
+msgstr "Glint не записує файл tag.dat програми XYplorer: виберіть іншу назву, а потім імпортуйте його в XYplorer за допомогою команди tagload"
 
 #: crates/glint-core/src/marks/export.rs
 msgid ""
@@ -4405,7 +4393,7 @@ msgstr "Не вдалося зберегти оцінки на цьому ПК: 
 
 #: crates/glint-model/src/marks/mod.rs
 msgid "Couldn't change this folder's marks file: {message}"
-msgstr "Не вдалося змінити файл міток цієї папки: {message}"
+msgstr "Не вдалося змінити файл позначок цієї папки: {message}"
 
 #: crates/glint-model/src/marks/mod.rs
 msgid ""
@@ -15253,9 +15241,7 @@ msgstr ""
 msgid ""
 "Clean up: build output and package caches below this folder that their "
 "projects' tools make again"
-msgstr ""
-"Очищення: створити кеші вихідних даних та пакетів у цій папці, які "
-"інструменти відповідних проєктів створюють заново"
+msgstr "Очистити: результати збірки та кеші пакетів у цій папці, які інструменти відповідних проєктів можуть створити повторно"
 
 #: crates/glint-views/src/components/disk_usage/words.rs
 msgid "0%"
@@ -17212,7 +17198,7 @@ msgstr "Редагувати коментар…"
 
 #: crates/glint-views/src/components/palette/commands/files.rs
 msgid "From XYplorer's tag.dat or a Glint marks file"
-msgstr "З файлу міток XYplorer із позначками .dat або Glint"
+msgstr "Із файлу tag.dat програми XYplorer або з файлу позначок Glint"
 
 #: crates/glint-views/src/components/palette/commands/files.rs
 msgid "Export marks…"
@@ -17240,7 +17226,7 @@ msgstr "Порівняйте «{left}» та «{right}»"
 
 #: crates/glint-views/src/components/palette/commands/files.rs
 msgid "Clean up this folder: build output and package caches"
-msgstr "Очистити цю папку: вихідні файли збірки та кеші пакетів"
+msgstr "Очистити цю папку: результати збірки та кеші пакетів"
 
 #: crates/glint-views/src/components/palette/commands/groups.rs
 msgid "Get access to this folder"
@@ -22161,9 +22147,7 @@ msgstr "Продовжуйте стежити за XYplorer"
 msgid ""
 "When its tag.dat changes, what is new in it comes in as Glint starts or "
 "comes to the front"
-msgstr ""
-"Коли його тег .dat змінюється, нові дані надходять у міру того, як "
-"починається або виходить на перший план Glint"
+msgstr "Коли змінюється файл tag.dat, Glint імпортує нові дані з нього під час запуску або коли його вікно виходить на передній план"
 
 #: crates/glint-views/src/components/settings/labels.rs
 #: crates/glint-views/src/components/settings/pages.rs
@@ -27187,10 +27171,7 @@ msgstr "Великі файли"
 msgid ""
 "Build output and package caches that a project's own tools make again, each "
 "beside its project's file."
-msgstr ""
-"Створити кеші результатів збірки та пакетів, які інструменти самого проєкту "
-"створюють повторно, розмістивши кожен із них поруч із відповідним файлом "
-"проєкту."
+msgstr "Результати збірки та кеші пакетів, які інструменти самого проєкту можуть створити повторно; кожен із них розташований поруч із файлом проєкту."
 
 #: crates/glint-views/src/dialogs/cleanup/rules.rs
 msgid ""
@@ -27334,7 +27315,7 @@ msgstr "Проєкт"
 
 #: crates/glint-views/src/dialogs/cleanup/rules.rs
 msgid "Node.js packages and builds"
-msgstr "Пакеті та збірки Node.js"
+msgstr "Пакети та збірки Node.js"
 
 #: crates/glint-views/src/dialogs/cleanup/rules.rs
 msgid "Rust builds"
@@ -27374,15 +27355,15 @@ msgstr "Звіти про покриття в Python"
 
 #: crates/glint-views/src/dialogs/cleanup/rules.rs
 msgid "Python packages"
-msgstr "Пакеты Python"
+msgstr "Пакети Python"
 
 #: crates/glint-views/src/dialogs/cleanup/rules.rs
 msgid "CocoaPods packages"
-msgstr "Пакеты CocoaPods"
+msgstr "Пакети CocoaPods"
 
 #: crates/glint-views/src/dialogs/cleanup/rules.rs
 msgid "Composer packages"
-msgstr "Пакеті Composer"
+msgstr "Пакети Composer"
 
 #: crates/glint-views/src/dialogs/cleanup/rules.rs
 msgid "Ruby gems"
@@ -27434,7 +27415,7 @@ msgstr "Кеш Godot"
 
 #: crates/glint-views/src/dialogs/cleanup/rules.rs
 msgid "Elm packages"
-msgstr "Пакеты Elm"
+msgstr "Пакети Elm"
 
 #: crates/glint-views/src/dialogs/cleanup/rules.rs
 msgid "Office owner files"
@@ -28068,7 +28049,7 @@ msgstr "Імпортні позначки"
 
 #: crates/glint-views/src/dialogs/marks_import/backend.rs
 msgid "Marks files"
-msgstr "Позначки у файлах"
+msgstr "Файли позначок"
 
 #: crates/glint-views/src/dialogs/marks_import/backend.rs
 msgid "XYplorer's folder"
@@ -28142,9 +28123,7 @@ msgstr "Вже позначено в Glint"
 
 #: crates/glint-views/src/dialogs/marks_import/sections.rs
 msgid "Their folder's marks file can't be read: they're left as they are"
-msgstr ""
-"Файл з оцінками у їхній папці не вдається прочитати: оцінки залишаються без "
-"змін"
+msgstr "Не вдалося прочитати файл позначок у відповідній папці, тому позначки залишено без змін"
 
 #: crates/glint-views/src/dialogs/marks_import/sections.rs
 msgid "Where the items are"
