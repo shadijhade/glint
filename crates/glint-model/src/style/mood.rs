@@ -235,16 +235,17 @@ impl Style {
 }
 
 impl Drawings {
-    /// These with the one called `name` in the place of the one behind the head, with its versions for one mode. They
-    /// are as they were where there is none called that.
+    /// These with the one called `name` in the place of the one behind the head, with its versions for one mode. Where
+    /// there are only those, a mode that has none keeps the head it has. They are as they were where there is none at all.
     #[must_use]
     fn as_head(&self, name: &str) -> Self {
-        if self.get(name).is_none() {
-            return self.clone();
-        }
+        let for_both = self.get(name).is_some();
         ["", "-dark", "-light"].iter().fold(self.clone(), |all, end| {
-            let own = self.get(&format!("{name}{end}")).cloned();
-            all.with(&format!("{}{end}", Self::HEAD), own)
+            match self.get(&format!("{name}{end}")).cloned() {
+                None if !for_both => all,
+                // The one for both modes is also in the place of a version that the head has for one of them.
+                version => all.with(&format!("{}{end}", Self::HEAD), version),
+            }
         })
     }
 }
@@ -257,6 +258,14 @@ mod tests {
 
     fn style(said: Value) -> Style {
         serde_json::from_value(said).unwrap()
+    }
+
+    /// A square of this `color`.
+    fn drawing(color: &str) -> Drawing {
+        let svg = format!(
+            r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 8 8"><rect width="8" height="8" fill="{color}"/></svg>"#
+        );
+        Drawing::read(&svg).unwrap()
     }
 
     #[test]
@@ -289,12 +298,6 @@ mod tests {
 
     #[test]
     fn a_theme_is_another_in_such_a_place_and_itself_everywhere_else() {
-        let drawing = |color: &str| {
-            let svg = format!(
-                r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 8 8"><rect width="8" height="8" fill="{color}"/></svg>"#
-            );
-            Drawing::read(&svg).unwrap()
-        };
         let mut theme = style(json!({
             "scene": "peaks",
             "dark": {"accent": "#4cc2a0", "scene": "forest"},
@@ -332,5 +335,41 @@ mod tests {
         theme.moods = other;
         assert_eq!(theme.in_place(PlaceKind::Home).drawings, theme.drawings);
         assert!(theme.moods.with(PlaceKind::Home, None).is_empty());
+    }
+
+    #[test]
+    fn a_drawing_behind_a_head_is_for_both_modes_or_for_each_alone() {
+        let (night, day) = ("h-music-dark", "h-music-light");
+        let all = [
+            ("head", "#111111"),
+            ("head-dark", "#222222"),
+            ("h-music", "#333333"),
+            (night, "#444444"),
+            (day, "#555555"),
+        ];
+        // What is behind the head among the music, in the dark and in the light, where the theme has `own` for it.
+        let heads = |own: &[&str]| {
+            let kept = all
+                .iter()
+                .filter(|(name, _)| name.starts_with("head") || own.contains(name));
+            let theme = Style {
+                drawings: kept.map(|(name, color)| ((*name).into(), drawing(color))).collect(),
+                ..style(json!({"moods": {"music": {"headDrawing": "own:h-music"}}}))
+            };
+            let music = theme.in_place(PlaceKind::Music);
+            [true, false].map(|dark| {
+                let shown = music.drawings.in_mode("head", dark);
+                let of_shown = all.iter().find(|(_, color)| shown == Some(&drawing(color)));
+                of_shown.map(|(name, _)| *name)
+            })
+        };
+        assert_eq!(heads(&[night, day]), [Some(night), Some(day)]);
+        // Only one of the modes has another head there: the other keeps the one of everywhere.
+        assert_eq!(heads(&[night]), [Some(night), Some("head")]);
+        assert_eq!(heads(&[day]), [Some("head-dark"), Some(day)]);
+        // One for both is there in the dark too, where the head has a version of its own everywhere else.
+        assert_eq!(heads(&["h-music"]), [Some("h-music"), Some("h-music")]);
+        assert_eq!(heads(&["h-music", day]), [Some("h-music"), Some(day)]);
+        assert_eq!(heads(&[]), [Some("head-dark"), Some("head")]);
     }
 }

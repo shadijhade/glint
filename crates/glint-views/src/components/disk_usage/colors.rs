@@ -5,7 +5,7 @@
 //! map's own. What a theme makes of them is told by `glint_model::style::MapTones`. The frames, text and outlines come from
 //! the theme's tokens, mixed a gray step per depth.
 
-use crate::theme::{Tokens, of_color};
+use crate::theme::{Tokens, as_color, of_color};
 use glint_model::entries::FileEntry;
 use glint_model::file_types::{TYPE_GROUPS, TypeGroup};
 use glint_model::style::{MapTones, Rank};
@@ -203,15 +203,11 @@ pub fn extension_hue(ext: &str) -> u32 {
     hash % 360
 }
 
-/// One color halfway between `a` and `b` by `amount` (0 is `a`, 1 is `b`). The tokens used with it are grays, so mixing
-/// hue and saturation along with lightness only gives them a faint tint.
-fn mix(a: Hsla, b: Hsla, amount: f32) -> Hsla {
-    hsla(
-        a.h + (b.h - a.h) * amount,
-        a.s + (b.s - a.s) * amount,
-        a.l + (b.l - a.l) * amount,
-        a.a + (b.a - a.a) * amount,
-    )
+/// The color `amount` (0 to 1) of the way from `a` to `b`, as screens mix them: it has something of both, and no third hue
+/// as it would round the wheel, where green lies between a cream sheet and navy text. Mixed as the eye does
+/// (`ColorSpace::Oklab`), the grays of Glint's own windows would be darker than the steps are made for.
+fn mix(a: Hsla, b: Hsla, amount: f64) -> Hsla {
+    of_color(as_color(a).toward(as_color(b), amount))
 }
 
 /// The colors the map is drawn in, from the theme's tokens (`THEMES`).
@@ -255,7 +251,7 @@ impl MapColors {
         } else {
             [0.10, 0.15, 0.20, 0.25]
         };
-        let gray = |amount: f32| mix(t.background, t.foreground, amount);
+        let gray = |amount: f64| mix(t.background, t.foreground, amount);
         Self {
             tones,
             background: t.background,
@@ -424,6 +420,31 @@ mod tests {
         assert!((dark.frames[3].l - dark.background.l).abs() > (dark.frames[0].l - dark.background.l).abs());
         assert!((light.frames[3].l - light.background.l).abs() > (light.frames[0].l - light.background.l).abs());
         assert!(dark.frames[0].l > dark.background.l && light.frames[0].l < light.background.l);
+    }
+
+    #[test]
+    fn nothing_between_cream_and_navy_is_green() {
+        let [cream, navy] = [[0xf4, 0xef, 0xe0], [0x0f, 0x2b, 0x5b]].map(|color| of_color(Color(color)));
+        for (sheet, text) in [(cream, navy), (navy, cream)] {
+            for step in 0..=100_u8 {
+                let between = as_color(mix(sheet, text, f64::from(step) / 100.));
+                let Color([red, green, blue]) = between;
+                // Where the two meet in gray, a hair of it is left.
+                assert!(green <= red.max(blue) + 2, "{step} %: {}", between.hex());
+            }
+        }
+    }
+
+    #[test]
+    fn the_grays_of_glints_own_windows_are_as_light_as_their_steps() {
+        for t in [Tokens::light(), Tokens::dark()] {
+            let (sheet, text) = (t.background, t.foreground);
+            for step in 0..=100_u8 {
+                let gray = mix(sheet, text, f64::from(step) / 100.);
+                let light = sheet.l + (text.l - sheet.l) * f32::from(step) / 100.;
+                assert!((gray.l - light).abs() < 0.005, "{step} %: {gray:?}, not {light}");
+            }
+        }
     }
 
     #[test]
