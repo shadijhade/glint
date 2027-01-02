@@ -1,9 +1,12 @@
 //! Tests of the window of the copies, moves and deletes: its words, and what is in it, in a headless window that no real
 //! operation tells of.
 
+use super::window::room_for;
 use super::*;
+use crate::state;
 use crate::testing::{self, by_id, click, click_label, has, has_id, role_of};
 use glint_core::shell::progress::{Asked, Theirs};
+use glint_model::store::FontSize;
 use glint_win::window::Hwnd;
 use gpui_kit::{Entity, TestAppContext, VisualTestContext};
 use std::cell::RefCell;
@@ -441,24 +444,31 @@ fn the_keyboard_is_a_tab_away_from_the_answers(cx: &mut TestAppContext) {
 fn the_window_has_room_for_all_that_is_asked(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let (mut visual, view, _) = open(cx);
-    visual.simulate_resize(size(px(WIDTH * 4.), px(900.)));
     let folder = Asked {
         item: format!("{}.docx", "a_name_without_a_space_".repeat(5)),
         is_folder: true,
         ..about_a_file(3)
     };
-    let mut room = |operations: &[Operation], last| {
-        tell(&mut visual, &view, operations);
-        let end = f32::from(by_id(&mut visual, (last, 7_usize)).bounds().bottom());
-        view.read_with(&visual, |view, _| view.height()) * 4. - end
-    };
-    // Under the box there is as much room as there is above the title.
-    for asked in [about_names(1), about_a_file(2), folder] {
-        let room = room(&[copying(1), asking(7, asked)], "operation-question");
-        assert!((room - 10.).abs() < 1., "{room}");
+    // Bug (#223): the window had the same size at every text size, and a larger text was cut off.
+    for text in [FontSize::ExtraLarge, FontSize::Medium] {
+        let (wide, rem) = visual.update(|_, cx| {
+            state::update(cx, |settings| settings.font_size = text);
+            (room_for(0., cx).0, f32::from(theme::rem_size(cx)))
+        });
+        visual.simulate_resize(size(px(wide), px(1100.)));
+        let mut room = |operations: &[Operation], last| {
+            tell(&mut visual, &view, operations);
+            let end = f32::from(by_id(&mut visual, (last, 7_usize)).bounds().bottom());
+            view.read_with(&visual, |view, cx| room_for(view.height(), cx)).1 - end
+        };
+        // Under the box there is as much room as there is above the title.
+        for asked in [about_names(1), about_a_file(2), folder.clone()] {
+            let room = room(&[copying(1), asking(7, asked)], "operation-question");
+            assert!((room - rem * 0.625).abs() < 1., "{text:?}: {room}");
+        }
+        let plain = room(&[copying(1), another_programs(7)], "operation");
+        assert!(plain.abs() < 1., "{text:?}: {plain}");
     }
-    let plain = room(&[copying(1), another_programs(7)], "operation");
-    assert!(plain.abs() < 1., "{plain}");
     // What is asked again has the same room before it is drawn.
     tell(&mut visual, &view, &[asking(7, about_a_file(5))]);
     let drawn = view.read_with(&visual, |view, _| view.height());

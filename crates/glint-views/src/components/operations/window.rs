@@ -10,7 +10,7 @@ use crate::components::quick_search::window::{centered_on, size_at};
 use crate::frame::Frame;
 use crate::kit::prelude::*;
 use crate::platform::window_state::{self, ProgressState};
-use crate::{core_bridge, interface_size, state};
+use crate::{core_bridge, interface_size, state, theme};
 use glint_core::fsx::{Unreported, unreported};
 use glint_core::operation_window;
 use glint_core::shell::progress::{Operation, Stage, What, show_in};
@@ -27,8 +27,8 @@ struct Made {
     handle: AnyWindowHandle,
     view: Entity<Operations>,
     hwnd: Hwnd,
-    /// How high what is in it was, and how large it was drawn, when it was last placed.
-    placed: Option<(f32, f32)>,
+    /// How large what is in it was, and how large it was drawn, when it was last placed.
+    placed: Option<((f32, f32), f32)>,
     /// What its taskbar button was last told: the title, and the bar in steps of half a percent.
     told: Option<(SharedString, ProgressState, u64)>,
     /// The number of the last operation of another program that it came to the top for.
@@ -193,7 +193,8 @@ fn make(operations: &[Operation], cx: &mut App) -> bool {
 /// How a window called `title` is opened: hidden, to be placed and shown later without the keyboard, as whoever copies goes on
 /// with something else.
 pub(in crate::components) fn options(title: SharedString, cx: &App) -> WindowOptions {
-    let bounds = Bounds::centered(None, size(px(WIDTH * 4.), px(WIDTH)), cx);
+    let (width, height) = room_for(WIDTH / 4., cx);
+    let bounds = Bounds::centered(None, size(px(width), px(height)), cx);
     WindowOptions {
         window_bounds: Some(WindowBounds::Windowed(bounds)),
         titlebar: Some(TitlebarOptions {
@@ -208,16 +209,22 @@ pub(in crate::components) fn options(title: SharedString, cx: &App) -> WindowOpt
     }
 }
 
+/// The room that what is in the window takes, `height` of [`space`]'s units high, in logical pixels: both follow the text size.
+pub(super) fn room_for(height: f32, cx: &App) -> (f32, f32) {
+    let unit = f32::from(space(1.).to_pixels(theme::rem_size(cx)));
+    (WIDTH * unit, height * unit)
+}
+
 /// Has the window as large as what is in it and where it is seen, and its taskbar button say how far that is.
 fn follow(cx: &mut App) {
     let main = core_bridge::main_window(cx).and_then(|main| Some(Hwnd::from_raw(main.hwnd().ok()?.0 as isize)));
     let Some(view) = view(cx) else { return };
-    let (height, all) = view.read_with(cx, |view, _| (view.height(), view.all.clone()));
+    let (room, all) = view.read_with(cx, |view, cx| (room_for(view.height(), cx), view.all.clone()));
     let Some(made) = cx.global_mut::<OperationsWindow>().made.as_mut() else {
         return;
     };
     let (hwnd, handle) = (made.hwnd, made.handle);
-    let size = Some((height, interface_size::scale_at(hwnd.dpi())));
+    let size = Some((room, interface_size::scale_at(hwnd.dpi())));
     let asked = made.not_asked_yet(&all);
     let first = asked.first().copied();
     let mut is_minimized = hwnd.is_minimized();
@@ -231,7 +238,7 @@ fn follow(cx: &mut App) {
         made.placed = size;
         let last = theirs(&all).last().map(|(_, window)| Over::Windows(*window));
         let over = last.or_else(|| main.map(Over::Main));
-        core_bridge::post_to_ui(move || place(hwnd, height * 4., is_new, over));
+        core_bridge::post_to_ui(move || place(hwnd, room, is_new, over));
     }
     made.comes_up(&all, asked);
     let (title, state, points) = (words::window_title(&all), bar_state(&all), words::points(&all));
@@ -365,9 +372,9 @@ fn leave(cx: &mut App) {
     made.handle.update(cx, |_, window, _| window.remove_window()).ok();
 }
 
-/// Makes the window `height` logical pixels high, all of it on its monitor. A new one goes where the last was moved to, or
-/// where `over` says, and is shown.
-fn place(hwnd: Hwnd, height: f32, is_new: bool, over: Option<Over>) {
+/// Makes the window as large as it is with `inside` in it, in logical pixels, all of it on its monitor. A new one goes where
+/// the last was moved to, or where `over` says, and is shown.
+fn place(hwnd: Hwnd, inside: (f32, f32), is_new: bool, over: Option<Over>) {
     // Windows' window is hidden, and in its place all the same. The main window can be in the tray.
     let (corner, middle) = match over {
         Some(Over::Windows(window)) => (window.rect().ok().map(|rect| (rect.left, rect.top)), None),
@@ -381,7 +388,7 @@ fn place(hwnd: Hwnd, height: f32, is_new: bool, over: Option<Over>) {
             unreported(hwnd.move_corner_to(Point { x, y }), Unreported::Cosmetic);
         }
     }
-    let (Ok(rect), Some((wanted, free))) = (hwnd.rect(), size_for(hwnd, (WIDTH * 4., height))) else {
+    let (Ok(rect), Some((wanted, free))) = (hwnd.rect(), size_for(hwnd, inside)) else {
         return;
     };
     let place = if is_new && corner.is_none() {

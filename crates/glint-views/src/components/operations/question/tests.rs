@@ -1,8 +1,10 @@
 //! Tests of what is in the window of a question, headless: no dialog box of Windows' is there.
 
 use super::*;
-use crate::components::operations::WIDTH;
+use crate::components::operations::window::room_for;
+use crate::state;
 use crate::testing::{self, by_id, click, click_label, has, has_id, role_of};
+use glint_model::store::FontSize;
 use gpui_kit::{TestAppContext, VisualTestContext};
 use std::cell::RefCell;
 
@@ -101,22 +103,29 @@ fn the_window_is_as_high_as_what_is_in_it(cx: &mut TestAppContext) {
         ..of_one_file()
     };
     let (mut visual, view, _) = open(cx, several.clone());
-    visual.simulate_resize(size(px(WIDTH * 4.), px(700.)));
-    let [several, one, long, long_name] = [&several, &of_one_file(), &long, &long_name].map(|question| {
-        tell(&mut visual, &view, question);
-        let last = by_id(&mut visual, "delete-question-yes").bounds().bottom_right();
-        let high = view.read_with(&visual, |view, _| view.height.get()) * 4.;
-        // There is as much room under the last row as beside it.
-        let room = (WIDTH * 4. - f32::from(last.x), high - f32::from(last.y));
+    // Bug (#223): the window had the same size at every text size, and a larger text was cut off.
+    for text in [FontSize::Medium, FontSize::Small, FontSize::Large, FontSize::ExtraLarge] {
+        let (wide, rem) = visual.update(|_, cx| {
+            state::update(cx, |settings| settings.font_size = text);
+            (room_for(0., cx).0, f32::from(theme::rem_size(cx)))
+        });
+        visual.simulate_resize(size(px(wide), px(900.)));
+        let [several, one, long, long_name] = [&several, &of_one_file(), &long, &long_name].map(|question| {
+            tell(&mut visual, &view, question);
+            let last = by_id(&mut visual, "delete-question-yes").bounds().bottom_right();
+            let (_, high) = view.read_with(&visual, |view, cx| room_for(view.height.get(), cx));
+            // There is as much room under the last row as beside it.
+            let room = [wide - f32::from(last.x), high - f32::from(last.y)];
+            assert!(
+                room.iter().all(|room| (room - rem).abs() < 1.),
+                "{text:?}: {room:?} of {high}"
+            );
+            high
+        });
+        assert!(several < long && several < one, "{several} {one} {long}");
         assert!(
-            (room.0 - 16.).abs() < 1. && (room.1 - 16.).abs() < 1.,
-            "{room:?} of {high}"
+            long_name > one + 10.,
+            "{one} {long_name}: its name has more than one row"
         );
-        high
-    });
-    assert!(several < long && several < one, "{several} {one} {long}");
-    assert!(
-        long_name > one + 10.,
-        "{one} {long_name}: its name has more than one row"
-    );
+    }
 }

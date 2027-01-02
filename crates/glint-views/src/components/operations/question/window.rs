@@ -2,8 +2,7 @@
 //! has gone. Core keeps each right by its dialog box, and has Windows' seen again when a window isn't there soon.
 
 use super::DeleteQuestion;
-use crate::components::operations::WIDTH;
-use crate::components::operations::window::{options, over_the_middle};
+use crate::components::operations::window::{options, over_the_middle, room_for};
 use crate::frame::Frame;
 use crate::kit::prelude::*;
 use crate::{core_bridge, interface_size};
@@ -87,8 +86,8 @@ fn make(question: &Question, cx: &mut App) -> Option<Made> {
     };
     let hwnd = hwnd?;
     Frame::of(cx).give(hwnd);
-    let height = view.read(cx).height.get() * 4.;
-    core_bridge::post_to_ui(move || place(hwnd, height, of));
+    let room = room_for(view.read(cx).height.get(), cx);
+    core_bridge::post_to_ui(move || place(hwnd, room, of));
     Some(Made {
         question: of,
         handle,
@@ -96,14 +95,14 @@ fn make(question: &Question, cx: &mut App) -> Option<Made> {
     })
 }
 
-/// Shows the window, `height` logical pixels high, over the middle of the dialog box `of`, which keeps the keyboard.
-fn place(hwnd: Hwnd, height: f32, of: Hwnd) {
+/// Shows the window with `inside` in it, in logical pixels, over the middle of the dialog box `of`, which keeps the keyboard.
+fn place(hwnd: Hwnd, inside: (f32, f32), of: Hwnd) {
     // One that has gone has had its answer.
     let Ok(over) = of.rect() else { return };
     if popup::keep_passive(hwnd).is_err() {
         return;
     }
-    if let Some(place) = over_the_middle(hwnd, (WIDTH * 4., height), over) {
+    if let Some(place) = over_the_middle(hwnd, inside, over) {
         unreported(hwnd.show_in(place), Unreported::Cosmetic);
         operation_window::stands_in(of, hwnd);
     }
