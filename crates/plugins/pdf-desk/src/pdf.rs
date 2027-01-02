@@ -1,0 +1,35 @@
+//! PDFs: they are read, and new ones are made of their pages.
+
+pub mod about;
+pub mod attachments;
+pub mod content;
+pub mod document;
+pub mod draft;
+pub mod drawn;
+pub mod fields;
+pub mod file;
+pub mod filters;
+pub mod kept;
+pub mod labels;
+pub mod layers;
+pub mod leads;
+pub mod lock;
+pub mod lzw;
+pub mod md5;
+pub mod objects;
+pub mod outline;
+pub mod pages;
+pub mod parse;
+pub mod parts;
+pub mod repair;
+pub mod room;
+pub mod same;
+pub mod source;
+pub mod stream;
+pub mod table;
+pub mod text;
+pub mod trees;
+pub mod value;
+pub mod walk;
+pub mod write;
+pub mod xmp;

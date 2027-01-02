@@ -1,0 +1,33 @@
+[package]
+name = "glint-pdf-desk"
+description = "PDF Desk: a plugin of Glint's own makers whose code is this program, which arranges, splits, joins and shrinks PDFs"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+# The program that the plugin's `plugin.json` names as its code (`"native"`).
+[[bin]]
+name = "glint-pdf-desk"
+path = "src/main.rs"
+
+[dependencies]
+glint-num = { path = "../../glint-num" }
+glint-plugin = { path = "../../glint-plugin" }
+# Opens PDFs that are locked against changes only.
+aes = "0.8"
+cbc = "0.1"
+sha2 = "0.10"
+# Looks for marks in files of hundreds of megabytes.
+memchr.workspace = true
+# Packs what is written.
+miniz_oxide = { version = "0.9", default-features = false, features = ["with-alloc"] }
+unicode-segmentation = "1"
+
+[dev-dependencies]
+glint-plugin = { path = "../../glint-plugin", features = ["test-support"] }
+serde_json.workspace = true

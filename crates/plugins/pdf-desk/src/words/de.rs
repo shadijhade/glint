@@ -1,0 +1,176 @@
+//! German.
+
+use glint_plugin::words::Form::{One, Other};
+use glint_plugin::words::Text::{self, Counted, Said};
+
+pub(super) const WORDS: &[(&str, Text)] = &[
+    (
+        "{n} copies are written",
+        Counted(&[
+            (One, "{n} Kopie ist geschrieben"),
+            (Other, "{n} Kopien sind geschrieben"),
+        ]),
+    ),
+    (
+        "{n} files are changed",
+        Counted(&[(One, "{n} Datei ist geändert"), (Other, "{n} Dateien sind geändert")]),
+    ),
+    ("Stays as it is", Said("Bleibt, wie es ist")),
+    ("Title and author", Said("Titel und Autor")),
+    ("Title", Said("Titel")),
+    ("Author", Said("Autor")),
+    (
+        "Separate several with a semicolon",
+        Said("Mehrere mit einem Semikolon trennen"),
+    ),
+    ("Subject", Said("Betreff")),
+    ("Keywords", Said("Stichwörter")),
+    ("Take all of this out", Said("All das entfernen")),
+    (
+        "Also which program made it and when, and what its pictures say of themselves",
+        Said("Auch, welches Programm es wann erstellt hat und was seine Bilder über sich verraten"),
+    ),
+    ("Save a copy", Said("Kopie speichern")),
+    ("Change the file", Said("Datei ändern")),
+    ("Change the files", Said("Dateien ändern")),
+    ("Written with", Said("Verfasst mit")),
+    ("PDF made by", Said("PDF erstellt mit")),
+    ("Created", Said("Erstellt")),
+    ("Changed", Said("Geändert")),
+    ("Pages", Said("Seiten")),
+    ("File", Said("Datei")),
+    ("Writing “{name}”", Said("„{name}“ wird geschrieben")),
+    ("“{name}” is written", Said("„{name}“ ist geschrieben")),
+    ("Page {number} of “{name}”", Said("Seite {number} von „{name}“")),
+    ("Back", Said("Zurück")),
+    ("Arrange pages", Said("Seiten anordnen")),
+    ("Name of the new file", Said("Name der neuen Datei")),
+    (
+        "Drag the pages into the order you want. Tick some to turn them, take them out, or save only these.",
+        Said(
+            "Ziehen Sie die Seiten in die gewünschte Reihenfolge. Haken Sie einige an, um sie zu drehen, zu entfernen oder nur diese zu speichern.",
+        ),
+    ),
+    ("Page {number}", Said("Seite {number}")),
+    ("Turn left", Said("Nach links drehen")),
+    ("Turn right", Said("Nach rechts drehen")),
+    ("Take out", Said("Entfernen")),
+    ("Take back", Said("Rückgängig")),
+    ("Save only the ticked pages", Said("Nur angehakte speichern")),
+    ("Save", Said("Speichern")),
+    ("{name} (arranged)", Said("{name} (angeordnet)")),
+    (
+        "{name} (pages {list})",
+        Counted(&[(One, "{name} (Seite {list})"), (Other, "{name} (Seiten {list})")]),
+    ),
+    (
+        "“{name}” is broken. A new file has only what is left of it",
+        Said("„{name}“ ist beschädigt. Eine neue Datei enthält nur, was davon übrig ist"),
+    ),
+    (
+        "“{name}” is signed. A new file can't have the signature",
+        Said("„{name}“ ist signiert. Eine neue Datei kann die Signatur nicht enthalten"),
+    ),
+    (
+        "“{name}” is locked against changes. A new file isn't locked",
+        Said("„{name}“ ist gegen Änderungen gesperrt. Eine neue Datei ist nicht gesperrt"),
+    ),
+    (
+        "“{name}” has changed meanwhile. Open it here once more",
+        Said("„{name}“ hat sich inzwischen geändert. Öffnen Sie es hier noch einmal"),
+    ),
+    (
+        "The name of a file can't have a {sign} in it",
+        Said("Ein Dateiname kann {sign} nicht enthalten"),
+    ),
+    ("{first} and {n} more", Said("{first} und {n} weitere")),
+    ("{first} and {second}", Said("{first} und {second}")),
+    ("Pictures to PDF", Said("Bilder zu PDF")),
+    ("Size of the pages", Said("Größe der Seiten")),
+    ("As the picture", Said("Wie das Bild")),
+    ("Margin", Said("Rand")),
+    ("mm", Said("mm")),
+    (
+        "Drag the pictures into the order you want.",
+        Said("Ziehen Sie die Bilder in die gewünschte Reihenfolge."),
+    ),
+    ("Make the PDF", Said("PDF erstellen")),
+    (
+        "“{text}” isn't a list of pages. Write it as {example}",
+        Said("„{text}“ ist keine Liste von Seiten. Schreiben Sie sie so: {example}"),
+    ),
+    (
+        "There are only {n} pages, and no page {page}",
+        Counted(&[
+            (One, "Es gibt nur eine Seite und keine Seite {page}"),
+            (Other, "Es gibt nur {n} Seiten und keine Seite {page}"),
+        ]),
+    ),
+    ("{name} (smaller)", Said("{name} (kleiner)")),
+    (
+        "{n} files are written",
+        Counted(&[
+            (One, "{n} Datei ist geschrieben"),
+            (Other, "{n} Dateien sind geschrieben"),
+        ]),
+    ),
+    ("Make smaller", Said("Verkleinern")),
+    ("Pictures", Said("Bilder")),
+    ("Quality of the pictures", Said("Qualität der Bilder")),
+    ("Show how small", Said("Zeigen, wie klein")),
+    (
+        "A file that gets hardly any smaller this way isn't written",
+        Said("Eine Datei, die so kaum kleiner wird, wird nicht geschrieben"),
+    ),
+    (
+        "How the largest picture was, and how it will be:",
+        Said("Das größte Bild, wie es war und wie es wird:"),
+    ),
+    ("300 dpi, to print", Said("300 dpi, zum Drucken")),
+    ("150 dpi, for the screen", Said("150 dpi, für den Bildschirm")),
+    ("96 dpi, as small as can be", Said("96 dpi, so klein wie möglich")),
+    ("With all pixels they have", Said("Mit allen Pixeln, die sie haben")),
+    ("Leave them as they are", Said("Lassen, wie sie sind")),
+    ("Fonts", Said("Schriften")),
+    ("Text and drawings", Said("Text und Zeichnungen")),
+    ("Everything else", Said("Alles andere")),
+    ("Before", Said("Vorher")),
+    ("After", Said("Nachher")),
+    ("{name} (split)", Said("{name} (aufgeteilt)")),
+    ("Each page by itself", Said("Jede Seite einzeln")),
+    ("Every so many pages", Said("Alle so viele Seiten")),
+    ("At the bookmarks", Said("An den Lesezeichen")),
+    ("The pages I type", Said("Die Seiten, die ich eingebe")),
+    ("Split", Said("Aufteilen")),
+    ("How", Said("Wie")),
+    ("Pages in each file", Said("Seiten je Datei")),
+    ("Levels of bookmarks", Said("Ebenen der Lesezeichen")),
+    (
+        "Each part between commas is a file of its own",
+        Said("Jeder Teil zwischen Kommas ist eine eigene Datei"),
+    ),
+    ("New file", Said("Neue Datei")),
+    (
+        "Make {n} files",
+        Counted(&[(One, "{n} Datei erstellen"), (Other, "{n} Dateien erstellen")]),
+    ),
+    ("“{name}” is empty", Said("„{name}“ ist leer")),
+    ("“{name}” is no PDF", Said("„{name}“ ist keine PDF-Datei")),
+    (
+        "“{name}” is broken: there is no page left in it",
+        Said("„{name}“ ist beschädigt: Es ist keine Seite mehr darin"),
+    ),
+    (
+        "“{name}” is locked with a password. Unlock it first",
+        Said("„{name}“ ist mit einem Kennwort gesperrt. Entsperren Sie es zuerst"),
+    ),
+    (
+        "A file has changed while it was read. Try it again",
+        Said("Eine Datei hat sich beim Lesen geändert. Versuchen Sie es noch einmal"),
+    ),
+    ("“{name}” can't be read", Said("„{name}“ kann nicht gelesen werden")),
+    (
+        "“{name}” is locked, and only the program that locked it can open it",
+        Said("„{name}“ ist gesperrt, und nur das Programm, das es gesperrt hat, kann es öffnen"),
+    ),
+];
