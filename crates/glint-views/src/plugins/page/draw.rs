@@ -451,7 +451,8 @@ enum Named {
 }
 
 impl Named {
-    /// As many as a line of `room` rems has room for while the tab `open` is open.
+    /// As many as a line of `room` rems has room for while the tab `open` is open. All of them while nobody knows how much room
+    /// there is, as on a page that was never drawn.
     fn of(tabs: &Tabs, open: usize, room: f32) -> Self {
         // In rems: a letter, what a name has around it, and a sign by itself.
         const LETTER: f32 = 0.5;
@@ -459,7 +460,8 @@ impl Named {
         const SIGN: f32 = 2.;
         let named = |tab: &page::Tab| nearest_f32(tab.label.chars().count()) * LETTER + AROUND;
         let all: f32 = tabs.each.iter().map(named).sum();
-        if all <= room || tabs.each.iter().any(|tab| tab.icon.is_none()) {
+        let is_known = room > 0.;
+        if !is_known || all <= room || tabs.each.iter().any(|tab| tab.icon.is_none()) {
             return Self::All;
         }
         let open = tabs.each.get(open).map_or(0., named);
@@ -491,6 +493,7 @@ impl Render for PluginPage {
         let t = theme::tokens(cx).clone();
         self.settles.comes_into_sight(window, cx);
         let first_line = self.first_line(&t, window, cx);
+        let drawn_for = drawn_for(&self.scrolled, cx.entity_id());
         let (body, buttons) = self.body(&t, window, cx);
         let is_picture = self.page.as_ref().is_some_and(|page| {
             let is_picture = |block: &Block| matches!(block.what, What::Picture(..) | What::Compare(..));
@@ -568,12 +571,29 @@ impl Render for PluginPage {
                             .children(self.heading(cx))
                             .children(body),
                     )
+                    .child(drawn_for)
                     .vertical_scrollbar(&self.scrolled),
             )
             .children(notes)
             .children(last_line)
             .children(self.menu_layer())
     }
+}
+
+/// What has the `page` drawn once more where what is `scrolled` in it has another width now than when it was drawn: how many
+/// of their names its tabs have goes by that. It stands after what is scrolled. (In the next frame: GPUI drops a redraw that
+/// is asked for while it draws.)
+fn drawn_for(scrolled: &ScrollHandle, page: EntityId) -> impl IntoElement + use<> {
+    let (scrolled, width) = (scrolled.clone(), scrolled.bounds().size.width);
+    canvas(
+        move |_, window, _| {
+            if (scrolled.bounds().size.width - width).abs() > px(0.5) {
+                window.on_next_frame(move |_, cx| cx.notify(page));
+            }
+        },
+        |_, (), _, _| {},
+    )
+    .absolute()
 }
 
 /// A line or two to mind.

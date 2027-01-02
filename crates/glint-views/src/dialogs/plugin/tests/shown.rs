@@ -6,6 +6,7 @@ use crate::testing::{click, frames, press, role_of};
 use glint_model::plugins::page::By;
 use gpui_kit::base::ScrollbarMode;
 use gpui_kit::component::Theme;
+use gpui_kit::test::TestQueryExt as _;
 use gpui_kit::{Modifiers, MouseButton, PinchEvent, Role, ScrollDelta, ScrollEvent, point, size};
 use image::{DynamicImage, ImageFormat};
 use std::io::Cursor;
@@ -31,6 +32,33 @@ fn who_hears_the_page_is_told_what_each_block_is(cx: &mut TestAppContext) {
         ("A newer version of Glint shows more here.", Role::Label),
     ] {
         assert_eq!(role_of(&mut visual, name), Some(role), "{name}");
+    }
+}
+
+#[gpui_kit::test]
+fn names_of_tabs_give_way_and_come_back_with_the_width_of_the_window(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let each = (1..=4).map(|n| format!(r#"{{"label": "Files {n}", "icon": "sparkles"}}"#));
+    let each = Vec::from_iter(each).join(",");
+    let json = format!(r#"[{{"tabs": {{"open": 0, "change": "tab", "each": [{each}]}}}}, "Eleven files"]"#);
+    let (mut visual, _) = page(cx, &json);
+    // What is on the screen once the window is so wide, and nothing but the page itself has asked for another picture.
+    let second_at = |cx: &mut VisualTestContext, width: f32| {
+        cx.simulate_resize(size(px(width), px(700.)));
+        testing::frame_after(cx, Duration::from_millis(16));
+        let [first, second] = ["Files 1", "Files 2"].map(|label| {
+            let shown = cx.update(|window, _| window.try_find_by_label(label));
+            shown.expect(label).bounds().size.width
+        });
+        second / first
+    };
+    for (width, has_names) in [(1000., true), (300., false), (1000., true)] {
+        let part = second_at(&mut visual, width);
+        assert_eq!(
+            part > 0.9,
+            has_names,
+            "in a window of {width} the second is {part} of the first"
+        );
     }
 }
 
