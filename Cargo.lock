@@ -2748,6 +2748,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "glint-git"
+version = "1.3.1"
+dependencies = [
+ "glint-plugin",
+ "glint-win",
+ "serde_json",
+]
+
+[[package]]
 name = "glint-index"
 version = "1.3.1"
 dependencies = [

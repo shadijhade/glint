@@ -1,0 +1,531 @@
+//! Polish.
+
+use glint_plugin::words::Form::{Few, Many, One, Other};
+use glint_plugin::words::Text::{self, Counted, Said};
+
+pub(super) const WORDS: &[(&str, Text)] = &[
+    ("Git didn't switch", Said("Git nie przełączył gałęzi")),
+    (
+        "The folder has the files of “{name}” now",
+        Said("W folderze są teraz pliki z „{name}”"),
+    ),
+    ("There is no new branch", Said("Nowa gałąź nie powstała")),
+    (
+        "“{name}” is there, and what you commit goes into it",
+        Said("Gałąź „{name}” już jest i trafiają do niej twoje commity"),
+    ),
+    ("The branch is still there", Said("Gałąź nadal istnieje")),
+    (
+        "“{name}” is deleted. Its last commit was {commit}",
+        Said("Usunięto „{name}”. Ostatni commit to {commit}"),
+    ),
+    ("The fetch didn't go through", Said("Fetch się nie udał")),
+    (
+        "This is how it is on the server now",
+        Said("Tak to teraz wygląda na serwerze"),
+    ),
+    ("There is nothing to pull", Said("Nie ma nic do pobrania")),
+    (
+        "Here and on the server there are commits that the other side hasn't. Join them in a terminal: “git pull --no-rebase” makes a merge, and “git pull --rebase” puts yours after theirs",
+        Said(
+            "Tutaj i na serwerze są commity, których druga strona nie ma. Połącz je w terminalu: „git pull --no-rebase” robi merge, a „git pull --rebase” ustawia twoje po tamtych",
+        ),
+    ),
+    ("The pull didn't go through", Said("Pobieranie się nie udało")),
+    (
+        "{n} commits are pulled",
+        Counted(&[
+            (One, "Pobrano {n} commit"),
+            (Few, "Pobrano {n} commity"),
+            (Many, "Pobrano {n} commitów"),
+            (Other, "Pobrano {n} commitów"),
+        ]),
+    ),
+    ("“{branch}” is pushed", Said("Wypchnięto „{branch}”")),
+    (
+        "The server has commits that aren't here. Pull them first, in “Branches…”, and then push again",
+        Said("Na serwerze są commity, których tu nie ma. Najpierw pobierz je w „Gałęzie…”, a potem wypchnij ponownie"),
+    ),
+    ("The push didn't go through", Said("Wypychanie się nie udało")),
+    (
+        "Only the ends of lines are different: spaces, or line breaks",
+        Said("Różnią się tylko końce wierszy: spacje lub znaki końca wiersza"),
+    ),
+    (
+        "It isn't a text that Git can read line by line",
+        Said("To nie jest tekst, który Git może czytać wiersz po wierszu"),
+    ),
+    (
+        "All that is in it comes from one side or the other",
+        Said("Wszystko w nim pochodzi z jednej albo z drugiej strony"),
+    ),
+    ("No line in it is different", Said("Żaden wiersz się nie różni")),
+    ("It is empty", Said("Jest pusty")),
+    ("“{path}” before and after", Said("„{path}” przed i po")),
+    ("It gave no reason", Said("Nie podał przyczyny")),
+    (
+        "Git isn't on this PC. Get it from git-scm.com",
+        Said("Na tym komputerze nie ma Gita. Pobierz go z git-scm.com"),
+    ),
+    (
+        "Git doesn't trust this folder, as it belongs to another account. If you do, run: {command}",
+        Said("Git nie ufa temu folderowi, bo należy do innego konta. Jeśli ty mu ufasz, uruchom: {command}"),
+    ),
+    (
+        "This is in no Git repository",
+        Said("To nie jest w żadnym repozytorium Git"),
+    ),
+    (
+        "Another Git is at work in this repository. Try again when it is done. If there is none, delete “{path}”",
+        Said(
+            "W tym repozytorium działa teraz inny Git. Spróbuj ponownie, gdy skończy. Jeśli żadnego nie ma, usuń „{path}”",
+        ),
+    ),
+    (
+        "Git doesn't know your name and address yet. Tell it in a terminal: {name}, and then {address}",
+        Said(
+            "Git nie zna jeszcze twojego imienia i nazwiska ani adresu. Podaj mu je w terminalu: {name}, a potem {address}",
+        ),
+    ),
+    (
+        "This Git is too old. Get a new one from git-scm.com",
+        Said("Ten Git jest za stary. Pobierz nowy z git-scm.com"),
+    ),
+    ("Git ended with the code {code}", Said("Git zakończył się kodem {code}")),
+    ("conflict", Said("konflikt")),
+    ("In conflict: {kind}", Said("Konflikt: {kind}")),
+    ("new", Said("nowy")),
+    ("No commit has it yet", Said("Nie ma go jeszcze w żadnym commicie")),
+    (
+        "Staged in part. The rest has changed since",
+        Said("Częściowo w poczekalni. Reszta zmieniła się później"),
+    ),
+    ("Changed since the last commit", Said("Zmieniony od ostatniego commitu")),
+    ("changed", Said("zmieniony")),
+    ("renamed", Said("nowa nazwa")),
+    (
+        "Staged. It was called “{name}”",
+        Said("W poczekalni. Wcześniejsza nazwa: „{name}”"),
+    ),
+    ("staged", Said("w poczekalni")),
+    ("Goes into the next commit", Said("Trafi do następnego commitu")),
+    ("No branch is checked out", Said("Żadna gałąź nie jest aktywna")),
+    ("There is no commit yet", Said("Nie ma jeszcze żadnego commitu")),
+    (
+        "This folder is new: no commit has it yet",
+        Said("Ten folder jest nowy: nie ma go jeszcze w żadnym commicie"),
+    ),
+    (
+        "{n} commits to push",
+        Counted(&[
+            (One, "{n} commit do wypchnięcia"),
+            (Few, "{n} commity do wypchnięcia"),
+            (Many, "{n} commitów do wypchnięcia"),
+            (Other, "{n} commitów do wypchnięcia"),
+        ]),
+    ),
+    (
+        "{n} commits to pull",
+        Counted(&[
+            (One, "{n} commit do pobrania"),
+            (Few, "{n} commity do pobrania"),
+            (Many, "{n} commitów do pobrania"),
+            (Other, "{n} commitów do pobrania"),
+        ]),
+    ),
+    (
+        "As “{branch}” was at the last fetch",
+        Said("Tak jak „{branch}” przy ostatnim fetchu"),
+    ),
+    (
+        "This branch follows none on a server",
+        Said("Ta gałąź nie śledzi żadnej na serwerze"),
+    ),
+    (
+        "This line isn't in a commit yet",
+        Said("Tego wiersza nie ma jeszcze w żadnym commicie"),
+    ),
+    ("It was empty before that", Said("Wcześniej był pusty")),
+    (
+        "Who wrote “{name}” before {commit}",
+        Said("Kto napisał „{name}” przed {commit}"),
+    ),
+    ("Who wrote “{name}”", Said("Kto napisał „{name}”")),
+    ("Line", Said("Wiersz")),
+    ("Text", Said("Tekst")),
+    ("Show the commit", Said("Pokaż commit")),
+    (
+        "Show the file before this commit",
+        Said("Pokaż plik sprzed tego commita"),
+    ),
+    ("Copy the commit's ID", Said("Kopiuj ID commita")),
+    ("Show the lines before", Said("Pokaż wcześniejsze wiersze")),
+    ("Show the lines after", Said("Pokaż dalsze wiersze")),
+    ("Back", Said("Wstecz")),
+    ("Not in a commit yet", Said("Jeszcze bez commitu")),
+    ("{title}, by {who} on {date}", Said("{title}, {who}, {date}")),
+    ("History of “{name}”", Said("Historia „{name}”")),
+    ("Switch to it", Said("Przełącz na nią")),
+    ("Delete", Said("Usuń")),
+    ("Branches", Said("Gałęzie")),
+    ("Fetch", Said("Fetch")),
+    ("Pull", Said("Pobierz")),
+    ("Push", Said("Wypchnij")),
+    ("New branch…", Said("Nowa gałąź…")),
+    ("the commit that is checked out", Said("bieżący commit")),
+    ("New branch", Said("Nowa gałąź")),
+    ("Name", Said("Nazwa")),
+    ("Begins at", Said("Zaczyna się od")),
+    ("Make it and switch to it", Said("Utwórz ją i przełącz się na nią")),
+    (
+        "There is no commit yet. The first one begins the branch “{branch}”",
+        Said("Nie ma jeszcze żadnego commitu. Pierwszy rozpocznie gałąź „{branch}”"),
+    ),
+    (
+        "No branch is checked out: the folder has the files of commit {commit}. Switch to a branch, or make one that begins there",
+        Said(
+            "Żadna gałąź nie jest aktywna: w folderze są pliki z commitu {commit}. Przełącz się na gałąź albo utwórz taką, która się tam zaczyna",
+        ),
+    ),
+    ("Branch", Said("Gałąź")),
+    ("State", Said("Stan")),
+    ("On the server", Said("Na serwerze")),
+    ("Last commit", Said("Ostatni commit")),
+    ("By", Said("Autor")),
+    ("When", Said("Kiedy")),
+    ("On this PC", Said("Na tym komputerze")),
+    ("Only on the server", Said("Tylko na serwerze")),
+    ("current", Said("bieżąca")),
+    ("merged", Said("scalona")),
+    ("not there", Said("nie ma jej tam")),
+    ("not there any more", Said("już jej tam nie ma")),
+    (
+        "{ahead} to push, {behind} to pull",
+        Said("{ahead} do wypchnięcia, {behind} do pobrania"),
+    ),
+    ("{n} to push", Said("{n} do wypchnięcia")),
+    ("{n} to pull", Said("{n} do pobrania")),
+    ("the same", Said("bez różnic")),
+    (
+        "It is as it was in the last commit",
+        Said("Jest taki jak w ostatnim commicie"),
+    ),
+    (
+        "Git ignores it, so no commit has it",
+        Said("Git go ignoruje, więc nie ma go w żadnym commicie"),
+    ),
+    ("All since the last commit", Said("Wszystko od ostatniego commitu")),
+    ("What is staged", Said("To, co jest w poczekalni")),
+    ("What isn't staged", Said("To, czego nie ma w poczekalni")),
+    ("Changes in {n} files", Said("Zmiany w {n} plikach")),
+    ("Changes in “{name}”", Said("Zmiany w „{name}”")),
+    ("File", Said("Plik")),
+    ("Change", Said("Zmiana")),
+    ("Show its history", Said("Pokaż jego historię")),
+    ("It was called “{path}” before", Said("Wcześniej nazywał się „{path}”")),
+    ("Show", Said("Pokaż")),
+    ("staged in part", Said("częściowo w poczekalni")),
+    ("unchanged", Said("bez zmian")),
+    ("ignored", Said("ignorowany")),
+    (
+        "Nothing has changed here since the last commit",
+        Said("Nic się tu nie zmieniło od ostatniego commitu"),
+    ),
+    (
+        "Open a file to see what is different in it",
+        Said("Otwórz plik, aby zobaczyć, co się w nim zmieniło"),
+    ),
+    (
+        "{path} ({n} files)",
+        Counted(&[
+            (One, "{path} ({n} plik)"),
+            (Few, "{path} ({n} pliki)"),
+            (Many, "{path} ({n} plików)"),
+            (Other, "{path} ({n} plików)"),
+        ]),
+    ),
+    ("Put it away", Said("Odłóż na bok")),
+    ("Change the last commit", Said("Zmień ostatni commit")),
+    (
+        "Commit {n} files",
+        Counted(&[
+            (One, "Zatwierdź {n} plik"),
+            (Few, "Zatwierdź {n} pliki"),
+            (Many, "Zatwierdź {n} plików"),
+            (Other, "Zatwierdź {n} plików"),
+        ]),
+    ),
+    ("Commit to “{branch}”", Said("Zatwierdź zmiany w „{branch}”")),
+    ("Commit", Said("Commit")),
+    ("Ask {agent} what to write", Said("Zapytaj {agent}, co napisać")),
+    ("Back to what was there", Said("Przywróć to, co tu było")),
+    ("Go on with the {work}", Said("Kontynuuj {work}")),
+    ("Commit and push", Said("Zatwierdź i wypchnij")),
+    (
+        "No branch is checked out, so none will have this commit. Make one in “Branches…” first",
+        Said("Żadna gałąź nie jest aktywna, więc żadna nie będzie miała tego commitu. Najpierw utwórz ją w „Gałęzie…”"),
+    ),
+    (
+        "Tick a file in conflict once you have resolved it",
+        Said("Zaznacz plik w konflikcie, gdy już go rozwiążesz"),
+    ),
+    (
+        "{n} files are staged in part. Under “Staged” is what you staged of them, and under “Changed” all that is in them now",
+        Counted(&[
+            (
+                One,
+                "{n} plik jest częściowo w poczekalni. Pod „W poczekalni” jest to, co z niego dodano, a pod „Zmienione” wszystko, co w nim teraz jest",
+            ),
+            (
+                Few,
+                "{n} pliki są częściowo w poczekalni. Pod „W poczekalni” jest to, co z nich dodano, a pod „Zmienione” wszystko, co w nich teraz jest",
+            ),
+            (
+                Many,
+                "{n} plików jest częściowo w poczekalni. Pod „W poczekalni” jest to, co z nich dodano, a pod „Zmienione” wszystko, co w nich teraz jest",
+            ),
+            (
+                Other,
+                "{n} plików jest częściowo w poczekalni. Pod „W poczekalni” jest to, co z nich dodano, a pod „Zmienione” wszystko, co w nich teraz jest",
+            ),
+        ]),
+    ),
+    (
+        "Left out, as they are repositories of their own: {names}",
+        Said("Pominięte, bo są osobnymi repozytoriami: {names}"),
+    ),
+    ("What it does, in a line", Said("Co robi, w jednym wierszu")),
+    ("More about it", Said("Więcej o nim")),
+    ("All of the repository", Said("Całe repozytorium")),
+    (
+        "{n} more changes are elsewhere in it",
+        Counted(&[
+            (One, "Gdzie indziej jest jeszcze {n} zmiana"),
+            (Few, "Gdzie indziej są jeszcze {n} zmiany"),
+            (Many, "Gdzie indziej jest jeszcze {n} zmian"),
+            (Other, "Gdzie indziej jest jeszcze {n} zmian"),
+        ]),
+    ),
+    (
+        "A server has it already, and others may have built on it",
+        Said("Jest już na serwerze i inni mogli już na nim budować"),
+    ),
+    (
+        "{agent} reads what goes into the commit",
+        Said("{agent} czyta, co trafi do commitu"),
+    ),
+    (
+        "{agent} has suggested nothing",
+        Said("{agent} nie ma żadnej propozycji"),
+    ),
+    (
+        "Write in a line what the commit does",
+        Said("Napisz w jednym wierszu, co robi commit"),
+    ),
+    (
+        "The repository has changed since, so there is no commit yet. Look at it again",
+        Said("Repozytorium zmieniło się w międzyczasie, więc commitu jeszcze nie ma. Przejrzyj je ponownie"),
+    ),
+    ("Git makes the commit", Said("Tworzenie commitu")),
+    (
+        "Git or one of its hooks refused the commit",
+        Said("Git lub jeden z jego hooków odrzucił commit"),
+    ),
+    ("The last commit is changed", Said("Ostatni commit jest zmieniony")),
+    ("“{title}” is committed", Said("Utworzono commit „{title}”")),
+    (
+        "Resolve what is in conflict, and tick it. What is staged has to stay ticked, too",
+        Said("Rozwiąż to, co jest w konflikcie, i zaznacz. To, co jest w poczekalni, też musi pozostać zaznaczone"),
+    ),
+    ("Git didn't go on", Said("Git nie poszedł dalej")),
+    ("The {work} is done", Said("Zakończono {work}")),
+    (
+        "It went on, and has stopped again",
+        Said("Poszło dalej i znowu się zatrzymało"),
+    ),
+    (
+        "“{name}” still has the marks of a conflict in it. Resolve that first",
+        Said("W „{name}” są jeszcze znaczniki konfliktu. Najpierw go rozwiąż"),
+    ),
+    ("New lines", Said("Nowe wiersze")),
+    ("Old lines", Said("Stare wiersze")),
+    ("History of {n} items", Said("Historia {n} elementów")),
+    (
+        "These are the newest {n} commits. There are more",
+        Said("To {n} najnowszych commitów. Jest ich więcej"),
+    ),
+    ("Filter", Said("Filtruj")),
+    (
+        "Words, a name or the beginning of an ID",
+        Said("Słowa, nazwisko lub początek identyfikatora"),
+    ),
+    (
+        "{n} commits so far",
+        Counted(&[
+            (One, "Na razie {n} commit"),
+            (Few, "Na razie {n} commity"),
+            (Many, "Na razie {n} commitów"),
+            (Other, "Na razie {n} commitów"),
+        ]),
+    ),
+    ("Save it as it was then", Said("Zapisz ówczesną wersję")),
+    ("What has changed since", Said("Co się od tego czasu zmieniło")),
+    ("Copy its ID", Said("Kopiuj jego ID")),
+    ("ID", Said("ID")),
+    ("Its name then", Said("Ówczesna nazwa")),
+    ("Bring the file back", Said("Przywróć plik")),
+    ("Commit {name}", Said("Commit {name}")),
+    ("Committed by", Said("Zatwierdzone przez")),
+    ("Committed", Said("Zatwierdzono")),
+    ("Joins", Said("Łączy")),
+    ("Branches and tags", Said("Gałęzie i tagi")),
+    ("“{name}” since {commit}", Said("„{name}” od {commit}")),
+    ("“{name}” is saved", Said("Zapisano „{name}”")),
+    (
+        "Glint doesn't let a plugin write files of this type, as they can be programs",
+        Said("Glint nie pozwala wtyczce zapisywać plików tego typu, bo mogą być programami"),
+    ),
+    (
+        "There is a “{name}” again, so nothing was changed",
+        Said("Znowu jest „{name}”, więc nic nie zmieniono"),
+    ),
+    (
+        "“{name}” is back in its folder",
+        Said("„{name}” jest znowu w swoim folderze"),
+    ),
+    (
+        "Nothing can be put away before there is a commit",
+        Said("Dopóki nie ma commitu, nic nie można odłożyć"),
+    ),
+    ("Put changes away", Said("Odłóż zmiany na bok")),
+    ("What was put away before", Said("Co odłożono wcześniej")),
+    (
+        "Put {n} files away",
+        Counted(&[
+            (One, "Odłóż {n} plik na bok"),
+            (Few, "Odłóż {n} pliki na bok"),
+            (Many, "Odłóż {n} plików na bok"),
+            (Other, "Odłóż {n} plików na bok"),
+        ]),
+    ),
+    (
+        "“{name}” is as in the last commit now. “Put changes away…” can bring back what had changed",
+        Said(
+            "„{name}” jest teraz taki jak w ostatnim commicie. To, co się zmieniło, można przywrócić przez „Odłóż zmiany na bok…”",
+        ),
+    ),
+    (
+        "“{name}” is in conflict. Resolve that first",
+        Said("„{name}” jest w konflikcie. Najpierw go rozwiąż"),
+    ),
+    ("What is put away", Said("Co jest odłożone")),
+    ("Put away", Said("Odłożono")),
+    ("Take it back", Said("Przywróć")),
+    ("Drop", Said("Odrzuć")),
+    ("Nothing is put away", Said("Nic nie jest odłożone")),
+    ("Bring “{name}” back", Said("Przywróć „{name}”")),
+    ("After the commit", Said("Po commicie")),
+    (
+        "Choose files of one repository",
+        Said("Wybierz pliki z jednego repozytorium"),
+    ),
+    (
+        "Here is only what Git itself keeps, and no files to work on",
+        Said("Jest tu tylko to, co przechowuje sam Git, i żadnych plików do pracy"),
+    ),
+    (
+        "“{name}” is a repository of its own now, so nothing was put away",
+        Said("„{name}” jest teraz osobnym repozytorium, więc nic nie odłożono"),
+    ),
+    (
+        "“{name}” is put away, but Git couldn't change some of the files. A program may have them open",
+        Said("Odłożono „{name}”, ale Git nie mógł zmienić niektórych plików. Być może są otwarte w jakimś programie"),
+    ),
+    (
+        "“{name}” is put away, and the files are as in the last commit",
+        Said("Odłożono „{name}”, a pliki są takie jak w ostatnim commicie"),
+    ),
+    (
+        "“{name}” has changes now that no commit has. Commit them or put them away first",
+        Said("W „{name}” są teraz zmiany, których nie ma w żadnym commicie. Najpierw je zatwierdź albo odłóż"),
+    ),
+    (
+        "It doesn't fit in all places any more. “Commit…” shows what is in conflict now. The stash is still there",
+        Said("Nie wszędzie już pasuje. „Zatwierdź zmiany…” pokaże, co jest teraz w konflikcie. Stash nadal istnieje"),
+    ),
+    (
+        "“{name}” is back in the folder. The stash is there until you drop it",
+        Said("„{name}” jest znowu w folderze. Stash pozostanie, dopóki go nie odrzucisz"),
+    ),
+    ("The stash is still there", Said("Stash nadal istnieje")),
+    ("“{name}” is dropped", Said("Odrzucono „{name}”")),
+    ("“{name}” is there again", Said("„{name}” jest z powrotem")),
+    ("{path} (was {before})", Said("{path} (wcześniej {before})")),
+    ("{n} in conflict", Said("{n} w konflikcie")),
+    (
+        "{n} changed",
+        Counted(&[
+            (One, "{n} zmieniony"),
+            (Few, "{n} zmienione"),
+            (Many, "{n} zmienionych"),
+            (Other, "{n} zmienionych"),
+        ]),
+    ),
+    ("{n} staged", Said("{n} w poczekalni")),
+    (
+        "{n} new",
+        Counted(&[
+            (One, "{n} nowy"),
+            (Few, "{n} nowe"),
+            (Many, "{n} nowych"),
+            (Other, "{n} nowych"),
+        ]),
+    ),
+    ("{branch}, rebasing", Said("{branch}, trwa rebase")),
+    ("{branch}, merging", Said("{branch}, trwa merge")),
+    ("{branch}, cherry-picking", Said("{branch}, trwa cherry-pick")),
+    ("{branch}, reverting", Said("{branch}, trwa revert")),
+    ("{branch}, bisecting", Said("{branch}, trwa bisect")),
+    ("deleted", Said("usunięty")),
+    ("copied", Said("skopiowany")),
+    ("of another type", Said("innego typu")),
+    ("changed on both sides", Said("zmieniony po obu stronach")),
+    ("new on both sides", Said("nowy po obu stronach")),
+    ("deleted on both sides", Said("usunięty po obu stronach")),
+    ("deleted here, changed there", Said("usunięty tutaj, zmieniony tam")),
+    ("changed here, deleted there", Said("zmieniony tutaj, usunięty tam")),
+    ("new here", Said("nowy tutaj")),
+    ("new there", Said("nowy tam")),
+    ("In conflict", Said("W konflikcie")),
+    ("Staged", Said("W poczekalni")),
+    ("Changed", Said("Zmienione")),
+    ("New", Said("Nowe")),
+    (
+        "A rebase has stopped here. “Commit…” goes on with it once nothing is in conflict. To undo all of it, run “git rebase --abort” in a terminal",
+        Said(
+            "Rebase zatrzymał się tutaj. „Zatwierdź zmiany…” pójdzie dalej, gdy nie będzie już konfliktów. Aby wszystko cofnąć, uruchom w terminalu „git rebase --abort”",
+        ),
+    ),
+    (
+        "A merge is under way. “Commit…” ends it once nothing is in conflict. To undo it, run “git merge --abort” in a terminal",
+        Said(
+            "Trwa merge. „Zatwierdź zmiany…” zakończy go, gdy nie będzie już konfliktów. Aby go cofnąć, uruchom w terminalu „git merge --abort”",
+        ),
+    ),
+    (
+        "A cherry-pick is under way. “Commit…” goes on with it once nothing is in conflict. To undo it, run “git cherry-pick --abort” in a terminal",
+        Said(
+            "Trwa cherry-pick. „Zatwierdź zmiany…” pójdzie dalej, gdy nie będzie już konfliktów. Aby go cofnąć, uruchom w terminalu „git cherry-pick --abort”",
+        ),
+    ),
+    (
+        "A revert is under way. “Commit…” goes on with it once nothing is in conflict. To undo it, run “git revert --abort” in a terminal",
+        Said(
+            "Trwa revert. „Zatwierdź zmiany…” pójdzie dalej, gdy nie będzie już konfliktów. Aby go cofnąć, uruchom w terminalu „git revert --abort”",
+        ),
+    ),
+    (
+        "Git looks for the commit that broke something (bisect). To end that, run “git bisect reset” in a terminal",
+        Said("Git szuka commitu, który coś zepsuł (bisect). Aby to zakończyć, uruchom w terminalu „git bisect reset”"),
+    ),
+];

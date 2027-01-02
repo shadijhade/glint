@@ -1,0 +1,25 @@
+[package]
+name = "glint-git"
+description = "Git: a plugin of Glint's own makers whose code is this program, which shows what has changed in a repository, commits it, and finds who changed what"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+# The program that the plugin's `plugin.json` names as its code (`"native"`).
+[[bin]]
+name = "glint-git"
+path = "src/main.rs"
+
+[dependencies]
+glint-plugin = { path = "../../glint-plugin" }
+# The order of the files' names, as the person's region has it.
+glint-win = { path = "../../glint-win" }
+serde_json.workspace = true
+
+[dev-dependencies]
+glint-plugin = { path = "../../glint-plugin", features = ["test-support"] }
