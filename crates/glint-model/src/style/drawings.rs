@@ -5,7 +5,7 @@ use super::sticker::is_name;
 use crate::file_types::Icon;
 use crate::paths::KnownId;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::ops::Bound;
 use std::sync::Arc;
 
@@ -341,6 +341,12 @@ impl Drawings {
     /// Every one with its name, by the names.
     pub fn iter(&self) -> impl Iterator<Item = (&str, &Drawing)> {
         self.0.iter().map(|(name, drawing)| (&**name, drawing))
+    }
+
+    /// What can be asked for of them with [`Self::in_mode`]: each name once, also where there are only versions for one mode.
+    #[must_use]
+    pub fn names(&self) -> BTreeSet<&str> {
+        self.iter().map(|(name, _)| Self::of_both(name)).collect()
     }
 
     /// These with `drawing` called `name`, or without one called that. A name none can have, and one more than there may be,

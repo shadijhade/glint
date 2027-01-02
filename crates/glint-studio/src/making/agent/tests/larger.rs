@@ -142,7 +142,7 @@ fn a_sticker_says_how_it_moves_and_what_it_shows_one_after_another() {
 #[test]
 fn what_falls_and_what_a_kind_of_place_has_behind_its_head_is_shown() {
     let agent = begins();
-    for name in ["leaf", "stage", "idle"] {
+    for name in ["leaf", "stage", "hall-dark", "idle"] {
         agent.says(
             "draw",
             json!({ "name": name, "svg": LEAF, "step": "Drawn", "for": "later" }),
@@ -150,9 +150,11 @@ fn what_falls_and_what_a_kind_of_place_has_behind_its_head_is_shown() {
     }
     let said = agent.tries(&json!({
         "emitters": [{ "draw": "own:leaf", "amount": 20 }],
-        "moods": { "music": { "headDrawing": "own:stage" } },
+        "moods": { "music": { "headDrawing": "own:stage" }, "videos": { "headDrawing": "own:hall" } },
     }));
     assert!(said.starts_with("Changed: emitters, moods."), "{said}");
+    // One that is drawn for the dark alone is called by its name without that.
+    assert_eq!(agent.option("moods")["videos"]["headDrawing"], "own:hall");
     let said = agent.says("check_theme", json!({}));
     assert!(said.contains("nothing shows idle: use them"), "{said}");
 }

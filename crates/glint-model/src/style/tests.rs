@@ -771,6 +771,8 @@ fn a_drawing_can_have_a_version_for_the_light_and_another_for_the_dark() {
     assert_eq!(both("sun"), [Some(&night), Some(&plain)]);
     assert_eq!(both("star"), [None, Some(&day)]);
     assert_eq!(both("moon-dark"), [Some(&night), Some(&night)]);
+    let names: Vec<&str> = drawings.names().into_iter().collect();
+    assert_eq!(names, ["moon", "star", "sun", "sun-dark-side"]);
     // A version is of the part of a look that the drawing is of.
     for name in ["scene-dark", "folder-light", "file-code-dark", "moon-dark"] {
         assert_eq!(

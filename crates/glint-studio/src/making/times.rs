@@ -55,7 +55,7 @@ pub fn places_of(theme: &Theme) -> Vec<PlaceKind> {
 #[must_use]
 pub fn in_place(theme: &Theme, is_dark: bool, kind: PlaceKind) -> Theme {
     let Some(style) = read(theme) else { return theme.clone() };
-    let mut style = style.resolved_for(is_dark).in_place(kind).into_owned();
+    let mut style = style.resolved_for(is_dark).in_place(kind, is_dark).into_owned();
     style.moods = Style::default().moods;
     wearing(theme, &style)
 }

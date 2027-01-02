@@ -6,7 +6,6 @@ use crate::components::settings::widgets;
 use crate::kit::prelude::*;
 use crate::{art, state, t, theme};
 use glint_model::style::{Drawings, Ink, Motif};
-use std::collections::BTreeSet;
 
 /// The person chose this.
 pub(crate) struct Chosen(pub(crate) Motif);
@@ -264,10 +263,9 @@ impl Chooser {
     /// the dark is one of them.
     fn drawings(&self, t: &theme::Tokens, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let uses = Drawings::uses();
-        let drawings = &state::settings(cx).style.drawings;
-        let names: BTreeSet<SharedString> = drawings
-            .iter()
-            .map(|(name, _)| Drawings::of_both(name))
+        let names = state::settings(cx).style.drawings.names();
+        let names: Vec<SharedString> = names
+            .into_iter()
             .filter(|name| !uses.contains(name))
             .map(|name| SharedString::from(name.to_owned()))
             .collect();

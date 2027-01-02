@@ -7,7 +7,7 @@ use crate::testing::has_id;
 use crate::theme::Tried;
 use glint_model::style::craft::blocks::{Block, BlockKind, Chain, Start};
 use glint_model::style::craft::{day, specks};
-use glint_model::style::{BackdropFx, BackdropPreset, BackdropSource, PlaceKind, Source, Style};
+use glint_model::style::{BackdropFx, BackdropPreset, BackdropSource, Drawing, PlaceKind, Source, Style};
 use glint_model::wallpaper::Percent;
 use gpui_kit::{Modifiers, MouseButton, Pixels, Point, ScrollDelta, ScrollEvent};
 
@@ -302,6 +302,20 @@ fn a_look_is_another_in_a_kind_of_place_that_is_chosen_on_a_page(cx: &mut TestAp
             .and_then(|mood| mood.emitters)
             .is_some_and(|specks| specks.is_empty())
     );
+    // A drawing that is made for each mode apart can be behind the header, by the one name that it has for both.
+    change(&mut w, |style| {
+        let lamp = r#"<svg viewBox="0 0 4 4"><circle cx="2" cy="2" r="1"/></svg>"#;
+        let lamp = Drawing::read(lamp).expect("a drawing");
+        for name in ["lamp-dark", "lamp-light"] {
+            style.drawings = style.drawings.with(name, Some(lamp.clone()));
+        }
+    });
+    click(&mut w, &code, ("place-drawing", 1_usize));
+    let lamp = testing::by_id(&mut w.visual, ("place-drawing", 1_usize));
+    assert_eq!(lamp.label(), Some("lamp"));
+    assert!(!has_id(&mut w.visual, ("place-drawing", 2_usize)));
+    let behind = mood(&mut w).and_then(|mood| mood.head_drawing);
+    assert_eq!(behind.as_deref(), Some("lamp"));
     // Its accent is the look's again, and then nothing is said for such places.
     button(&mut w, &code, "place-forget");
     assert_eq!(accent(&mut w), everywhere);

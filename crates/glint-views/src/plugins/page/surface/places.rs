@@ -309,12 +309,11 @@ impl Places {
             put,
             cx,
         ));
-        // The drawings of the look, but for those that are another's side for one mode.
-        let drawings = &state::settings(cx).style.drawings;
-        let is_side = |name: &str| name.ends_with("-dark") || name.ends_with("-light");
-        let names = drawings.iter().filter(|(name, _)| !is_side(name));
+        // One that is drawn for a mode alone is there too, by the name that it has for both.
+        let names = state::settings(cx).style.drawings.names();
         let names: Vec<(Arc<str>, SharedString)> = names
-            .map(|(name, _)| (Arc::from(name), SharedString::from(name.to_owned())))
+            .into_iter()
+            .map(|name| (Arc::from(name), SharedString::from(name.to_owned())))
             .collect();
         if !names.is_empty() {
             let put = |mood: &mut MoodOverride, name| mood.head_drawing = name;

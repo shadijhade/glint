@@ -6,7 +6,7 @@
 use super::emitter::Emitters;
 use super::shader::BackdropFx;
 use super::sticker::{Motif, is_name};
-use super::{Drawings, Fill, GlowFrom, HeadCover, Scene, Style, Weather, choice};
+use super::{Drawing, Drawings, Fill, GlowFrom, HeadCover, Scene, Style, Weather, choice};
 use crate::english;
 use crate::store::lenient_deserialize;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
@@ -200,9 +200,10 @@ impl<'de> Deserialize<'de> for Moods {
 }
 
 impl Style {
-    /// This as it is in a place of `kind`: with what it says for such places in the place of what it says for all.
+    /// This as it is in a place of `kind`, in the `dark` or in the light: with what it says for such places in the place
+    /// of what it says for all.
     #[must_use]
-    pub fn in_place(&self, kind: PlaceKind) -> Cow<'_, Self> {
+    pub fn in_place(&self, kind: PlaceKind, dark: bool) -> Cow<'_, Self> {
         let Some(mood) = self.moods.of(kind) else {
             return Cow::Borrowed(self);
         };
@@ -226,8 +227,10 @@ impl Style {
         if let Some(backdrop) = &mood.backdrop_fx {
             style.backdrop = Some(backdrop.clone());
         }
-        if let Some(name) = &mood.head_drawing {
-            style.drawings = style.drawings.as_head(name);
+        // Where there is none for this mode, the head is all that it is everywhere else, its cover too.
+        let drawing = mood.head_drawing.as_ref();
+        if let Some(drawing) = drawing.and_then(|name| style.drawings.in_mode(name, dark)) {
+            style.drawings = style.drawings.with_head(drawing.clone());
             style.head.cover = HeadCover::Scene;
         }
         Cow::Owned(style)
@@ -235,25 +238,18 @@ impl Style {
 }
 
 impl Drawings {
-    /// These with the one called `name` in the place of the one behind the head, with its versions for one mode. Where
-    /// there are only those, a mode that has none keeps the head it has. They are as they were where there is none at all.
+    /// These with `drawing` behind the head in both modes, whatever is there in one of them.
     #[must_use]
-    fn as_head(&self, name: &str) -> Self {
-        let for_both = self.get(name).is_some();
-        ["", "-dark", "-light"].iter().fold(self.clone(), |all, end| {
-            match self.get(&format!("{name}{end}")).cloned() {
-                None if !for_both => all,
-                // The one for both modes is also in the place of a version that the head has for one of them.
-                version => all.with(&format!("{}{end}", Self::HEAD), version),
-            }
-        })
+    fn with_head(&self, drawing: Drawing) -> Self {
+        let without = |all: Self, dark| all.with(Self::of_mode(Self::HEAD, dark), None);
+        let others = [true, false].into_iter().fold(self.clone(), without);
+        others.with(Self::HEAD, Some(drawing))
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::style::Drawing;
     use serde_json::json;
 
     fn style(said: Value) -> Style {
@@ -309,8 +305,8 @@ mod tests {
         theme.drawings = theme.drawings.with("head", Some(drawing("#111111")));
         theme.drawings = theme.drawings.with("head-music", Some(drawing("#222222")));
         theme.drawings = theme.drawings.with("head-music-dark", Some(drawing("#333333")));
-        assert!(matches!(theme.in_place(PlaceKind::Documents), Cow::Borrowed(_)));
-        let music = theme.in_place(PlaceKind::Music);
+        assert!(matches!(theme.in_place(PlaceKind::Documents, true), Cow::Borrowed(_)));
+        let music = theme.in_place(PlaceKind::Music, false);
         let accent = Fill::parse("#ff4d8d");
         assert_eq!((music.dark.accent, music.light.accent), (accent, accent));
         assert_eq!(music.glow.from, GlowFrom::Own);
@@ -321,9 +317,10 @@ mod tests {
         );
         assert_eq!((music.emitters.len(), music.backdrop.is_some()), (1, true));
         assert_eq!(music.head.cover, HeadCover::Scene);
-        assert_eq!(music.drawings.get("head"), Some(&drawing("#222222")));
-        assert_eq!(music.drawings.in_mode("head", true), Some(&drawing("#333333")));
+        assert_eq!(music.drawings.in_mode("head", false), Some(&drawing("#222222")));
         assert!(music.moods.is_empty(), "it is said once");
+        let music = theme.in_place(PlaceKind::Music, true);
+        assert_eq!(music.drawings.in_mode("head", true), Some(&drawing("#333333")));
         // A drawing that isn't there leaves the head as it is.
         let other = Moods::default().with(
             PlaceKind::Home,
@@ -333,7 +330,7 @@ mod tests {
             }),
         );
         theme.moods = other;
-        assert_eq!(theme.in_place(PlaceKind::Home).drawings, theme.drawings);
+        assert_eq!(theme.in_place(PlaceKind::Home, true).drawings, theme.drawings);
         assert!(theme.moods.with(PlaceKind::Home, None).is_empty());
     }
 
@@ -347,29 +344,32 @@ mod tests {
             (night, "#444444"),
             (day, "#555555"),
         ];
-        // What is behind the head among the music, in the dark and in the light, where the theme has `own` for it.
+        // What is behind the head among the music and how it is covered, in the dark and in the light, where the theme has
+        // `own` for it.
         let heads = |own: &[&str]| {
             let kept = all
                 .iter()
                 .filter(|(name, _)| name.starts_with("head") || own.contains(name));
             let theme = Style {
                 drawings: kept.map(|(name, color)| ((*name).into(), drawing(color))).collect(),
-                ..style(json!({"moods": {"music": {"headDrawing": "own:h-music"}}}))
+                ..style(json!({"headCover": "wash", "moods": {"music": {"headDrawing": "own:h-music"}}}))
             };
-            let music = theme.in_place(PlaceKind::Music);
             [true, false].map(|dark| {
+                let music = theme.in_place(PlaceKind::Music, dark);
                 let shown = music.drawings.in_mode("head", dark);
                 let of_shown = all.iter().find(|(_, color)| shown == Some(&drawing(color)));
-                of_shown.map(|(name, _)| *name)
+                (of_shown.map(|(name, _)| *name), music.head.cover)
             })
         };
-        assert_eq!(heads(&[night, day]), [Some(night), Some(day)]);
-        // Only one of the modes has another head there: the other keeps the one of everywhere.
-        assert_eq!(heads(&[night]), [Some(night), Some("head")]);
-        assert_eq!(heads(&[day]), [Some("head-dark"), Some(day)]);
+        let other = |name| (Some(name), HeadCover::Scene);
+        let usual = |name| (Some(name), HeadCover::Wash);
+        assert_eq!(heads(&[night, day]), [other(night), other(day)]);
+        // Only one of the modes has another head there: the other keeps the one of everywhere, as that is covered.
+        assert_eq!(heads(&[night]), [other(night), usual("head")]);
+        assert_eq!(heads(&[day]), [usual("head-dark"), other(day)]);
         // One for both is there in the dark too, where the head has a version of its own everywhere else.
-        assert_eq!(heads(&["h-music"]), [Some("h-music"), Some("h-music")]);
-        assert_eq!(heads(&["h-music", day]), [Some("h-music"), Some(day)]);
-        assert_eq!(heads(&[]), [Some("head-dark"), Some("head")]);
+        assert_eq!(heads(&["h-music"]), [other("h-music"), other("h-music")]);
+        assert_eq!(heads(&["h-music", day]), [other("h-music"), other(day)]);
+        assert_eq!(heads(&[]), [usual("head-dark"), usual("head")]);
     }
 }

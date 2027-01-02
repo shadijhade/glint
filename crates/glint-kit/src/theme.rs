@@ -601,7 +601,7 @@ fn worn(style: &Style, dark: bool, minute: Option<u16>, place: Option<PlaceKind>
         (None, _) => of_mode,
     };
     let mut worn = match place {
-        Some(kind) => of_time.in_place(kind).into_owned(),
+        Some(kind) => of_time.in_place(kind, dark).into_owned(),
         None => of_time.into_owned(),
     };
     // What is stuck on the window in the other mode alone isn't there in this one.
