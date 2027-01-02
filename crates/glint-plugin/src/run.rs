@@ -5,6 +5,7 @@
 //! It is what the engine of a script does, and Glint's plugins were scripts before they were programs: their pages still
 //! reckon with exactly that. Nothing here knows of Glint: [`super::talk`] does.
 
+use super::fault::{Done, Fault};
 use glint_num::{nearest_f64, saturating_i64, saturating_u64};
 use glint_win::time::{local_time, utc_time};
 use std::any::Any;
@@ -194,9 +195,66 @@ pub fn now() -> f64 {
     })
 }
 
+/// What is always the same on a thread though its clock goes on: in a comparison, and in what is done for a test.
+#[derive(Clone, Copy)]
+pub(crate) struct Fixed {
+    date: Option<f64>,
+    /// Whether the clock stands still of the thread that this one works for.
+    is_still: bool,
+}
+
+thread_local! {
+    static FIXED: Cell<Fixed> = const {
+        Cell::new(Fixed {
+            date: None,
+            is_still: false,
+        })
+    };
+}
+
+/// What is to be fixed on another thread that works for this one.
+pub(crate) fn fixed() -> Fixed {
+    let is_still = stands_still();
+    Fixed {
+        date: if is_still { Some(date()) } else { FIXED.get().date },
+        is_still,
+    }
+}
+
+/// Has the same be fixed here as on the thread that this one works for. Gives what was before.
+pub(crate) fn fix(fixed: Fixed) -> Fixed {
+    FIXED.replace(fixed)
+}
+
+/// From now on it is always this [`date`], while the clock goes on, and what nobody can foresee is always the same. Two programs
+/// that are compared write the same then.
+#[cfg(feature = "test-support")]
+pub fn is_always(date: f64) {
+    FIXED.set(Fixed {
+        date: Some(date),
+        ..FIXED.get()
+    });
+}
+
+/// Bytes that nobody can foresee. In a test and in a comparison they are always the same.
+///
+/// # Errors
+///
+/// When Windows has none.
+pub fn unforeseen<const COUNT: usize>() -> Done<[u8; COUNT]> {
+    if stands_still() || FIXED.get().date.is_some() {
+        return Ok([b'A'; COUNT]);
+    }
+    let bytes = glint_win::security::cryptography::random();
+    bytes.map_err(|error| Fault::broken(error.to_string()))
+}
+
 /// Milliseconds since 1970, as the person's clock has them. It is for when something was.
 #[must_use]
 pub fn date() -> f64 {
+    if let Some(date) = FIXED.get().date {
+        return date;
+    }
     RUNS.with(|runs| match &*runs.clock.borrow() {
         Clock::Real { .. } => SystemTime::now()
             .duration_since(UNIX_EPOCH)
@@ -222,7 +280,7 @@ pub fn local() -> Option<(usize, u16, u16)> {
 
 /// Whether the clock is one that stands still, as [tests](stand_still) have it.
 pub(crate) fn stands_still() -> bool {
-    RUNS.with(|runs| matches!(&*runs.clock.borrow(), Clock::Told { .. }))
+    FIXED.get().is_still || RUNS.with(|runs| matches!(&*runs.clock.borrow(), Clock::Told { .. }))
 }
 
 /// From now on the clock of this thread is one that stands still until [`pass`] moves it, at `date` milliseconds since

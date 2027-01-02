@@ -39,8 +39,13 @@ fn tidy(value: &Json, names: &mut BTreeMap<String, usize>) -> Json {
             let mut keys: Vec<&String> = pairs.keys().collect();
             keys.sort();
             let kept = keys.into_iter().filter(|key| {
-                let value = &pairs[*key];
-                !(*key == "off" && *value == json!(false) || *key == "without" && *value == json!([]))
+                let nothing = match key.as_str() {
+                    "off" => json!(false),
+                    "without" => json!([]),
+                    "alt" => json!(""),
+                    _ => return true,
+                };
+                pairs[*key] != nothing
             });
             let mut tidied = Map::new();
             for key in kept {
@@ -185,12 +190,14 @@ pub fn compares(window: &Window, page: &Page, call: u64, step: &Json) -> Option<
         .or_else(|| difference(&json!(page.notices()), &step["notices"], "the notices"))
 }
 
-/// Whether a button only closes the page, which Glint does by itself.
-fn closes(window: &Window, page: &Page, label: &str) -> bool {
+/// What a button does with the page, which Glint does by itself: whether that is all that it does, and whether the page closes
+/// once the plugin has done its part.
+fn closes(window: &Window, page: &Page, label: &str) -> (bool, bool) {
     let buttons = window.glint.buttons(page.number);
-    buttons
-        .iter()
-        .any(|button| button["label"] == label && button["press"].is_null())
+    let button = buttons.iter().find(|button| button["label"] == label);
+    button.map_or((false, false), |button| {
+        (button["press"].is_null(), button["closes"] == true)
+    })
 }
 
 /// A text as Glint shows it where there is room for so many signs: with a sign in the place of what is left out.
@@ -268,6 +275,8 @@ impl Walk {
             };
             file.modified = about["modified"].as_u64();
             file.is_online = about["isOnline"] == true;
+            let side = |key: &str| about[key].as_u64().and_then(|side| u32::try_from(side).ok());
+            file.size = side("width").zip(side("height"));
             window.around.files.borrow_mut().add(path.trim_end_matches('\\'), file);
         }
         Self {
@@ -291,6 +300,7 @@ impl Walk {
         if is_first && let Some(page) = self.page.take() {
             page.close();
         }
+        let mut ends = false;
         let call = match text(0) {
             "columns" => return self.columns(text(1), &step["came"]),
             "marks" => return self.marks(text(1), text(2), &step["came"]),
@@ -299,9 +309,13 @@ impl Walk {
             "place" => self.shows(self.window.begin_place(text(1))),
             what => {
                 let page = self.page.as_ref().expect("a page is open");
-                if what == "press" && closes(&self.window, page, text(1)) {
-                    page.close();
-                    return None;
+                if what == "press" {
+                    let is_all;
+                    (is_all, ends) = closes(&self.window, page, text(1));
+                    if is_all {
+                        page.close();
+                        return None;
+                    }
                 }
                 match what {
                     "tab" => page.goes_to(text(1)),
@@ -312,6 +326,10 @@ impl Walk {
                 }
             }
         };
+        let is_done = matches!(self.window.glint.answered.borrow().get(&call), Some(Ok(_)));
+        if let Some(page) = self.page.as_ref().filter(|_| ends && is_done) {
+            page.close();
+        }
         self.differs(call, step, is_first)
     }
 

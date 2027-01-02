@@ -11,7 +11,7 @@ pub mod words;
 
 pub use agents::{Agents, At, STOPPED, Uses, Wished};
 pub use around::{Answers as Talks, Asked, Others, Played, Programs, Replied, Started};
-pub use files::{Draws, File, Files, Pixels};
+pub use files::{Draws, Encodes, File, Files, Pixels};
 pub use window::{Around, List, Looks, Page, Plain, Window, keeps};
 
 use super::fault::Fault;
