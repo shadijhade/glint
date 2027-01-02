@@ -1,0 +1,26 @@
+[package]
+name = "glint-twins"
+description = "Twins: a plugin of Glint's own makers whose code is this program, which finds files that are there twice and pictures that look alike, and compares two folders"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+# The program that the plugin's `plugin.json` names as its code (`"native"`).
+[[bin]]
+name = "glint-twins"
+path = "src/main.rs"
+
+[dependencies]
+glint-num = { path = "../../glint-num" }
+glint-plugin = { path = "../../glint-plugin" }
+# The order of names.
+glint-win = { path = "../../glint-win" }
+serde_json.workspace = true
+
+[dev-dependencies]
+glint-plugin = { path = "../../glint-plugin", features = ["test-support"] }
