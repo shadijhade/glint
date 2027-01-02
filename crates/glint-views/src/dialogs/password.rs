@@ -572,6 +572,7 @@ mod tests {
             Language::Ru,
             Language::Pl,
             Language::He,
+            Language::Uk,
         ] {
             // The count's sentence is the one the catalogs word already.
             let counted = speaking(language, || compress_title(&Subject::Many(3)));

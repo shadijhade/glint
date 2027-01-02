@@ -703,6 +703,17 @@ fn units_are_in_russian_letters_in_russian() {
     });
 }
 
+/// Ukrainian uses its own unit abbreviations beside the translated interface too.
+#[test]
+fn units_are_in_ukrainian_letters_in_ukrainian() {
+    crate::i18n::speaking(Language::Uk, || {
+        let sizes = [512, 1536, 12 << 20, 3 << 30, 5 << 40, 7 << 50].map(format_size);
+        assert_eq!(sizes, ["512 Б", "1.5 КБ", "12 МБ", "3.0 ГБ", "5.0 ТБ", "7.0 ПБ"]);
+        assert_eq!([72., 1234.].map(format_duration), ["72 мс", "1.23 с"]);
+        assert_eq!(format_frame_rate(60_000), "60 кадр/с");
+    });
+}
+
 #[test]
 fn a_frame_rate_has_the_decimals_it_needs() {
     let rates = [23_976, 24_000, 29_970, 59_940, 119_880, 500, 1_000_000].map(format_frame_rate);

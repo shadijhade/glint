@@ -222,7 +222,7 @@
     "words": {
       "type": "object",
       "description": "The texts of this file in other languages: { \"de\": { \"Merge\": \"Zusammenfügen\" } }.",
-      "propertyNames": { "enum": ["ar", "de", "en", "es", "he", "pl", "pt", "pt-BR", "ru", "tr", "vi", "zh-CN"] },
+      "propertyNames": { "enum": ["ar", "de", "en", "es", "he", "pl", "pt", "pt-BR", "ru", "tr", "uk", "vi", "zh-CN"] },
       "additionalProperties": { "type": "object", "additionalProperties": { "type": "string", "minLength": 1, "maxLength": 200 } }
     }
   },

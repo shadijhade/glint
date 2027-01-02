@@ -1609,7 +1609,7 @@ mod tests {
         // Which has all the others too.
         let _pretended = glint_core::portable::testing::as_portable(r"E:\Glint");
         assert!(has_row(KEEP_PASSWORDS));
-        for language in [Language::De, Language::ZhHans, Language::Ar, Language::Ru] {
+        for language in [Language::De, Language::ZhHans, Language::Ar, Language::Ru, Language::Uk] {
             speaking(language, || {
                 for entry in SEARCH {
                     let shown = crate::i18n::translate(entry.label);

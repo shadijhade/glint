@@ -270,6 +270,7 @@ mod tests {
             Language::PtBr,
             Language::He,
             Language::Vi,
+            Language::Uk,
             Language::Pseudo,
         ] {
             for separator in [Separator::Comma, Separator::Dot, Separator::Sentence, Separator::Slash] {
@@ -360,6 +361,7 @@ mod tests {
         assert_eq!(asked_or_windows(None, windows(&["pt-BR", "en-US"])), Language::PtBr);
         assert_eq!(asked_or_windows(None, windows(&["he-IL", "en-US"])), Language::He);
         assert_eq!(asked_or_windows(None, windows(&["vi-VN", "en-US"])), Language::Vi);
+        assert_eq!(asked_or_windows(None, windows(&["uk-UA", "en-US"])), Language::Uk);
         assert_eq!(asked_or_windows(None, windows(&[])), Language::En);
         assert_eq!(asked_or_windows(Some("en"), windows(&["zh-CN"])), Language::En);
         assert_eq!(asked_or_windows(Some(" zh-CN "), windows(&["en-US"])), Language::ZhHans);

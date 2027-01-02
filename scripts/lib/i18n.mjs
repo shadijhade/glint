@@ -482,6 +482,13 @@ export const COUNT_FORMS = {
             two: "the count is 2: {n} may be left out",
         },
     },
+    uk: {
+        rest: "0, 5 to 20, 25 to 30…",
+        forms: {
+            one: "the count is 21, 31, 101…: it ends in 1, but not in 11",
+            few: "the count is 2 to 4, 22 to 24…: it ends in 2, 3 or 4, but not in 12, 13 or 14",
+        },
+    },
 };
 const ANY_FORM = ["zero", "one", "two", "few", "many"];
 

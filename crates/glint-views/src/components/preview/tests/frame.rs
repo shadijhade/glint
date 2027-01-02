@@ -457,6 +457,7 @@ fn a_photos_details_are_translated_and_its_place_still_opens_the_map(cx: &mut Te
         Language::PtBr,
         Language::He,
         Language::Vi,
+        Language::Uk,
     ] {
         speaking(language, || {
             env.visual.update(|window, _| window.refresh());
