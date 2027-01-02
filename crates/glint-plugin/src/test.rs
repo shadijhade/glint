@@ -5,6 +5,7 @@ mod agents;
 mod around;
 mod files;
 mod held;
+pub mod walks;
 mod window;
 pub mod words;
 

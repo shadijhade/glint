@@ -339,6 +339,16 @@ impl Field {
         self
     }
 
+    /// Calls `change` with the number that the person has set, or with nothing when they have emptied the box.
+    #[must_use]
+    pub fn on_amount<F>(mut self, change: impl Fn(Option<f64>) -> F + 'static) -> Self
+    where
+        F: Future<Output = Done> + 'static,
+    {
+        self.change = Some(Rc::new(move |held: Json| Box::pin(change(held.as_f64()))));
+        self
+    }
+
     /// Calls `change` with whether the switch is on.
     #[must_use]
     pub fn on_switch<F>(mut self, change: impl Fn(bool) -> F + 'static) -> Self
@@ -585,16 +595,29 @@ impl<T: Clone + 'static> ListOf<T> {
         self.with_column(title.into(), Some(kind), value)
     }
 
-    fn with_column<C: Into<Cell>>(
-        mut self,
-        title: String,
-        kind: Option<&'static str>,
-        value: impl Fn(&T) -> C,
-    ) -> Self {
+    /// The same as [`Self::column`], but only when a row has something in it.
+    #[must_use]
+    pub fn column_if_any<C: Into<Cell>>(self, title: impl Into<String>, value: impl Fn(&T) -> C) -> Self {
+        let cells: Vec<Cell> = self.things.iter().map(|thing| value(thing).into()).collect();
+        // An empty text is nothing to see either.
+        let is_used = cells.iter().any(|cell| !cell.is_empty() && *cell != Cell::from(""));
+        if is_used {
+            self.with_cells(title.into(), None, cells)
+        } else {
+            self
+        }
+    }
+
+    fn with_column<C: Into<Cell>>(self, title: String, kind: Option<&'static str>, value: impl Fn(&T) -> C) -> Self {
+        let things = Rc::clone(&self.things);
+        self.with_cells(title, kind, things.iter().map(|thing| value(thing).into()))
+    }
+
+    fn with_cells(mut self, title: String, kind: Option<&'static str>, cells: impl IntoIterator<Item = Cell>) -> Self {
         if let Draws::Table { heads, rows, .. } = &mut self.list.draws {
             heads.push(Head { title, kind });
-            for (row, thing) in rows.iter_mut().zip(self.things.iter()) {
-                row.push(value(thing).into());
+            for (row, cell) in rows.iter_mut().zip(cells) {
+                row.push(cell);
             }
         }
         self

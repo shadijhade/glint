@@ -1,6 +1,7 @@
 //! Numbers and texts as JavaScript has them. The plugin was a script first, and what it made of a seed or a name is
 //! to stay what it was: a number is rounded, cut and written here as it was there.
 
+use super::format::ahead_at;
 use super::letters;
 use glint_num::{nearest_f64, saturating_i64};
 use serde_json::{Map, Value as Json};
@@ -308,6 +309,99 @@ fn whole_of(digits: &str, radix: u32) -> f64 {
     (0..left.min(2048)).fold(head, |size, _| size * 2.0)
 }
 
+/// `Date.parse(text)` of a day or a moment as ISO 8601 has it, in milliseconds since 1970: "2026-12-05T10:11:12.5+09:00". A
+/// day is one of Greenwich, and a time without a zone is one of this PC's.
+#[must_use]
+pub fn date(text: &str) -> Option<f64> {
+    let (day, time) = match text.split_once(['T', 't']) {
+        Some((day, time)) => (day, Some(time)),
+        None => (text, None),
+    };
+    let day = day_in(day)? * 86_400_000.0;
+    let Some(time) = time else { return Some(day) };
+    let (clock, ahead) = match time.find(['Z', 'z', '+', '-']) {
+        Some(at) => (time.get(..at)?, Some(zone_in(time.get(at..)?)?)),
+        None => (time, None),
+    };
+    let at = day + clock_in(clock)?;
+    Some(match ahead {
+        Some(ahead) => at - ahead,
+        // What a clock here says is by so much ahead of Greenwich as it is then.
+        None => at - ahead_at(at - ahead_at(at)),
+    })
+}
+
+/// So many digits, and nothing else, as a number.
+fn digits(text: &str, count: usize) -> Option<f64> {
+    let is_right = text.len() == count && text.bytes().all(|byte| byte.is_ascii_digit());
+    text.parse().ok().filter(|_| is_right)
+}
+
+/// The days from the first one of 1970 to "2026-12-05", "2026-12" or "2026". The 30th of February is one of March.
+fn day_in(text: &str) -> Option<f64> {
+    let mut parts = text.split('-');
+    let year = digits(parts.next()?, 4)?;
+    let month = parts.next().map_or(Some(1.0), |part| digits(part, 2))?;
+    let day = parts.next().map_or(Some(1.0), |part| digits(part, 2))?;
+    if parts.next().is_some() || !(1.0..=12.0).contains(&month) || !(1.0..=31.0).contains(&day) {
+        return None;
+    }
+    // Counted from March on, the leap day is the last of a year.
+    let (years, months) = if month > 2.0 {
+        (year, month - 3.0)
+    } else {
+        (year - 1.0, month + 9.0)
+    };
+    let leaps = (years / 4.0).floor() - (years / 100.0).floor() + (years / 400.0).floor();
+    Some(years * 365.0 + leaps + ((months * 153.0 + 2.0) / 5.0).floor() + day - 1.0 - 719_468.0)
+}
+
+/// The milliseconds of a day until "10:11:12.5" or "10:11".
+fn clock_in(text: &str) -> Option<f64> {
+    let (whole, part) = match text.split_once('.') {
+        Some((whole, part)) => (whole, Some(part)),
+        None => (text, None),
+    };
+    let mut parts = whole.split(':');
+    let hour = digits(parts.next()?, 2)?;
+    let minute = digits(parts.next()?, 2)?;
+    let second = parts.next().map(|part| digits(part, 2));
+    // Only a second has parts.
+    if parts.next().is_some() || (part.is_some() && second.is_none()) {
+        return None;
+    }
+    let second = second.unwrap_or(Some(0.0))?;
+    let part = match part {
+        Some(part) if !part.is_empty() && part.bytes().all(|byte| byte.is_ascii_digit()) => {
+            // All behind the third digit is less than there is room for.
+            format!("{part:0<3}").get(..3)?.parse().ok()?
+        }
+        Some(_) => return None,
+        None => 0.0,
+    };
+    let at = ((hour * 60.0 + minute) * 60.0 + second) * 1_000.0 + part;
+    // A day can end at 24:00.
+    (minute < 60.0 && second < 60.0 && at <= 86_400_000.0).then_some(at)
+}
+
+/// By how many milliseconds "Z", "+09:00" or "-0930" is ahead of Greenwich.
+fn zone_in(text: &str) -> Option<f64> {
+    if text.eq_ignore_ascii_case("z") {
+        return Some(0.0);
+    }
+    let (sign, rest) = if let Some(rest) = text.strip_prefix('-') {
+        (-1.0, rest)
+    } else {
+        (1.0, text.strip_prefix('+')?)
+    };
+    let (hours, minutes) = match rest.split_once(':') {
+        Some(both) => both,
+        None => rest.split_at_checked(2)?,
+    };
+    let (hours, minutes) = (digits(hours, 2)?, digits(minutes, 2)?);
+    (hours < 24.0 && minutes < 60.0).then_some(sign * (hours * 60.0 + minutes) * 60_000.0)
+}
+
 /// `text.length`: how long a text is as JavaScript counts, where a sign beyond the first 65,536 counts twice.
 #[must_use]
 pub fn length(text: &str) -> usize {
@@ -453,6 +547,53 @@ pub fn object<Key: Into<String>>(entries: impl IntoIterator<Item = (Key, Option<
 mod tests {
     use super::*;
     use serde_json::json;
+
+    #[test]
+    fn a_moment_is_read_as_a_script_reads_it() {
+        const FIFTH: f64 = 1_796_428_800_000.0;
+        let at = |hour: f64, minute: f64, second: f64| FIFTH + ((hour * 60.0 + minute) * 60.0 + second) * 1_000.0;
+        for (text, when) in [
+            ("2026-12-05", Some(FIFTH)),
+            ("2026-12", Some(at(-96.0, 0.0, 0.0))),
+            ("2026-12-05T10:11:12.000000Z", Some(at(10.0, 11.0, 12.0))),
+            ("2026-12-05T10:11:12.123456789Z", Some(at(10.0, 11.0, 12.123))),
+            ("2026-12-05T10:11:12.5+0900", Some(at(1.0, 11.0, 12.5))),
+            ("2026-12-05T10:11:12-09:30", Some(at(19.0, 41.0, 12.0))),
+            ("2026-12-05t10:11z", Some(at(10.0, 11.0, 0.0))),
+            ("2026-12-05T24:00:00Z", Some(at(24.0, 0.0, 0.0))),
+            ("1904-01-01T00:00:00.000000Z", Some(-2_082_844_800_000.0)),
+            // The 30th of February is one of March.
+            ("2026-02-30T00:00Z", date("2026-03-02")),
+            ("2000-02-29", Some(951_782_400_000.0)),
+        ] {
+            assert_eq!(date(text), when, "{text}");
+        }
+        for text in [
+            "",
+            "2026-13-05T10:11:12Z",
+            "2026-12-32",
+            "0000-00-00T00:00:00Z",
+            "2026-12-05T",
+            "2026-12-05T10",
+            "2026-12-05T1:2:3",
+            "2026-12-05T10:60:00Z",
+            "2026-12-05T10:11:60Z",
+            "2026-12-05T24:00:01Z",
+            "2026-12-05T10:11:12.Z",
+            "2026-12-05T10:11.5Z",
+            "2026-12-05T10:11:12 UTC",
+            "2026-12-05T10:11:12+09",
+            "2026-12-05T10:11:12+2500",
+            "2026-12-05T10:11:12+09:60",
+            "2026-12-05T10:11:12Zx",
+            "gestern",
+        ] {
+            assert_eq!(date(text), None, "{text}");
+        }
+        // Without a zone it is one of this PC's, whichever that is.
+        let here = date("2026-12-05T10:11:12").expect("a moment");
+        assert_eq!(here + ahead_at(here), at(10.0, 11.0, 12.0));
+    }
 
     #[test]
     fn a_number_can_have_only_so_many_digits() {

@@ -6,10 +6,11 @@ use crate::plugin;
 use glint_plugin::format::{self, Clock};
 use glint_plugin::js;
 use glint_plugin::serve::Times;
+use glint_plugin::test::walks::{self, Calls, bytes_of, difference};
 use glint_plugin::test::{At, File, Glint, Page, Played, Started, Window};
 use glint_plugin::unpack::{MOST, Wrapped, unpack};
 use glint_plugin::wire::Failure;
-use serde_json::{Map, Value as Json, json};
+use serde_json::{Value as Json, json};
 use std::cell::{Cell, RefCell};
 use std::collections::BTreeMap;
 use std::rc::Rc;
@@ -29,21 +30,6 @@ const PLAIN: [(&str, &str); 5] = [
     ("GIT_OPTIONAL_LOCKS", "0"),
 ];
 
-/// What the script has asked Git in a step and nobody has asked here yet, and what was asked here that it hasn't.
-#[derive(Default)]
-struct Calls {
-    left: Vec<Json>,
-    strange: Vec<String>,
-}
-
-/// A text, or bytes in base64.
-fn bytes_of(written: &Json) -> Vec<u8> {
-    match written["base64"].as_str() {
-        Some(packed) => js::from_base64(packed).expect("bytes in base64"),
-        None => written.as_str().unwrap_or_default().as_bytes().to_vec(),
-    }
-}
-
 fn answer_to(calls: &mut Calls, started: &Started) -> Played {
     let mut env = started.env.clone();
     for (key, value) in PLAIN {
@@ -51,51 +37,16 @@ fn answer_to(calls: &mut Calls, started: &Started) -> Played {
     }
     let input = (!started.input.is_empty()).then(|| String::from_utf8_lossy(&started.input));
     let asked = json!({ "folder": started.folder, "args": started.args, "env": env, "input": input });
-    let is_asked = |call: &Json| {
-        let has_input = call["input"].as_str().unwrap_or_default() == asked["input"].as_str().unwrap_or_default();
-        has_input && ["folder", "args", "env"].iter().all(|key| call[key] == asked[key])
-    };
-    let Some(at) = calls.left.iter().position(is_asked) else {
-        calls.strange.push(asked.to_string());
+    let Some(call) = calls.answer(&asked) else {
         return Played {
             code: 1,
             ..Played::default()
         };
     };
-    let call = calls.left.remove(at);
     Played {
         out: vec![bytes_of(&call["out"])],
         errors: bytes_of(&call["errors"]),
         code: call["code"].as_i64().unwrap_or(0),
-    }
-}
-
-/// What a page is, with numbers in the place of the names that only the plugin knows.
-fn tidied(value: &Json, names: &mut BTreeMap<String, usize>) -> Json {
-    const NAMED: [&str; 7] = ["press", "change", "changed", "drag", "pan", "zoom", "order"];
-    match value {
-        Json::Array(list) => list.iter().map(|one| tidied(one, names)).collect(),
-        Json::Object(pairs) => {
-            let mut keys: Vec<&String> = pairs.keys().collect();
-            keys.sort();
-            let kept = keys.into_iter().filter(|key| {
-                let value = &pairs[*key];
-                !(*key == "off" && *value == json!(false) || *key == "without" && *value == json!([]))
-            });
-            let mut tidy = Map::new();
-            for key in kept {
-                let one = match &pairs[key] {
-                    Json::String(name) if NAMED.contains(&&**key) => {
-                        let next = names.len();
-                        json!(format!("#{}", names.entry(name.clone()).or_insert(next)))
-                    }
-                    other => tidied(other, names),
-                };
-                tidy.insert(key.clone(), one);
-            }
-            Json::Object(tidy)
-        }
-        other => other.clone(),
     }
 }
 
@@ -112,21 +63,6 @@ fn dated(value: &Json) -> Json {
         Json::Array(list) => list.iter().map(dated).collect(),
         Json::Object(pairs) => pairs.iter().map(|(key, one)| (key.clone(), dated(one))).collect(),
         other => other.clone(),
-    }
-}
-
-/// Where two values differ, and how.
-fn difference(own: &Json, gold: &Json, at: &str) -> Option<String> {
-    match (own, gold) {
-        (Json::Array(one), Json::Array(other)) if one.len() == other.len() => {
-            let mut pairs = one.iter().zip(other).enumerate();
-            pairs.find_map(|(number, (one, other))| difference(one, other, &format!("{at}[{number}]")))
-        }
-        (Json::Object(one), Json::Object(other)) if one.keys().eq(other.keys()) => {
-            let mut pairs = one.iter().zip(other.values());
-            pairs.find_map(|((key, one), other)| difference(one, other, &format!("{at}.{key}")))
-        }
-        (one, other) => (one != other).then(|| format!("{at}: {one}\nand the script had {other}")),
     }
 }
 
@@ -205,12 +141,10 @@ impl Walk {
     /// Does one step of the walk, and says where that isn't as it was.
     fn goes(&mut self, step: &Json) -> Option<String> {
         self.changes(&step["files"]);
-        self.calls.borrow_mut().left = step["calls"].as_array().cloned().unwrap_or_default();
+        self.calls.replace(Calls::of(step));
         self.used.replace(step["used"].as_array().cloned().unwrap_or_default());
         let does = &step["does"];
         let text = |at: usize| does[at].as_str().unwrap_or_default();
-        let rows = |at: usize| -> Vec<usize> { serde_json::from_value(does[at].clone()).unwrap_or_default() };
-        let row = |at: usize| usize::try_from(does[at].as_u64().unwrap_or(0)).unwrap_or(0);
         let wrong = match text(0) {
             "elsewhere" => return None,
             "marks" => {
@@ -229,73 +163,22 @@ impl Walk {
                 self.page = Some(page);
                 self.compares(call, step)
             }
-            what => {
+            _ => {
                 let page = self.page.clone().expect("a page is open");
-                // The first table with which the person can do this.
-                let id = |can: &str| {
-                    let blocks = page.blocks();
-                    let table = blocks.iter().find(|block| !block["table"][can].is_null());
-                    let id = table.and_then(|block| block["id"].as_str());
-                    id.unwrap_or_default().to_owned()
-                };
-                let call = match what {
-                    "press" => page.starts(text(1)),
-                    "fill" => page.fills(text(1), does[2].clone()),
-                    "open" => page.list(&id("open")).opening(row(1)),
-                    "choose" => page.list(&id("menu")).choosing(text(1), row(2)),
-                    "tick" | "untick" => {
-                        let id = id("pick");
-                        let is_one = page.blocks().iter().any(|block| block["table"]["pick"] == "one");
-                        let (rows, ticked) = (rows(1), page.list(&id).ticked());
-                        let mut numbers: Vec<usize> = match (what, is_one) {
-                            ("tick", true) => rows.last().copied().into_iter().collect(),
-                            ("tick", false) => [rows, ticked].concat(),
-                            _ => ticked.into_iter().filter(|number| !rows.contains(number)).collect(),
-                        };
-                        numbers.sort_unstable();
-                        numbers.dedup();
-                        self.window.glint.tick(page.number, &id, &numbers)
-                    }
-                    other => panic!("nobody does this: {other}"),
-                };
+                let call = walks::goes(&self.window, &page, does);
                 self.compares(call, step)
             }
         };
-        let calls = self.calls.borrow();
-        let wrong = wrong.or_else(|| {
-            calls
-                .strange
-                .first()
-                .map(|asked| format!("the script hasn't asked Git {asked}"))
-        });
-        wrong.or_else(|| {
-            calls
-                .left
-                .first()
-                .map(|left| format!("nobody has asked Git {}", left["args"]))
-        })
+        wrong.or_else(|| self.calls.borrow().wrong())
     }
 
     /// Compares what has come of a call with what it was then.
     fn compares(&self, call: u64, step: &Json) -> Option<String> {
         let page = self.page.as_ref()?;
-        let answered = self.window.glint.answered.borrow().get(&call).cloned();
-        let failed = match answered.expect("it has ended") {
-            Ok(_) => Json::Null,
-            Err(_) => json!(page.failed(call).split('\n').next()),
-        };
-        let told = self.window.glint.told.borrow();
-        let is_closed = told
-            .iter()
-            .any(|(method, params)| method == "close" && params["page"] == page.number);
-        let is_shown = self.window.glint.shown.borrow().contains_key(&page.number);
-        let gold = dated(&step["page"]);
-        let shown = || difference(&tidied(&page.shown(), &mut BTreeMap::new()), &gold, "page");
+        let mut step = step.clone();
+        step["page"] = dated(&step["page"]);
         let copied = json!(*self.window.around.copied.borrow());
-        difference(&failed, &step["failed"], "the failure")
-            .or_else(|| difference(&json!(is_shown && !is_closed), &step["isOpen"], "whether it is open"))
-            .or_else(|| if step["isOpen"] == true { shown() } else { None })
-            .or_else(|| difference(&json!(page.notices()), &step["notices"], "the notices"))
+        walks::compares(&self.window, page, call, &step)
             .or_else(|| difference(&copied, &step["copied"], "what was copied"))
     }
 }

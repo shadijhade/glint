@@ -811,6 +811,9 @@ pub struct Place {
     pub path: String,
 }
 
+/// For how many milliseconds a program that was ended can hold its file. A function has a second after it was stopped.
+const LETS_GO: f64 = 400.0;
+
 /// How a file is written.
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub struct Writes {
@@ -866,8 +869,17 @@ impl Place {
         F: Future<Output = Done>,
     {
         let writing = Writing::begun(&self.path, writes, true).await?;
-        by(writing.path.clone()).await?;
-        writing.finish().await
+        match by(writing.path.clone()).await {
+            Ok(()) => writing.finish().await,
+            Err(fault) => {
+                // Glint ends a program that nobody waits for any more, and that one holds the file for a moment still.
+                // Glint 1.3 tries only once to remove it then.
+                if fault == Fault::Stopped {
+                    run::sleep(LETS_GO).await;
+                }
+                Err(fault)
+            }
+        }
     }
 
     /// Makes a folder there. When the name is taken, it is another one.
