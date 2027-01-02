@@ -255,7 +255,10 @@ fn stand_in(
     hidden.is_for(process.0);
     let said = child.stdout.take().map_or_else(|| channel().1, heard);
     match said.recv_timeout(shown_within) {
-        Ok(first) => std::iter::once(first).chain(said).for_each(|said| tell(program, said)),
+        Ok(first) => std::iter::once(first).chain(said).for_each(|said| {
+            hidden.is_over |= matches!(said, Said::Closes { .. });
+            tell(program, said);
+        }),
         // It ended before it said anything.
         Err(RecvTimeoutError::Disconnected) => {}
         Err(RecvTimeoutError::Timeout) => {
@@ -319,6 +322,8 @@ struct Hidden {
     dialog: Hwnd,
     /// The process it is hidden for, as it is marked.
     by: usize,
+    /// Whether the window in its place has said that it closes: the dialog was given its answer, or cancelled.
+    is_over: bool,
     /// Tells the other Glint that this one has the dialog.
     _taken: NamedMutex,
 }
@@ -338,6 +343,7 @@ impl Hidden {
         Some(Self {
             dialog,
             by,
+            is_over: false,
             _taken: taken,
         })
     }
@@ -359,8 +365,10 @@ impl Hidden {
 impl Drop for Hidden {
     fn drop(&mut self) {
         // One that has its answer goes from the screen first, and its window a moment later. In front it would take the
-        // front away from its program then, and with it from a browser whose window still waits for it (#224).
-        if self.dialog.mark(MARK) == Some(self.by) && self.dialog.is_visible() {
+        // front away from its program then, and with it from a browser whose window still waits for it (#224). One that no
+        // window has answered may not be on the screen yet, and has to be seen once it is.
+        let goes = self.is_over && !self.dialog.is_visible();
+        if self.dialog.mark(MARK) == Some(self.by) && !goes {
             leave(self.dialog);
         }
     }

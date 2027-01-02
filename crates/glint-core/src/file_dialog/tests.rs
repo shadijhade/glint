@@ -250,6 +250,7 @@ fn a_dialog_is_hidden_while_a_window_stands_in_for_it_and_seen_again_after() {
     let at = Folder::new("hidden");
     answered(Pick::Folders { multiple: false }, &at.0, |dialog| {
         let window = dialog.window();
+        wait("the dialog", || window.is_visible().then_some(()));
         let start = |script: String| {
             move |of| {
                 assert_eq!(of, window);
@@ -306,14 +307,25 @@ fn a_dialog_that_has_its_answer_is_not_brought_back() {
     let at = Folder::new("has-answer");
     answered(Pick::Folders { multiple: false }, &at.0, |dialog| {
         let window = dialog.window();
+        // Windows tells of a dialog a moment before it shows it.
+        wait("the dialog", || window.is_visible().then_some(()));
         // It goes from the screen with its answer, and its window is there for a moment still.
-        let answers = |_| {
+        let goes = || {
             window.show(Show::Hidden);
-            runs(r#"echo {"said":"shown"}"#)
+            (!window.is_visible()).then_some(())
         };
-        stand_in(window, "app.exe", Look::FileDialog, Duration::from_secs(20), answers);
+        let mut hidden = Hidden::take(window).expect("no other Glint has it");
+        assert!(hidden.fade());
+        hidden.is_over = true;
+        wait("its end on the screen", goes);
+        drop(hidden);
         assert!(window.is_faded());
         assert_ne!(window.mark(MARK), Some(LEFT));
+        // One that isn't on the screen yet is seen there once it is, when no window of Glint's answers it.
+        window.set_mark(MARK, None).unwrap();
+        drop(Hidden::take(window).expect("no other Glint has it"));
+        assert!(!window.is_faded());
+        assert_eq!(window.mark(MARK), Some(LEFT));
         dialog.cancel().unwrap();
     });
 }
