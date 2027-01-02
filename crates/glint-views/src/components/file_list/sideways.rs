@@ -2,13 +2,15 @@
 //! columns are scrolled past them: with the bar at the list's foot, `Shift` and the wheel, a touchpad's swipe or the
 //! arrow keys. All that is here counts from the first column on, whichever way the interface reads.
 
+use super::cells::WHERE_SHARE;
 use super::header::ROOM;
 use super::order::Dragged;
-use super::{FIRST_WIDTH, FileList, Frame, Track};
+use super::{FIRST_WIDTH, FileList, Frame, Track, picture_of_a_row};
 use crate::components::group_titles::TitleMenu;
-use crate::i18n;
+use crate::components::shortened::width_at;
 use crate::kit::prelude::*;
 use crate::theme::Tokens;
+use crate::{i18n, theme};
 use std::cell::Cell;
 use std::rc::Rc;
 
@@ -27,6 +29,9 @@ const WHERE: f32 = 12.;
 
 /// How high the strip is that the bar is in, under the rows.
 const STRIP: Rems = rems(0.875);
+
+/// What the box for a name has beside the name: its padding, its border and the caret, and a little more to type in.
+const BOX_AIR: f32 = 30.;
 
 /// How far the columns are scrolled, which the list and its bar both know.
 #[derive(Clone, Default)]
@@ -190,7 +195,46 @@ fn widths(tracks: &[Track], rem: Pixels) -> impl Iterator<Item = (f32, f32)> {
     })
 }
 
+/// How many of the columns after a name its box lies over: as many as it takes for it to have what the name `needs`. The
+/// name's own column has `has` of that, and each of those `after` it is so wide with the room before it.
+pub(super) fn reached(needs: f32, mut has: f32, after: &[f32]) -> usize {
+    let is_needed = |column: &&f32| {
+        let is = has < needs;
+        has += **column;
+        is
+    };
+    after.iter().take_while(is_needed).count()
+}
+
 impl FileList {
+    /// How many of the columns in `tracks` the box lies over that a name is typed in, which a long one needs more room for
+    /// than its own column has ([#211](https://github.com/shadijhade/glint/issues/211)). It gives none back while it is
+    /// open, so that nothing comes and goes as somebody types.
+    pub(super) fn follow_box(&mut self, tracks: &[Track], across: Option<Across>, window: &Window, cx: &App) -> usize {
+        let Some(rename) = &mut self.rename else { return 0 };
+        let rem = window.rem_size();
+        let name = width_at(theme::size::SM, &rename.state.read(cx).value(), window);
+        let needs = picture_of_a_row(window) + f32::from(space(2.).to_pixels(rem) + name) + BOX_AIR;
+        let mut after: Vec<f32> = widths(tracks, rem).map(|(width, room)| width + room).collect();
+        let over = if let Some(across) = across {
+            // Columns that scroll have no place of their own: it is all of them or none.
+            if f32::from(across.name) < needs { after.len() } else { 0 }
+        } else {
+            let measured = self.width.get();
+            let wide = if measured > 0. { measured } else { FIRST_WIDTH } - 2. * PAD;
+            // Where an item is shares with the name what the other columns leave.
+            let mut others = tracks.iter().filter(|track| !matches!(track, Track::Name));
+            if let Some(place) = others.position(|track| matches!(track, Track::Where)) {
+                after[place] = f32::from(space(ROOM).to_pixels(rem));
+                let free = (wide - after.iter().sum::<f32>()).max(0.);
+                after[place] += free * WHERE_SHARE / (1. + WHERE_SHARE);
+            }
+            reached(needs, wide - after.iter().sum::<f32>(), &after)
+        };
+        rename.over = rename.over.max(over);
+        rename.over
+    }
+
     /// How `tracks` are laid out where the list keeps them all and they don't fit.
     pub(super) fn across(&self, tracks: &[Track], window: &Window, cx: &App) -> Option<Across> {
         if !self.keeps_columns(cx) {

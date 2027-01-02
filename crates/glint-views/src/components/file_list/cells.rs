@@ -436,7 +436,10 @@ impl FileList {
         let text = RowText::of(frame, entry);
         let mut read = self.read_row(&row, cx);
         let name_cell = self.name_cell(&row, &mut read, cx);
-        let name_cell = match frame.across {
+        // The box of a long name lies over columns, which aren't drawn then.
+        let under_box = if row.is_renamed() { frame.under_box } else { 0 };
+        let across = frame.across.filter(|_| under_box == 0);
+        let name_cell = match across {
             None => name_cell,
             Some(across) => across.named(name_cell),
         };
@@ -472,11 +475,11 @@ impl FileList {
                 cx,
             ))
             .child(name_cell);
-        let fill = match frame.across {
-            None => track_cells(fill, &row, &read, &text, cx),
+        let fill = match across {
+            None => track_cells(fill, &row, &read, &text, under_box, cx),
             Some(across) => {
                 let strip = across.strip(("file-row-columns", i));
-                fill.child(across.window(track_cells(strip, &row, &read, &text, cx)))
+                fill.child(across.window(track_cells(strip, &row, &read, &text, 0, cx)))
             }
         };
         let fill = Self::lego_badge(fill, &row, cx);
@@ -618,10 +621,9 @@ impl FileList {
     }
 
     /// The name's cell: the item's icon (a picture's or a video's own small image, a program's own icon, once it is in),
-    /// then the name, or the box it is renamed in, and what is said of the item after it.
+    /// then the name and what is said of the item after it, or the box it is renamed in.
     fn name_cell(&self, row: &RowCtx, read: &mut RowRead, cx: &mut Context<Self>) -> Stateful<Div> {
         let RowCtx { frame, entry, i, t, .. } = *row;
-        let renaming = frame.renaming.as_deref() == Some(entry.path.as_path());
         let known = entry
             .dir
             .then(|| self.explorer.read(cx).known_id_of(&entry.path))
@@ -650,26 +652,26 @@ impl FileList {
             None => mark,
         };
         let list = cx.entity();
-        let mut name_cell = row_start().id(("file-list-name", i)).gap(space(2.)).flex_1().min_w_0();
-        name_cell = if let Some(rename) = self.rename.as_ref().filter(|_| renaming) {
-            name_cell.child(mark).child(Self::rename_input(rename, cx))
-        } else {
-            let (name, tip) = name_line(
-                entry,
-                move |cx, away| list.read(cx).frame.rows.get(i.checked_add_signed(away)?),
-                cx,
-            );
-            let name = name
-                .when_some(theme::name_tone(kind_of(entry), cx), Styled::text_color)
-                .when(row.alone(), |name| NameClick::on(&self.name_click, &entry.path, name));
-            let ghost = frame.rest.as_ref().and_then(|rest| rest.name_of(&entry.path));
-            let held = Self::held_by(mark, name, cx);
-            // The name Do the rest offers it, after the one it has.
-            name_cell
-                .tooltip(tip)
-                .child(held)
-                .children(ghost.map(|name| ghost_name(i, name, t)))
-        };
+        let name_cell = row_start().id(("file-list-name", i)).gap(space(2.)).flex_1().min_w_0();
+        // The box has all of the cell: what is said of the item after its name is back once that is typed.
+        if let Some(rename) = self.rename.as_ref().filter(|_| row.is_renamed()) {
+            return name_cell.child(mark).child(Self::rename_input(rename, cx));
+        }
+        let (name, tip) = name_line(
+            entry,
+            move |cx, away| list.read(cx).frame.rows.get(i.checked_add_signed(away)?),
+            cx,
+        );
+        let name = name
+            .when_some(theme::name_tone(kind_of(entry), cx), Styled::text_color)
+            .when(row.alone(), |name| NameClick::on(&self.name_click, &entry.path, name));
+        let ghost = frame.rest.as_ref().and_then(|rest| rest.name_of(&entry.path));
+        let held = Self::held_by(mark, name, cx);
+        // The name Do the rest offers it, after the one it has.
+        let mut name_cell = name_cell
+            .tooltip(tip)
+            .child(held)
+            .children(ghost.map(|name| ghost_name(i, name, t)));
         // A comment: a small note mark after the name, which gives way before the name does.
         if let Some(comment) = read.marked.as_ref().and_then(|marked| marked.comment.clone()) {
             name_cell = name_cell.child(note_mark(i, comment, t));
@@ -697,10 +699,9 @@ impl FileList {
         // the row the keyboard is on. The folder was read ahead when either came to it, so this is said before it
         // is opened.
         // Only a row that shows it builds it: a folder the pointer is not on, or the keyboard, has no cell.
-        // Nor has one whose name is being typed: the box has the cell's whole width.
         if let Some(peek) = entry
             .dir
-            .then(|| !renaming && shows_peek(frame, entry, row.focused))
+            .then(|| shows_peek(frame, entry, row.focused))
             .filter(|&shows| shows)
             .and_then(|_| frame.peeks.iter().find(|peek| peek.is_for(&entry.path)))
         {
@@ -820,6 +821,11 @@ struct RowCtx<'a> {
 }
 
 impl RowCtx<'_> {
+    /// Whether the name of its item is being typed.
+    fn is_renamed(&self) -> bool {
+        self.frame.renaming.as_deref() == Some(self.entry.path.as_path())
+    }
+
     /// Whether its item is all that is selected, in the pane the keyboard is in.
     fn alone(&self) -> bool {
         self.selected && self.focused && self.frame.selected.len() == 1 && !self.frame.inactive
@@ -942,15 +948,37 @@ pub(super) fn apart() -> Div {
     div().flex_none()
 }
 
-/// A cell for every column the list is wide enough for, after the name's.
-fn track_cells(mut fill: Stateful<Div>, row: &RowCtx, read: &RowRead, text: &RowText, cx: &App) -> Stateful<Div> {
+/// A cell for every column the list is wide enough for, after the name's. The first `under` of them are under the box that
+/// the name is typed in, and have none.
+fn track_cells(
+    mut fill: Stateful<Div>,
+    row: &RowCtx,
+    read: &RowRead,
+    text: &RowText,
+    under: usize,
+    cx: &App,
+) -> Stateful<Div> {
     let RowCtx { frame, entry, i, t, .. } = *row;
     let (media, marked) = (&read.media, read.marked.as_ref());
     let mut added = frame.added.iter().zip(&read.added);
     // The family that was chosen for sizes, dates and counts, where one was.
     let numbers = theme::number_font(cx);
     let numbers = numbers.as_ref();
-    for track in &frame.tracks {
+    let columns = frame.tracks.iter().filter(|track| !matches!(track, Track::Name));
+    for (nth, track) in columns.enumerate() {
+        if nth < under {
+            // The values of plugins' columns come in the order of those.
+            if matches!(
+                track,
+                Track::Column {
+                    id: ColumnId::Plugin(_),
+                    ..
+                }
+            ) {
+                added.next();
+            }
+            continue;
+        }
         fill = match *track {
             Track::Name => fill,
             Track::Where => {
@@ -1143,11 +1171,14 @@ pub(super) fn dimness(dim: bool, dragged: bool) -> Option<f32> {
     }
 }
 
+/// How much of the free width goes to where an item is, for each part that goes to its name.
+pub(super) const WHERE_SHARE: f32 = 0.9;
+
 /// Where an item is takes a little less of the free width than the name does (`minmax(0, 0.9fr)` against
 /// `minmax(0, 1fr)`).
 pub(super) fn where_track<E: Styled>(cell: E) -> E {
     let mut cell = cell.flex_1().min_w_0();
-    cell.style().flex_grow = Some(0.9);
+    cell.style().flex_grow = Some(WHERE_SHARE);
     cell
 }
 

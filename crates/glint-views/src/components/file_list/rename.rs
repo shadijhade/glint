@@ -119,6 +119,8 @@ pub(super) struct RenameBox {
     dir: bool,
     /// Set once the box is over, so that closing it, which takes the keyboard from it, renames nothing.
     pub done: bool,
+    /// How many of the columns after the name it lies over ([`FileList::follow_box`]).
+    pub over: usize,
     _subscriptions: [Subscription; 2],
 }
 
@@ -219,6 +221,8 @@ impl FileList {
                         if let Some(rename) = &this.rename {
                             rename.ideas.update(cx, |ideas, cx| ideas.heard(&typed, cx));
                         }
+                        // A longer name can need more room.
+                        cx.notify();
                     }
                     InputEvent::Focus => {}
                 },
@@ -234,6 +238,7 @@ impl FileList {
             ideas,
             dir,
             done: false,
+            over: 0,
             _subscriptions: subscriptions,
         });
         let end = selection_end(name, dir);

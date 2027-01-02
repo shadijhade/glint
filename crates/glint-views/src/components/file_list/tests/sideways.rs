@@ -1,5 +1,6 @@
 //! A list that keeps all of its columns and scrolls sideways where they don't fit.
 
+use super::super::sideways::reached;
 use super::*;
 
 /// The list with all its columns kept, in a window so `wide`.
@@ -198,4 +199,22 @@ fn a_row_is_hit_and_renamed_wherever_the_columns_are(cx: &mut TestAppContext) {
     assert_eq!((head(&mut ui, "Name"), past(&ui)), (name, 120.));
     ui.press("right");
     assert_eq!(past(&ui), 120., "the arrows are the box's");
+    // That of a long name lies over the columns, which are where they were once it is gone.
+    ui.visual.update(|window, cx| window.input(&"wide ".repeat(30), cx));
+    ui.frame();
+    let area = ui.area();
+    let end = ui
+        .visual
+        .update(|window, _| window.find_by_label("New name").bounds().right());
+    assert!(end > area.right() - px(30.), "{end:?} {area:?}");
+    ui.press("escape");
+    ui.settle_rename(None);
+    assert_eq!((head(&mut ui, "Name"), past(&ui)), (name, 120.));
+}
+
+#[test]
+fn a_box_reaches_over_as_many_columns_as_its_name_needs() {
+    let after = [100., 50., 80.];
+    let over = [90., 100., 101., 200., 201., 250., 251., 900.].map(|needs| reached(needs, 100., &after));
+    assert_eq!(over, [0, 0, 1, 1, 2, 2, 3, 3]);
 }

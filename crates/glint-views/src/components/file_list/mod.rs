@@ -355,6 +355,8 @@ pub(crate) struct Frame {
     pub tracks: Vec<Track>,
     /// How they are laid out where they don't fit and are scrolled to.
     pub across: Option<Across>,
+    /// How many of the columns after the name the box lies over that the name of one row is typed in.
+    pub under_box: usize,
     /// Those of them that are plugins' columns.
     pub added: Vec<Added>,
     /// How the dates in them are written.
@@ -1320,6 +1322,11 @@ impl FileList {
     }
 }
 
+/// How large the picture of a row is, in pixels: a quarter larger than its text.
+fn picture_of_a_row(window: &Window) -> f32 {
+    (f32::from(window.rem_size()) * 1.25).round()
+}
+
 impl Frame {
     /// What the list draws before its first frame: no rows, no columns.
     fn blank(cx: &App) -> Self {
@@ -1331,6 +1338,7 @@ impl Frame {
             renaming: None,
             tracks: Vec::new(),
             across: None,
+            under_box: 0,
             added: Vec::new(),
             dates: layout::Dates::default(),
             facts_key: String::new(),
@@ -1458,6 +1466,7 @@ impl FileList {
     ) -> Rc<Frame> {
         let (tracks, dates) = self.tracks(view, window, cx);
         let across = self.across(&tracks, window, cx);
+        let under_box = self.follow_box(&tracks, across, window, cx);
         let added = self.added(&tracks, cx);
         let (fresh, fresh_turn) = self.eased.read(view.id, &view.selection, cx);
         let explorer = self.explorer.read(cx);
@@ -1505,6 +1514,7 @@ impl FileList {
             },
             tracks,
             across,
+            under_box,
             added,
             dates,
             facts_key: view.facts_key.clone(),
@@ -1522,9 +1532,7 @@ impl FileList {
             flashed,
             fresh,
             fresh_turn,
-            now: std::time::SystemTime::now()
-                .duration_since(std::time::UNIX_EPOCH)
-                .map_or(0, |d| i64::try_from(d.as_millis()).unwrap_or(i64::MAX)),
+            now: glint_model::format::now_ms(),
             cut,
             rest,
             dragging: self.dragging.clone(),
@@ -1550,8 +1558,7 @@ impl FileList {
             stripe,
             apart: theme::rows(cx),
             lane: view.id.to_string(),
-            // A row's picture: a quarter larger than its text.
-            box_px: (f32::from(window.rem_size()) * 1.25).round(),
+            box_px: picture_of_a_row(window),
             scale: window.scale_factor(),
             peeks,
             hovered_folder: self.hovered_folder.clone(),

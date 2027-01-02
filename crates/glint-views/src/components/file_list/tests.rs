@@ -3306,6 +3306,52 @@ fn a_folder_being_renamed_gives_its_names_whole_cell_to_the_box(cx: &mut TestApp
     assert!(peek(&mut ui));
 }
 
+impl Ui {
+    /// Where the box for a name ends, and where the head of the column that sorts by `key` begins.
+    fn box_and_head(&mut self, key: &str) -> (Pixels, Pixels) {
+        self.visual.update(|window, cx| {
+            window.render_frame(cx);
+            let head = window.find(SharedString::from(format!("file-list-sort-{key}")));
+            (window.find_by_label("New name").bounds().right(), head.bounds().left())
+        })
+    }
+}
+
+/// [#211](https://github.com/shadijhade/glint/issues/211)
+#[gpui_kit::test]
+fn the_box_of_a_long_name_lies_over_the_columns_it_needs(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let disk = small_disk();
+    let long = format!("{}.txt", "long ".repeat(40));
+    disk.folder(
+        "C:\\x",
+        vec![file("C:\\x", "alpha.txt", 100, 0), file("C:\\x", &long, 100, 0)],
+    );
+    let mut ui = open(cx, &disk, "C:\\x");
+    // A short name's box is in its own column, and grows once more is typed than that has room for.
+    ui.begin_rename("C:\\x\\alpha.txt");
+    let (end, modified) = ui.box_and_head("Modified");
+    assert!(end <= modified, "{end:?} {modified:?}");
+    ui.visual.update(|window, cx| window.input(&"wide ".repeat(40), cx));
+    ui.frame();
+    let (far, modified) = ui.box_and_head("Modified");
+    assert!(far > modified && far > end, "{far:?} {modified:?}");
+    // It gives nothing back while it is open.
+    ui.press("ctrl-a");
+    ui.visual.update(|window, cx| window.input("b", cx));
+    ui.frame();
+    assert_eq!(ui.box_and_head("Modified").0, far);
+    ui.press("escape");
+    ui.settle_rename(None);
+    // The next one begins anew, and one that is long from the start has its room at once.
+    ui.begin_rename("C:\\x\\alpha.txt");
+    assert_eq!(ui.box_and_head("Modified").0, end);
+    ui.press("escape");
+    ui.settle_rename(None);
+    ui.begin_rename(&format!("C:\\x\\{long}"));
+    assert_eq!(ui.box_and_head("Modified").0, far);
+}
+
 #[gpui_kit::test]
 fn a_folder_row_builds_its_words_only_while_the_pointer_or_the_keyboard_is_on_it(cx: &mut TestAppContext) {
     let _guard = testing::lock();
