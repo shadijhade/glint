@@ -42,7 +42,7 @@ use crate::components::hop::HopOverlay;
 use crate::components::menus::MenuHost;
 use crate::components::mosaic::MosaicHand;
 use crate::components::pane_bars::PaneBars;
-use crate::components::pane_head::PaneHead;
+use crate::components::pane_head::{PaneHead, PaneHeadEvent};
 use crate::components::pane_path::{PanePath, PanePathEvent};
 use crate::components::places::KnownPlace;
 use crate::components::plugin_pages::PluginPages;
@@ -630,6 +630,16 @@ impl Workspace {
             |this, _, PanePathEvent::FolderMenu { folder, at }: &PanePathEvent, window, cx| {
                 this.menus
                     .update(cx, |menus, cx| menus.open_folder_menu(folder, *at, window, cx));
+            },
+        ));
+        // The pane's head has the menu of the empty part beside the files.
+        views.subscriptions.push(cx.subscribe_in(
+            &views.head,
+            window,
+            move |this, _, PaneHeadEvent::FolderMenu { at, shift }: &PaneHeadEvent, window, cx| {
+                this.menus.update(cx, |menus, cx| {
+                    menus.open_background_menu(pane, Some(*at), *shift, window, cx);
+                });
             },
         ));
         // A month chosen beside the Gallery starts at the top of the files.

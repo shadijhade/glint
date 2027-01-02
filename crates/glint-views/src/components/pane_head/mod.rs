@@ -7,7 +7,8 @@
 //!
 //! One [`PaneHead`] per pane, for the views that show a folder's items. It draws nothing for This PC and while a
 //! search's results are shown, but as one of several panes a line with the name, which the pane is carried by like by
-//! any head. It emits nothing: it reads the explorer and sets the tab's filter itself.
+//! any head. It reads the explorer and sets the tab's filter itself, and asks its window for one thing: the folder's own
+//! menu, on a right click ([`PaneHeadEvent`]).
 
 use crate::art::{HeadAt, Lettering};
 use crate::components::menus::Dropdown;
@@ -85,6 +86,15 @@ pub fn out_of_head(pane: usize, cx: &App) -> Option<AnyElement> {
     let out = region.within(|| crate::art::out_of_head(theme::stickers(cx), HeadAt::Window, cx))?;
     Some(region::on(region, || out).into_any_element())
 }
+
+/// What the head asks of its window.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum PaneHeadEvent {
+    /// A right click on it: the folder's own menu, at `at` in the window. Another menu with `shift`, as beside the files.
+    FolderMenu { at: Point<Pixels>, shift: bool },
+}
+
+impl EventEmitter<PaneHeadEvent> for PaneHead {}
 
 /// Weak pointer to a listing's entries (keeps `let_go` able to free big listings off the UI thread).
 type WeakEntries = std::sync::Weak<[glint_model::entries::FileEntry]>;
@@ -583,6 +593,26 @@ impl PaneHead {
         arrives((lens.id(), self.pane * 4 + lens.index()), slot, Arrival::fade())
     }
 
+    /// `head` with the folder's own menu on a right click, as the empty part beside the files has it: where there are more
+    /// files than the pane has room for, nothing of that is in sight (issue #221).
+    fn with_menu<E: InteractiveElement>(head: E, cx: &mut Context<Self>) -> E {
+        head.on_mouse_down(
+            MouseButton::Right,
+            cx.listener(|this, event: &MouseDownEvent, window, cx| {
+                window.prevent_default();
+                let pane = this.pane;
+                this.explorer.update(cx, |explorer, cx| {
+                    explorer.focus_pane(pane, cx);
+                    explorer.select_only(None, cx);
+                });
+                cx.emit(PaneHeadEvent::FolderMenu {
+                    at: event.position,
+                    shift: event.modifiers.shift,
+                });
+            }),
+        )
+    }
+
     /// A kind's chip: shows only that kind, or everything again when it already does.
     fn toggle(&mut self, tab: TabId, query: &str, cx: &mut Context<Self>) {
         if query.is_empty() {
@@ -671,6 +701,7 @@ impl PaneHead {
             .relative()
             .w_full()
             .text_color(t.foreground);
+        let front = Self::with_menu(front, cx);
         let front = self
             .on_cover(front, head, (cover, words), cx)
             // In line with the columns under it, whose rows are inset as much.

@@ -164,6 +164,29 @@ fn a_folder_of_a_path_opens_in_a_new_tab_from_its_menu(cx: &mut TestAppContext) 
     }
 }
 
+/// A folder with more files than its pane has room for shows no empty part to right-click. The pane's head has the folder's
+/// menu too, and what is chosen there happens in that pane ([#221](https://github.com/shadijhade/glint/issues/221)).
+#[gpui_kit::test]
+fn a_right_click_on_a_panes_head_has_the_menu_of_its_folder(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (mut visual, _workspace) = open_workspace(cx);
+    act(&mut visual, |explorer, cx| {
+        explorer.toggle_dual(cx);
+        explorer.focus_pane(0, cx);
+    });
+    let at = pane_at(&mut visual, "pane-head", 1).center();
+    visual.simulate_mouse_down(at, MouseButton::Right, Modifiers::default());
+    visual.simulate_mouse_up(at, MouseButton::Right, Modifiers::default());
+    visual.run_until_parked();
+    testing::click_label(&mut visual, "Select all");
+    visual.run_until_parked();
+    let selected = visual.read(|cx| {
+        let explorer = explorer::explorer(cx).read(cx);
+        [0, 1].map(|pane| explorer.pane_tab(pane).map_or(0, |tab| tab.selection.len()))
+    });
+    assert_eq!(selected, [0, 1]);
+}
+
 /// Where a list of tabs is drawn.
 fn list_at(visual: &mut VisualTestContext, list: &'static str) -> Bounds<Pixels> {
     visual.update(|window, cx| {

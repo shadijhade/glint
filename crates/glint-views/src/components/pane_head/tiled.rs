@@ -4,6 +4,7 @@
 use super::{PaneHead, SHORT_WINDOW};
 use crate::actions::{Up, ZoomPane};
 use crate::components::keyed::keyed;
+use crate::components::shown::{Shown, shown_in};
 use crate::components::tab_strip::{glyph_of, name_of};
 use crate::kit::prelude::*;
 use crate::{t, theme};
@@ -157,6 +158,10 @@ impl PaneHead {
         let active = explorer.active_pane() == self.pane;
         let (name, place) = (name_of(explorer, tab), tab.map(|tab| &tab.location));
         let signs = self.head.as_ref().map(|head| Self::signs(head, t, cx));
+        let has_menu = matches!(
+            shown_in(self.pane, cx),
+            Some(Shown::List | Shown::Grid | Shown::Columns | Shown::DiskUsage)
+        );
         let line = row_start()
             .id(("pane-line", self.pane))
             .group(self.group())
@@ -185,6 +190,7 @@ impl PaneHead {
             )
             .children(signs.into_iter().flatten())
             .child(buttons);
+        let line = if has_menu { Self::with_menu(line, cx) } else { line };
         Some(line.into_any_element())
     }
 }
