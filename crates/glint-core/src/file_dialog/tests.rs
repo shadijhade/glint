@@ -5,6 +5,7 @@ use glint_model::file_dialog::{Answer, Asks, FileKind, Label, Refused, SaveAs, T
 use glint_win::dialogs::{FileType, Pick};
 use glint_win::file_dialog::testing::{Browse, Folder, From, Old, answered, shown_as, shown_by, wait};
 use glint_win::file_dialog::{ControlKind, Group};
+use glint_win::window::Show;
 use std::ffi::OsStr;
 use std::os::windows::process::CommandExt as _;
 use std::sync::Arc;
@@ -296,6 +297,23 @@ fn a_dialog_is_hidden_while_a_window_stands_in_for_it_and_seen_again_after() {
         });
         assert_eq!((window.mark(MARK), started), (Some(LEFT), 2));
         assert_eq!(watching().stand_ins, [] as [u32; 0]);
+        dialog.cancel().unwrap();
+    });
+}
+
+#[test]
+fn a_dialog_that_has_its_answer_is_not_brought_back() {
+    let at = Folder::new("has-answer");
+    answered(Pick::Folders { multiple: false }, &at.0, |dialog| {
+        let window = dialog.window();
+        // It goes from the screen with its answer, and its window is there for a moment still.
+        let answers = |_| {
+            window.show(Show::Hidden);
+            runs(r#"echo {"said":"shown"}"#)
+        };
+        stand_in(window, "app.exe", Look::FileDialog, Duration::from_secs(20), answers);
+        assert!(window.is_faded());
+        assert_ne!(window.mark(MARK), Some(LEFT));
         dialog.cancel().unwrap();
     });
 }

@@ -14,7 +14,7 @@ use crate::platform::{file_dialog, launch};
 use crate::{core_bridge, explorer, persistence, state, theme};
 use glint_core::file_dialog::{Asked, Dialog, Heard, Said, follow};
 use glint_model::location::Location;
-use glint_win::window::{Hwnd, Show};
+use glint_win::window::{Hwnd, Show, foreground};
 use std::path::PathBuf;
 use std::rc::Rc;
 use std::time::Duration;
@@ -43,6 +43,8 @@ struct Standing {
     told: bool,
     /// While it waits: what tells it that a copy or move ended.
     waits: Vec<Subscription>,
+    /// The window of the program that the dialog belongs to.
+    program: Option<Hwnd>,
 }
 
 impl Global for Standing {}
@@ -58,6 +60,7 @@ pub(super) fn start(cx: &mut App, asked: Asked) {
         shown: false,
         told: false,
         waits: Vec::new(),
+        program: dialog.owner(),
     });
     // The strip stands at the window's foot, where the notices stand in every other window.
     theme::set_notices_at(cx, theme::NoticesAt::Head);
@@ -186,8 +189,16 @@ fn finish(done: Done, cx: &mut App) {
     if stage(cx) != Some(Stage::Up) {
         return;
     }
-    let Some(dialog) = file_dialog::asked(cx).map(|asked| asked.dialog.clone()) else {
+    let Some((window, dialog)) = file_dialog::asked(cx).map(|asked| (asked.window, asked.dialog.clone())) else {
         return;
+    };
+    let handed = match done {
+        Done::Cancelled | Done::Answered { .. } => main_hwnd().map(|ours| {
+            let program = cx.global::<Standing>().program;
+            hand_front(ours, window, program)
+        }),
+        // It is seen again, and comes to the front itself.
+        Done::Left { .. } => None,
     };
     let size = main_hwnd().and_then(file_dialog::size);
     let preview = state::settings(cx).preview.show_preview_pane;
@@ -196,6 +207,10 @@ fn finish(done: Done, cx: &mut App) {
         Done::Cancelled | Done::Left { .. } => Vec::new(),
     };
     cx.spawn(async move |cx| {
+        if let Some(handed) = handed {
+            // It fails only when the window's thread takes no more work, and then nothing was handed over.
+            let _ = handed.recv().await;
+        }
         cx.background_spawn(async move { tell(&*dialog, &done, &files, size, preview) })
             .await;
         cx.update(told);
@@ -217,6 +232,42 @@ fn finish(done: Done, cx: &mut App) {
     if let Some(strip) = strip(cx) {
         strip.update(cx, AnswerBar::wait_to_close);
     }
+}
+
+/// Gives the front to the dialog at `dialog`, or to `program` once that has its answer, when `ours` has it. What it gives is
+/// heard once that is done.
+///
+/// A dialog that goes while it is in front gives the front back to its program. When this window has it instead, Windows
+/// looks for another one, and passes over a program whose window still waits for its dialog. A browser's does, as it
+/// has another process show the dialog: whatever stood behind the browser came up in front of it (#224).
+fn hand_front(ours: Hwnd, dialog: Hwnd, program: Option<Hwnd>) -> async_channel::Receiver<()> {
+    let (tell, handed) = async_channel::bounded(1);
+    core_bridge::post_to_ui(move || {
+        if foreground() == Some(ours)
+            && let Some(next) = next_in_front(dialog, program)
+        {
+            next.bring_to_front();
+        }
+        // It fails only once nobody waits for it.
+        let _ = tell.try_send(());
+    });
+    handed
+}
+
+/// The window that comes to the front after the one that stands in for `dialog`, a dialog of `program`.
+fn next_in_front(dialog: Hwnd, program: Option<Hwnd>) -> Option<Hwnd> {
+    if dialog.is_visible() {
+        return Some(dialog);
+    }
+    // The dialog has ended, and goes now or has gone: the front would be lost with it. The program may have opened the next
+    // dialog by now.
+    let program = program.filter(|program| program.is_visible())?;
+    let last = program.last_in_front();
+    Some(if last != dialog && last.is_visible() {
+        last
+    } else {
+        program
+    })
 }
 
 /// Tells `dialog` how it ends, and the main Glint what to remember of it: `size` is the window's at 100 %, and

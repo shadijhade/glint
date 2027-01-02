@@ -64,6 +64,7 @@ fn the_dialog_is_told_once_however_often_it_ends(cx: &mut TestAppContext) {
             shown: true,
             told: false,
             waits: Vec::new(),
+            program: None,
         });
         finish(Done::Cancelled, cx);
         // The window's close button, and the dialog going, after it.

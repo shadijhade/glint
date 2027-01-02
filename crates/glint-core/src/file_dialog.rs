@@ -314,7 +314,7 @@ impl Drop for StandIn {
 }
 
 /// A dialog that this Glint has taken, and that shows nothing while a window of Glint's is in its place. When this is
-/// dropped it is shown again, unless it has gone by then or was left to Windows before.
+/// dropped it is shown again, unless it has its answer or has gone by then, or was left to Windows before.
 struct Hidden {
     dialog: Hwnd,
     /// The process it is hidden for, as it is marked.
@@ -358,7 +358,9 @@ impl Hidden {
 
 impl Drop for Hidden {
     fn drop(&mut self) {
-        if self.dialog.mark(MARK) == Some(self.by) {
+        // One that has its answer goes from the screen first, and its window a moment later. In front it would take the
+        // front away from its program then, and with it from a browser whose window still waits for it (#224).
+        if self.dialog.mark(MARK) == Some(self.by) && self.dialog.is_visible() {
             leave(self.dialog);
         }
     }
