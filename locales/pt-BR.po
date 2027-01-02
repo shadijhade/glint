@@ -2858,6 +2858,7 @@ msgstr "Pastas"
 #: crates/glint-views/src/components/menus/item/rows.rs
 #: crates/glint-views/src/components/preview/frame/menu.rs
 #: crates/glint-views/src/components/preview/frame.rs
+#: crates/glint-views/src/components/preview/inside.rs
 #: crates/glint-views/src/components/preview/pdf/draw.rs
 #: crates/glint-views/src/components/settings/plugins.rs
 #: crates/glint-views/src/components/sidebar/files.rs
@@ -2987,6 +2988,7 @@ msgstr "O item mais recente (de novo: o anterior a ele)"
 #: crates/glint-views/src/components/menus/item/rows.rs
 #: crates/glint-views/src/components/palette/commands/groups.rs
 #: crates/glint-views/src/components/preview/frame/menu.rs
+#: crates/glint-views/src/components/preview/inside.rs
 #: crates/glint-views/src/components/preview/trouble.rs
 #: crates/glint-views/src/dialogs/marks_import/happened.rs
 #: crates/glint-views/src/dialogs/shortcuts.rs
@@ -3033,6 +3035,7 @@ msgstr "Menu da seleção"
 #: crates/glint-views/src/components/menus/item/more.rs
 #: crates/glint-views/src/components/palette/commands/groups.rs
 #: crates/glint-views/src/components/preview/frame/menu.rs
+#: crates/glint-views/src/components/preview/inside.rs
 #: crates/glint-views/src/components/properties/mod.rs
 #: crates/glint-views/src/components/settings/files.rs
 msgid "Properties"
@@ -4156,6 +4159,7 @@ msgstr "Desconhecido"
 #: crates/glint-model/src/groups.rs
 #: crates/glint-views/src/components/pane_head/head.rs
 #: crates/glint-views/src/components/preview/cards.rs
+#: crates/glint-views/src/components/preview/inside.rs
 #: crates/glint-views/src/components/sidebar/rows.rs
 msgid "Empty"
 msgstr "Vazio"
@@ -4282,6 +4286,7 @@ msgstr "Pontos dos rótulos"
 #: crates/glint-model/src/menu_rows.rs
 #: crates/glint-views/src/components/menus/item/rows.rs
 #: crates/glint-views/src/components/preview/details/card.rs
+#: crates/glint-views/src/components/preview/inside.rs
 #: crates/glint-views/src/components/sidebar/files.rs
 #: crates/glint-views/src/dialogs/timeline/rows.rs
 #: crates/glint-views/src/plugins/page/menu.rs
@@ -4313,6 +4318,7 @@ msgstr "Abrir com o aplicativo associado"
 #: crates/glint-views/src/components/menus/folder.rs
 #: crates/glint-views/src/components/menus/item/more.rs
 #: crates/glint-views/src/components/menus/item/rows.rs
+#: crates/glint-views/src/components/preview/inside.rs
 msgid "Open in new tab"
 msgstr "Abrir em nova guia"
 
@@ -16098,6 +16104,7 @@ msgstr "Fixar na barra lateral"
 #: crates/glint-views/src/components/menus/item/rows.rs
 #: crates/glint-views/src/components/palette/commands/groups.rs
 #: crates/glint-views/src/components/preview/frame/menu.rs
+#: crates/glint-views/src/components/preview/inside.rs
 #: crates/glint-views/src/components/properties/mod.rs
 #: crates/glint-views/src/dialogs/cleanup/dialog.rs
 #: crates/glint-views/src/plugins/page/menu.rs
@@ -16514,6 +16521,7 @@ msgid "Clean up doesn't look in Windows' own folder or the Recycle Bin"
 msgstr "A limpeza ignora a pasta do Windows e a Lixeira"
 
 #: crates/glint-views/src/components/menus/opening.rs
+#: crates/glint-views/src/components/preview/inside.rs
 msgid "Item menu"
 msgstr "Menu do item"
 
@@ -17913,6 +17921,11 @@ msgstr "Ir para a posição"
 #: crates/glint-views/src/dialogs/compare_files/dialog.rs
 msgid "Bytes"
 msgstr "Bytes"
+
+#: crates/glint-views/src/components/preview/inside.rs
+#: crates/glint-views/src/components/sidebar/draw.rs
+msgid "Can't look inside"
+msgstr "Não é possível ver o conteúdo"
 
 #. the arrow key that points as the button does: Right in a right-to-left language.
 #: crates/glint-views/src/components/preview/look.rs
@@ -23054,10 +23067,6 @@ msgstr "Recolher {section}"
 #: crates/glint-views/src/components/sidebar/draw.rs
 msgid "Eject {name}"
 msgstr "Ejetar {name}"
-
-#: crates/glint-views/src/components/sidebar/draw.rs
-msgid "Can't look inside"
-msgstr "Não é possível ver o conteúdo"
 
 #: crates/glint-views/src/components/sidebar/draw.rs
 msgid "All drives"

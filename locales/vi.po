@@ -2812,6 +2812,7 @@ msgstr "Thư mục"
 #: crates/glint-views/src/components/menus/item/rows.rs
 #: crates/glint-views/src/components/preview/frame/menu.rs
 #: crates/glint-views/src/components/preview/frame.rs
+#: crates/glint-views/src/components/preview/inside.rs
 #: crates/glint-views/src/components/preview/pdf/draw.rs
 #: crates/glint-views/src/components/settings/plugins.rs
 #: crates/glint-views/src/components/sidebar/files.rs
@@ -2941,6 +2942,7 @@ msgstr "Mục mới nhất (nhấn lại: mục trước đó)"
 #: crates/glint-views/src/components/menus/item/rows.rs
 #: crates/glint-views/src/components/palette/commands/groups.rs
 #: crates/glint-views/src/components/preview/frame/menu.rs
+#: crates/glint-views/src/components/preview/inside.rs
 #: crates/glint-views/src/components/preview/trouble.rs
 #: crates/glint-views/src/dialogs/marks_import/happened.rs
 #: crates/glint-views/src/dialogs/shortcuts.rs
@@ -2987,6 +2989,7 @@ msgstr "Menu của các mục đã chọn"
 #: crates/glint-views/src/components/menus/item/more.rs
 #: crates/glint-views/src/components/palette/commands/groups.rs
 #: crates/glint-views/src/components/preview/frame/menu.rs
+#: crates/glint-views/src/components/preview/inside.rs
 #: crates/glint-views/src/components/properties/mod.rs
 #: crates/glint-views/src/components/settings/files.rs
 msgid "Properties"
@@ -4112,6 +4115,7 @@ msgstr "Không rõ"
 #: crates/glint-model/src/groups.rs
 #: crates/glint-views/src/components/pane_head/head.rs
 #: crates/glint-views/src/components/preview/cards.rs
+#: crates/glint-views/src/components/preview/inside.rs
 #: crates/glint-views/src/components/sidebar/rows.rs
 msgid "Empty"
 msgstr "Trống"
@@ -4238,6 +4242,7 @@ msgstr "Chấm nhãn"
 #: crates/glint-model/src/menu_rows.rs
 #: crates/glint-views/src/components/menus/item/rows.rs
 #: crates/glint-views/src/components/preview/details/card.rs
+#: crates/glint-views/src/components/preview/inside.rs
 #: crates/glint-views/src/components/sidebar/files.rs
 #: crates/glint-views/src/dialogs/timeline/rows.rs
 #: crates/glint-views/src/plugins/page/menu.rs
@@ -4269,6 +4274,7 @@ msgstr "Mở bằng ứng dụng của nó"
 #: crates/glint-views/src/components/menus/folder.rs
 #: crates/glint-views/src/components/menus/item/more.rs
 #: crates/glint-views/src/components/menus/item/rows.rs
+#: crates/glint-views/src/components/preview/inside.rs
 msgid "Open in new tab"
 msgstr "Mở trong tab mới"
 
@@ -16022,6 +16028,7 @@ msgstr "Ghim vào thanh bên"
 #: crates/glint-views/src/components/menus/item/rows.rs
 #: crates/glint-views/src/components/palette/commands/groups.rs
 #: crates/glint-views/src/components/preview/frame/menu.rs
+#: crates/glint-views/src/components/preview/inside.rs
 #: crates/glint-views/src/components/properties/mod.rs
 #: crates/glint-views/src/dialogs/cleanup/dialog.rs
 #: crates/glint-views/src/plugins/page/menu.rs
@@ -16438,6 +16445,7 @@ msgid "Clean up doesn't look in Windows' own folder or the Recycle Bin"
 msgstr "Dọn dẹp không xem trong thư mục của chính Windows hay Thùng rác"
 
 #: crates/glint-views/src/components/menus/opening.rs
+#: crates/glint-views/src/components/preview/inside.rs
 msgid "Item menu"
 msgstr "Menu của mục"
 
@@ -17830,6 +17838,11 @@ msgstr "Đi đến offset"
 #: crates/glint-views/src/dialogs/compare_files/dialog.rs
 msgid "Bytes"
 msgstr "Byte"
+
+#: crates/glint-views/src/components/preview/inside.rs
+#: crates/glint-views/src/components/sidebar/draw.rs
+msgid "Can't look inside"
+msgstr "Không thể xem bên trong"
 
 #. the arrow key that points as the button does: Right in a right-to-left language.
 #: crates/glint-views/src/components/preview/look.rs
@@ -22926,10 +22939,6 @@ msgstr "Thu gọn {section}"
 #: crates/glint-views/src/components/sidebar/draw.rs
 msgid "Eject {name}"
 msgstr "Tháo {name}"
-
-#: crates/glint-views/src/components/sidebar/draw.rs
-msgid "Can't look inside"
-msgstr "Không thể xem bên trong"
 
 #: crates/glint-views/src/components/sidebar/draw.rs
 msgid "All drives"

@@ -275,6 +275,11 @@ impl FolderCard {
         let explorer = explorer::try_explorer(cx);
         let sizes = explorer.as_ref().map(|explorer| {
             cx.subscribe(explorer, |this: &mut Self, _, event: &ExplorerEvent, cx| {
+                if matches!(event, ExplorerEvent::ListAgain)
+                    && let Some(inside) = &this.inside
+                {
+                    inside.update(cx, Inside::list_again);
+                }
                 if matches!(
                     event,
                     ExplorerEvent::PrefetchReady
@@ -415,6 +420,18 @@ impl Previewer for FolderCard {
     fn page(&mut self, page: Page, cx: &mut Context<Self>) -> bool {
         let inside = self.inside.as_ref();
         inside.is_some_and(|inside| inside.update(cx, |inside, cx| inside.page(page, cx)))
+    }
+
+    /// What is open in the list stays so when something in the folder is another.
+    fn renew(&mut self, entry: &FileEntry, _: &mut Window, cx: &mut Context<Self>) -> bool {
+        let Some(inside) = &self.inside else {
+            return false;
+        };
+        inside.update(cx, Inside::list_again);
+        self.entry = entry.clone();
+        self.picture = cx.new(|cx| FolderPicture::new(entry.clone(), FOLDER, cx));
+        self.count(cx);
+        true
     }
 }
 

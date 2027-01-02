@@ -46,6 +46,210 @@ fn a_folder_lists_what_is_in_it_and_a_click_goes_there(cx: &mut TestAppContext) 
     assert_eq!(stands(&env), (sub.clone(), vec![Path::new(&sub).join("plan.txt")]));
 }
 
+/// A folder that holds a file and a folder, which has two files in it. Gives the paths of both folders.
+fn look_into_nested(env: &mut Env) -> (String, String) {
+    let sub = look_into(env, |sub| vec![folder(sub, "Letters"), file(sub, "plan.txt", 2_048, 1)]);
+    let letters = format!("{sub}\\Letters");
+    env.disk.folder(&letters, files_in(&letters, &["a.txt", "b.txt"]));
+    (sub, letters)
+}
+
+fn files_in(folder: &str, names: &[&str]) -> Vec<FileEntry> {
+    names.iter().map(|name| file(folder, name, 10, 1)).collect()
+}
+
+/// What the lines of the list in the pane say, from the top.
+fn lines(env: &mut Env) -> Vec<String> {
+    env.visual.update(|window, cx| {
+        window.render_frame(cx);
+        let line = |row: usize| window.try_find(("preview-inside-row", row));
+        (0..)
+            .map_while(line)
+            .map(|line| line.label().unwrap_or_default().to_owned())
+            .collect()
+    })
+}
+
+/// [#228](https://github.com/shadijhade/glint/issues/228)
+#[gpui_kit::test]
+fn a_folder_opens_right_in_the_list_and_a_click_on_what_is_in_it_goes_there(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut env = setup(cx);
+    let (_, letters) = look_into_nested(&mut env);
+    let arrow = ("preview-inside-arrow", 0_usize);
+    let before = stands(&env);
+    assert_eq!(lines(&mut env), ["Letters", "plan.txt"]);
+    env.click(arrow);
+    env.settle();
+    assert_eq!(lines(&mut env), ["Letters", "a.txt", "b.txt", "plan.txt"]);
+    assert_eq!(stands(&env), before, "the tab stays where it is");
+    env.click(arrow);
+    assert_eq!(lines(&mut env), ["Letters", "plan.txt"]);
+    env.click(arrow);
+    env.settle();
+    env.click(("preview-inside-row", 2_usize));
+    env.settle();
+    assert_eq!(stands(&env), (letters.clone(), vec![Path::new(&letters).join("b.txt")]));
+}
+
+#[gpui_kit::test]
+fn a_folder_with_nothing_in_it_says_so_in_the_list_and_so_does_one_that_cannot_be_read(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut env = setup(cx);
+    let (_, letters) = look_into_nested(&mut env);
+    for (is_there, says) in [(true, "Empty"), (false, "Can't look inside")] {
+        if is_there {
+            env.disk.folder(&letters, Vec::new());
+        } else {
+            env.disk.remove(&letters);
+        }
+        env.click(("preview-inside-arrow", 0_usize));
+        env.settle();
+        assert_eq!(lines(&mut env), ["Letters", says, "plan.txt"]);
+        env.click(("preview-inside-arrow", 0_usize));
+    }
+}
+
+#[gpui_kit::test]
+fn the_arrows_to_the_sides_open_and_close_the_folders_of_the_list(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut env = setup(cx);
+    look_into_nested(&mut env);
+    env.look();
+    let list = env.looked_as::<FolderCard>();
+    let list = list.read_with(&env.visual, |card, _| card.list().expect("what is in it is listed"));
+    env.focus(&list);
+    // Into a folder is the way that the text runs.
+    for (rtl, into, out) in [(false, "right", "left"), (true, "left", "right")] {
+        testing::set_rtl(rtl);
+        env.press("home");
+        let heard = [into, into, out, out, out, "down"].map(|key| {
+            env.press(key);
+            env.settle();
+            let heard = testing::heard(&mut env.visual);
+            heard.split(',').next().unwrap_or_default().to_owned()
+        });
+        testing::set_rtl(false);
+        assert_eq!(
+            heard,
+            ["Letters", "a.txt", "Letters", "Letters", "Letters", "plan.txt"],
+            "{into}"
+        );
+    }
+    assert_eq!(
+        env.looked_at().as_deref(),
+        Some("sub"),
+        "they don't go on to the next item"
+    );
+}
+
+/// Delete would be for the whole folder that is looked at.
+#[gpui_kit::test]
+fn an_item_of_the_list_is_copied_and_delete_does_nothing_there(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut env = setup(cx);
+    let (sub, letters) = look_into_nested(&mut env);
+    for (looks, name) in [(false, "a.txt"), (true, "b.txt")] {
+        let card = if looks {
+            env.look();
+            env.looked_as::<FolderCard>()
+        } else {
+            let view = env.entry_view().expect("the folder is previewed");
+            let card = view.read_with(&env.visual, |view, _| view.body_view());
+            card.downcast::<FolderCard>().expect("it has a folder's card")
+        };
+        let list = card.read_with(&env.visual, |card, _| card.list().expect("what is in it is listed"));
+        env.focus(&list);
+        env.press("right");
+        env.settle();
+        for key in std::iter::repeat_n("down", 1 + usize::from(looks)).chain(["ctrl-c", "delete"]) {
+            env.press(key);
+            env.settle();
+        }
+        let copied = env.disk.clipboard().expect("a file is on the clipboard");
+        assert_eq!(copied.paths, [Path::new(&letters).join(name)]);
+        assert!(env.disk.bin_names().is_empty() && env.disk.exists(&sub));
+        assert_eq!(env.dialog_open(), looks);
+    }
+}
+
+/// Whether the menu that is open has a row called `name`.
+fn menu_has(env: &mut Env, name: &str) -> bool {
+    env.visual.update(|window, cx| {
+        window.render_frame(cx);
+        let named = window.find_all_by_label(name);
+        named.iter().any(|row| row.role() == Some(Role::MenuItem))
+    })
+}
+
+#[gpui_kit::test]
+fn an_item_of_the_list_has_a_menu_with_the_right_button_and_by_key(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut env = setup(cx);
+    let (sub, letters) = look_into_nested(&mut env);
+    env.click(("preview-inside-arrow", 0_usize));
+    env.settle();
+    let of_file = ["Open", "Open file location", "Copy", "Copy path", "Properties"];
+    let row = testing::by_id(&mut env.visual, ("preview-inside-row", 1_usize));
+    env.right_click_on(&row);
+    for name in of_file {
+        assert!(menu_has(&mut env, name), "{name}");
+    }
+    assert!(
+        !menu_has(&mut env, "Open in new tab") && !menu_has(&mut env, "File X-Ray"),
+        "the preview's own menu stays shut"
+    );
+    env.choose("Copy path");
+    assert_eq!(
+        testing::clipboard_text(&mut env.visual),
+        Some(format!("{letters}\\a.txt"))
+    );
+    // The keys are on that line now.
+    env.press("up");
+    env.press("shift-f10");
+    assert!(menu_has(&mut env, "Open in new tab"));
+    env.choose("Copy");
+    env.settle();
+    let copied = env.disk.clipboard().expect("a folder is on the clipboard");
+    assert_eq!(copied.paths, [PathBuf::from(&letters)]);
+    let row = testing::by_id(&mut env.visual, ("preview-inside-row", 3_usize));
+    env.right_click_on(&row);
+    env.choose("Open file location");
+    env.settle();
+    assert_eq!(stands(&env), (sub.clone(), vec![Path::new(&sub).join("plan.txt")]));
+}
+
+/// Something in the folder changed, which makes its entry another, or something further in, which doesn't.
+#[gpui_kit::test]
+fn what_is_open_in_the_list_stays_so_and_follows_what_changes(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut env = setup(cx);
+    let (sub, letters) = look_into_nested(&mut env);
+    env.click(("preview-inside-arrow", 0_usize));
+    env.settle();
+    env.disk
+        .folder(&letters, files_in(&letters, &["a.txt", "b.txt", "c.txt"]));
+    env.explorer.update(&mut env.visual, |explorer, cx| {
+        explorer.refresh(cx);
+    });
+    env.settle();
+    assert_eq!(lines(&mut env), ["Letters", "a.txt", "b.txt", "c.txt", "plan.txt"]);
+
+    let mut inside = vec![folder(&sub, "Letters")];
+    inside.extend(files_in(&sub, &["new.txt", "plan.txt"]));
+    env.disk.folder(&sub, inside);
+    let mut changed = folder(&env.folder, "sub");
+    changed.modified += 60_000;
+    env.disk.folder(&env.folder, vec![changed]);
+    env.explorer
+        .update(&mut env.visual, |explorer, cx| explorer.reload(None, cx).detach());
+    env.settle();
+    assert_eq!(
+        lines(&mut env),
+        ["Letters", "a.txt", "b.txt", "c.txt", "new.txt", "plan.txt"]
+    );
+}
+
 /// Bug: nothing showed the rest of a name that was cut.
 #[gpui_kit::test]
 fn a_name_that_is_cut_is_whole_in_its_tooltip(cx: &mut TestAppContext) {

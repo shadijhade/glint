@@ -4,7 +4,7 @@
 
 use super::cards::{Room, items, line, over_list, password_card};
 use super::frame::Place;
-use super::inside::{dated, item_row, list_of};
+use super::inside::{Drawn, dated, item_row, list_of};
 use super::look;
 use super::previewer::Previewer;
 use super::quick_look;
@@ -207,11 +207,15 @@ impl ArchiveCard {
         let row = |row: usize| {
             let item = rows.get(row)?;
             let through = self.walk.clone();
+            let drawn = Drawn {
+                row,
+                on: on == Some(row),
+                dated,
+                branch: None,
+            };
             let line = item_row(
                 item,
-                row,
-                on == Some(row),
-                dated,
+                drawn,
                 move |cx, away| through.read(cx).rows()?.get(row.checked_add_signed(away)?),
                 window,
                 cx,
@@ -235,7 +239,7 @@ impl ArchiveCard {
         let count = walk.rows().map_or(0, explorer::Rows::len);
         let (focus, rows) = (self.focus_handle(cx), cx.processor(Self::rows));
         list_of(
-            (count, rows),
+            (Role::ListBox, count, rows),
             cx.listener(Self::on_key_down),
             &focus,
             &self.scroll,

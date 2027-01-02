@@ -89,6 +89,11 @@ pub(super) fn copies(keys: &Keystroke) -> bool {
     LookEvent::of(keys) == Some(LookEvent::Copy)
 }
 
+/// Whether `keys` delete what they are pressed on.
+pub(super) fn deletes(keys: &Keystroke) -> bool {
+    LookEvent::of(keys) == Some(LookEvent::Delete)
+}
+
 /// Which item of the list a key or a button of the box's asks for.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Step {
