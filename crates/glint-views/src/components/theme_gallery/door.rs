@@ -18,10 +18,10 @@ use glint_model::style::{Listed, Shelf};
 use std::rc::Rc;
 use std::sync::Arc;
 
-/// How many posters stand beside each other, and how many in a window that is less wide than that.
+/// How many posters stand beside each other, and how many on a page that is less wide than that, in rem.
 const SEEN: usize = 5;
 const FEW: usize = 3;
-const WIDE: Pixels = px(720.);
+const WIDE: f32 = 31.;
 /// How high a poster is, and how wide what it is a picture of.
 const HIGH: Pixels = px(148.);
 const POSTER: f32 = 230.;
@@ -144,8 +144,8 @@ impl Door {
         Miniature::new(&look).of_width(WINDOW).round(ROUND)
     }
 
-    /// The look there is now, with the ways on from it.
-    pub fn now(&mut self, t: &Tokens, window: &Window, cx: &mut Context<Self>) -> AnyElement {
+    /// The look there is now, with the ways on from it, on a page with so much `room` from side to side.
+    pub fn now(&mut self, t: &Tokens, room: Pixels, cx: &mut Context<Self>) -> AnyElement {
         self.read(cx);
         let theme = look_now(&self.themes, cx);
         let name = if theme.name.is_empty() {
@@ -153,7 +153,7 @@ impl Door {
         } else {
             title(&theme)
         };
-        let is_wide = window.viewport_size().width >= WIDE;
+        let is_wide = is_wide(room, cx);
         let picture = framed("settings-look", t.ring, t)
             .aria_label(crate::kit::spoken(format!("{}, {name}", t!("On now"))))
             .flex_none()
@@ -186,26 +186,21 @@ impl Door {
     }
 
     /// Some of the community's themes, and how many there are. Nothing where none are known here yet.
-    pub fn community(&mut self, t: &Tokens, window: &Window, cx: &mut Context<Self>) -> Option<(AnyElement, usize)> {
+    pub fn community(&mut self, t: &Tokens, room: Pixels, cx: &mut Context<Self>) -> Option<(AnyElement, usize)> {
         self.read(cx);
         let shown = self.shown.clone();
         let many = self.themes.len();
-        (!shown.is_empty()).then(|| (self.posters(&shown, Section::Community, t, window, cx), many))
+        (!shown.is_empty()).then(|| (self.posters(&shown, Section::Community, t, room, cx), many))
     }
 
     /// The themes that are saved here, the last one first, as far as there is room for them, and how many there are
     /// where that is more. Nothing where none is.
-    pub fn saved(
-        &mut self,
-        t: &Tokens,
-        window: &Window,
-        cx: &mut Context<Self>,
-    ) -> Option<(AnyElement, Option<usize>)> {
+    pub fn saved(&mut self, t: &Tokens, room: Pixels, cx: &mut Context<Self>) -> Option<(AnyElement, Option<usize>)> {
         let themes = &state::settings(cx).themes;
         let many = themes.len();
         let saved: Vec<Work> = themes.iter().rev().take(SEEN).map(Work::saved).collect();
-        let more = (many > most_seen(window)).then_some(many);
-        (!saved.is_empty()).then(|| (self.posters(&saved, Section::Yours, t, window, cx), more))
+        let more = (many > most_seen(room, cx)).then_some(many);
+        (!saved.is_empty()).then(|| (self.posters(&saved, Section::Yours, t, room, cx), more))
     }
 
     /// `works` beside each other, which hang on the wall of `section`.
@@ -214,10 +209,10 @@ impl Door {
         works: &[Work],
         section: Section,
         t: &Tokens,
-        window: &Window,
+        room: Pixels,
         cx: &mut Context<Self>,
     ) -> AnyElement {
-        let most = most_seen(window);
+        let most = most_seen(room, cx);
         let ring = t.ring;
         let posters = works.iter().take(most).map(|work| {
             let look = self.looks.of(work, work.modes().dark(theme::is_dark(cx)), cx);
@@ -244,13 +239,14 @@ impl Door {
     }
 }
 
-/// How many posters stand beside each other in a window that is as wide as this one.
-fn most_seen(window: &Window) -> usize {
-    if window.viewport_size().width >= WIDE {
-        SEEN
-    } else {
-        FEW
-    }
+/// Whether a page with so much `room` has things beside each other that are over each other on a narrow one.
+fn is_wide(room: Pixels, cx: &App) -> bool {
+    room >= theme::rem_size(cx) * WIDE
+}
+
+/// How many posters stand beside each other on a page with so much `room`.
+fn most_seen(room: Pixels, cx: &App) -> usize {
+    if is_wide(room, cx) { SEEN } else { FEW }
 }
 
 /// A picture called `slot` that is pressed: with a frame while it is pointed at, and the `ring` where the keyboard is

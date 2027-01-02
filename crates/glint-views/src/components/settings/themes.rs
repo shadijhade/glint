@@ -21,6 +21,8 @@ use std::sync::Arc;
 /// The page.
 pub(crate) struct ThemesPanel {
     door: Entity<Door>,
+    /// How much room the page has from side to side. Settings say so each time they are drawn.
+    pub(super) room: Pixels,
     _drawn: Subscription,
 }
 
@@ -29,7 +31,11 @@ impl ThemesPanel {
     pub(super) fn new(backend: &Arc<dyn Backend>, cx: &mut Context<Self>) -> Self {
         let door = cx.new(|cx| Door::new(backend, cx));
         let drawn = cx.observe(&door, |_, _, cx| cx.notify());
-        Self { door, _drawn: drawn }
+        Self {
+            door,
+            room: px(0.),
+            _drawn: drawn,
+        }
     }
 
     /// The window as it looks now, in small and so `wide`, for the page that says where its parts are.
@@ -52,17 +58,17 @@ impl ThemesPanel {
     }
 
     /// The look there is now.
-    fn now(&self, t: &theme::Tokens, window: &Window, cx: &mut Context<Self>) -> AnyElement {
-        let mut rows = vec![self.door.update(cx, |door, cx| door.now(t, window, cx))];
+    fn now(&self, t: &theme::Tokens, cx: &mut Context<Self>) -> AnyElement {
+        let mut rows = vec![self.door.update(cx, |door, cx| door.now(t, self.room, cx))];
         rows.extend(way_back(t, cx));
         widgets::section("themes", t!("Themes"), None, rows, t)
     }
 
     /// Some of the community's themes, or what they are where none is known here yet.
-    fn community(&self, t: &theme::Tokens, window: &Window, cx: &mut Context<Self>) -> AnyElement {
+    fn community(&self, t: &theme::Tokens, cx: &mut Context<Self>) -> AnyElement {
         let (some, is_reading) = self
             .door
-            .update(cx, |door, cx| (door.community(t, window, cx), door.is_reading()));
+            .update(cx, |door, cx| (door.community(t, self.room, cx), door.is_reading()));
         let all = some
             .as_ref()
             .map(|(_, many)| Self::opens("themes-all", see_all(*many), None));
@@ -90,8 +96,8 @@ impl ThemesPanel {
     }
 
     /// The themes that are saved here, and the way to save the look there is now.
-    fn mine(&self, t: &theme::Tokens, window: &Window, cx: &mut Context<Self>) -> AnyElement {
-        let saved = self.door.update(cx, |door, cx| door.saved(t, window, cx));
+    fn mine(&self, t: &theme::Tokens, cx: &mut Context<Self>) -> AnyElement {
+        let saved = self.door.update(cx, |door, cx| door.saved(t, self.room, cx));
         let all = saved.as_ref().and_then(|(_, more)| *more).map(|many| {
             widgets::button("themes-own", see_all(many), None)
                 .on_click(|_, window, cx| Door::shows_own(window, cx))
@@ -254,14 +260,14 @@ fn see_all(many: usize) -> SharedString {
 }
 
 impl Render for ThemesPanel {
-    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let t = theme::tokens(cx).clone();
         col()
             .w_full()
             .gap(space(5.))
-            .child(self.now(&t, window, cx))
-            .child(self.community(&t, window, cx))
-            .child(self.mine(&t, window, cx))
+            .child(self.now(&t, cx))
+            .child(self.community(&t, cx))
+            .child(self.mine(&t, cx))
             .child(Self::maker(&t, cx))
             .child(Self::sharing(&t, cx))
     }

@@ -2,12 +2,12 @@
 //! their own: Find files by name, Quick search, Search inside files, Text search skips, Quick renames and folders, and
 //! History. Each control reads `state::settings` and writes through `state::update`.
 
+use super::SettingsView;
 use super::appearance::hidden_by;
 use super::labels;
 use super::pages::Page;
 use super::shortcut;
 use super::widgets::{self, Named, named, setting_row};
-use super::{SettingsView, kept_picture};
 use crate::components::keyed::keyed;
 use crate::components::style::{knobs::Section, rows::Knobs};
 use crate::explorer::{Explorer, try_explorer};
@@ -324,7 +324,7 @@ impl SettingsView {
             let knobs = self.knobs.entry(section.slot);
             let knobs = knobs.or_insert_with(|| cx.new(|cx| Knobs::new(section, false, window, cx)));
             let knobs = knobs.clone();
-            return Some(if section.slot == "layout" && kept_picture(window, cx).is_none() {
+            return Some(if section.slot == "layout" && self.kept_picture(window, cx).is_none() {
                 // The whole window in small, over what says where its parts are.
                 col()
                     .gap(space(5.))

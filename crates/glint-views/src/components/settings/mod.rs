@@ -222,14 +222,24 @@ pub struct SettingsView {
     pub(crate) integration: Entity<integration::FileExplorerRows>,
     pub about: Option<AnyView>,
     pub(crate) editors: Vec<Opener>,
-    /// Where they were dragged to.
+    /// Where they were dragged to, and how large they were pulled.
     moved: Moved,
     _subscriptions: Vec<Subscription>,
 }
 
 impl Moves for SettingsView {
-    fn moved(&mut self) -> &mut Moved {
+    fn moved(&self) -> &Moved {
+        &self.moved
+    }
+
+    fn moved_mut(&mut self) -> &mut Moved {
         &mut self.moved
+    }
+
+    /// As large as the window leaves room for, and 58 rem wide and 48 high at the most.
+    fn usual_size(window: &Window, cx: &App) -> Size<Pixels> {
+        let (room, rem) = (window.viewport_size(), theme::rem_size(cx));
+        size((room.width * 0.92).min(rem * 58.), (room.height * 0.88).min(rem * 48.))
     }
 }
 
@@ -705,24 +715,22 @@ impl SettingsView {
     }
 }
 
-/// How high Settings are: as high as the window leaves room for, and 48 rem at the most.
-fn height(window: &Window, cx: &App) -> Pixels {
-    (window.viewport_size().height * 0.88).min(theme::rem_size(cx) * 48.)
-}
-
-/// How wide the picture of the window is that stays over the page *Layout* while that scrolls, so that each change is seen
-/// in it ([#206](https://github.com/shadijhade/glint/issues/206)). None where Settings are too low for both: it is a part of
-/// the page there.
-fn kept_picture(window: &Window, cx: &App) -> Option<Pixels> {
-    /// How low Settings can be for it, in rem.
-    const LOWEST: f32 = 30.;
-    /// How much of their height it has.
-    const HIGH: f32 = 0.3;
-    let height = height(window, cx);
-    (height >= theme::rem_size(cx) * LOWEST).then(|| height * (HIGH / SHAPE))
-}
+/// Less wide than so many rem, Settings have only the signs of their pages in the list.
+const NARROW: f32 = 44.;
 
 impl SettingsView {
+    /// How wide the picture of the window is that stays over the page *Layout* while that scrolls, so that each change is
+    /// seen in it ([#206](https://github.com/shadijhade/glint/issues/206)). None where Settings are too low for both: it is
+    /// a part of the page there.
+    fn kept_picture(&self, window: &Window, cx: &App) -> Option<Pixels> {
+        /// How low Settings can be for it, in rem.
+        const LOWEST: f32 = 30.;
+        /// How much of their height it has.
+        const HIGH: f32 = 0.3;
+        let height = self.size(window, cx).height;
+        (height >= theme::rem_size(cx) * LOWEST).then(|| height * (HIGH / SHAPE))
+    }
+
     /// The sections of the page on screen, each arriving with it, and the order they are in.
     fn page_body(&mut self, window: &mut Window, t: &theme::Tokens, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let mut body: Vec<AnyElement> = Vec::new();
@@ -781,7 +789,7 @@ impl SettingsView {
                         cx.notify();
                     }))
                     .size_full()
-                    .px(space(8.))
+                    .px(space(frame::PAGE_PAD))
                     .pt(space(1.))
                     .pb(space(8.))
                     .gap(space(7.))
@@ -796,14 +804,17 @@ impl SettingsView {
 impl Render for SettingsView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let t = theme::tokens(cx).clone();
-        let height = height(window, cx);
-        let narrow = window.viewport_size().width < theme::rem_size(cx) * 48.;
+        let size = self.size(window, cx);
+        let narrow = size.width < theme::rem_size(cx) * NARROW;
+        let room = frame::room_of_page(size.width, narrow, cx);
+        self.themes.update(cx, |themes, _| themes.room = room);
         let query = self.search.read(cx).value().trim().to_string();
         let found = (!query.is_empty()).then(|| pages::find(&query));
 
         self.dim_mark(window, cx);
         widgets::on_page(found.is_none().then(|| self.page.name()));
-        let picture = kept_picture(window, cx).filter(|_| found.is_none() && self.page == Page::Layout);
+        let picture = self.kept_picture(window, cx);
+        let picture = picture.filter(|_| found.is_none() && self.page == Page::Layout);
         let picture = picture.map(|wide| self.in_small(wide.into(), cx));
         let body = match &found {
             None => self.page_body(window, &t, cx),
@@ -830,7 +841,7 @@ impl Render for SettingsView {
             .aria_label(t!("Settings"))
             .test_support()
             .relative()
-            .h(height)
+            .h(size.height)
             .w_full()
             .text_size(theme::size::SM)
             // The dialog layer is outside the workspace's tree, so the start-aligned text is set here too.
@@ -909,9 +920,7 @@ pub fn open_with(
     }
     let view = cx.new(|cx| SettingsView::new(backend, store, section, window, cx));
     cx.set_global(Open(view.downgrade()));
-    // 58 rem wide, but never wider than 92% of the window.
-    let width = (window.viewport_size().width * 0.92).min(theme::rem_size(cx) * 58.);
-    dialogs::show_moving(window, cx, width, view.clone());
+    dialogs::show_moving(window, cx, view.clone());
     let focus = view.read(cx).focus.clone();
     window.defer(cx, move |window, cx| window.focus(&focus, cx));
     view

@@ -11,6 +11,14 @@ use crate::{i18n, t, theme};
 /// How wide the list of pages is, in spacing units, and the strip of their signs that takes its place in a narrow window.
 const LIST: f32 = 56.;
 const STRIP: f32 = 13.;
+/// What is free on each side of what is on a page.
+pub(super) const PAGE_PAD: f32 = 8.;
+
+/// How much room there is for what is on a page, from side to side, in Settings that are so `wide`.
+pub(super) fn room_of_page(wide: Pixels, narrow: bool, cx: &App) -> Pixels {
+    let list = if narrow { STRIP } else { LIST };
+    wide - space(list + PAGE_PAD * 2.).to_pixels(theme::rem_size(cx))
+}
 
 /// How a page's row in the list looks.
 #[derive(Clone, Copy)]
@@ -281,7 +289,7 @@ impl SettingsView {
             .aria_description(about.clone())
             .test_support()
             .gap(space(3.))
-            .px(space(8.))
+            .px(space(PAGE_PAD))
             .pt(space(6.))
             .pb(space(4.))
             .child(
@@ -315,7 +323,7 @@ impl SettingsView {
             .border_b_1()
             .border_color(if scrolled { t.border } else { transparent_black() })
             .child(words)
-            .children(picture.map(|picture| picture.px(space(8.)).pb(space(4.))));
+            .children(picture.map(|picture| picture.px(space(PAGE_PAD)).pb(space(4.))));
         drags_by(top, "settings-page-top", cx)
     }
 
