@@ -210,10 +210,19 @@ pub fn date() -> f64 {
 /// of Greenwich, wherever the PC is.
 #[must_use]
 pub fn local() -> Option<(usize, u16, u16)> {
-    let is_real = RUNS.with(|runs| matches!(&*runs.clock.borrow(), Clock::Real { .. }));
     let date = saturating_i64(date());
-    let time = if is_real { local_time(date) } else { utc_time(date) }.ok()?;
+    let time = if stands_still() {
+        utc_time(date)
+    } else {
+        local_time(date)
+    }
+    .ok()?;
     Some((usize::from(time.wMonth.checked_sub(1)?), time.wHour, time.wMinute))
+}
+
+/// Whether the clock is one that stands still, as [tests](stand_still) have it.
+pub(crate) fn stands_still() -> bool {
+    RUNS.with(|runs| matches!(&*runs.clock.borrow(), Clock::Told { .. }))
 }
 
 /// From now on the clock of this thread is one that stands still until [`pass`] moves it, at `date` milliseconds since

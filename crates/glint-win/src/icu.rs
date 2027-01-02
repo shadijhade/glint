@@ -14,7 +14,7 @@ pub(crate) type Found = unsafe extern "system" fn() -> isize;
 pub(crate) enum Older {
     /// Languages and the names of servers.
     Common,
-    /// The order of words.
+    /// The order of words, and dates.
     Words,
 }
 

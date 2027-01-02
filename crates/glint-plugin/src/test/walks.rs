@@ -3,16 +3,25 @@
 
 #![expect(clippy::must_use_candidate, reason = "a test that asks for something looks at it")]
 
+use super::files::File;
 use super::window::{Page, Window};
 use crate::js;
+use crate::serve::Plugin;
+use crate::unpack::{MOST, Wrapped, unpack};
+use crate::wire::Failure;
 use serde_json::{Map, Value as Json, json};
 use std::collections::BTreeMap;
 
-/// A text that was written down, or bytes in base64.
+/// A text that was written down, by itself or as the "text" of something, or bytes in base64.
 pub fn bytes_of(written: &Json) -> Vec<u8> {
     match written["base64"].as_str() {
         Some(packed) => js::from_base64(packed).expect("bytes in base64"),
-        None => written.as_str().unwrap_or_default().as_bytes().to_vec(),
+        None => written["text"]
+            .as_str()
+            .or_else(|| written.as_str())
+            .unwrap_or_default()
+            .as_bytes()
+            .to_vec(),
     }
 }
 
@@ -174,4 +183,235 @@ pub fn compares(window: &Window, page: &Page, call: u64, step: &Json) -> Option<
         .or_else(|| difference(&json!(is_shown && !is_closed), &step["isOpen"], "whether it is open"))
         .or_else(|| if step["isOpen"] == true { shown() } else { None })
         .or_else(|| difference(&json!(page.notices()), &step["notices"], "the notices"))
+}
+
+/// Whether a button only closes the page, which Glint does by itself.
+fn closes(window: &Window, page: &Page, label: &str) -> bool {
+    let buttons = window.glint.buttons(page.number);
+    buttons
+        .iter()
+        .any(|button| button["label"] == label && button["press"].is_null())
+}
+
+/// A text as Glint shows it where there is room for so many signs: with a sign in the place of what is left out.
+fn shortened(text: &str, most: usize) -> String {
+    let signs: Vec<char> = text.chars().collect();
+    if signs.len() <= most {
+        return text.to_owned();
+    }
+    let end = (most - 1) * 2 / 5;
+    let begins: String = signs[..most - 1 - end].iter().collect();
+    let ends: String = signs[signs.len() - end..].iter().collect();
+    format!("{}…{}", begins.trim_end(), ends.trim_start())
+}
+
+/// A number that stands for some bytes.
+pub fn sum_of(bytes: &[u8]) -> u32 {
+    let one = |sum: u32, byte: &u8| (sum ^ u32::from(*byte)).wrapping_mul(16_777_619);
+    bytes.iter().fold(2_166_136_261, one)
+}
+
+/// The same without the numbers of the temporary folders, which are others than with the script.
+fn unnumbered(text: &str) -> String {
+    const FOLDER: &str = "\\Temp\\glint-";
+    let mut pieces = text.split(FOLDER);
+    let mut all = pieces.next().unwrap_or_default().to_owned();
+    for piece in pieces {
+        all.push_str(FOLDER);
+        all.push_str(piece.trim_start_matches(|digit: char| digit.is_ascii_digit()));
+    }
+    all
+}
+
+/// Paths and texts with them, as both sides have them. In which order the `paths` were written down says nothing.
+fn plainly(key: &str, value: &Json) -> Json {
+    match value {
+        Json::String(text) => unnumbered(text).into(),
+        Json::Array(list) => {
+            let mut list: Vec<Json> = list.iter().map(|one| plainly("", one)).collect();
+            if matches!(key, "paths" | "downloads") {
+                list.sort_by(|one, other| {
+                    js::order(one.as_str().unwrap_or_default(), other.as_str().unwrap_or_default())
+                });
+            }
+            Json::Array(list)
+        }
+        Json::Object(pairs) => {
+            let pairs = pairs.iter().map(|(key, value)| (unnumbered(key), plainly("", value)));
+            Json::Object(pairs.collect())
+        }
+        other => other.clone(),
+    }
+}
+
+/// Somebody who goes through the pages of a plugin as they once went through those of its script.
+pub struct Walk {
+    /// The window that they are in front of.
+    pub window: Window,
+    page: Option<Page>,
+    /// The numbers of the steps that they agree to, for each plan that they are shown.
+    agreed: Vec<Vec<usize>>,
+}
+
+impl Walk {
+    /// At the beginning of a `walk`, in a window of its "language" on a PC with its "files". Each of these was written down as
+    /// something that `bytes` can read, and folders as nothing.
+    pub fn begin(plugin: Plugin, may: &Json, walk: &Json, bytes: impl Fn(&Json) -> Vec<u8>) -> Self {
+        let language = walk["language"].as_str().unwrap_or("en");
+        let about = json!({ "language": language, "isRightToLeft": matches!(language, "ar" | "he") });
+        let window = Window::open(plugin, may, about);
+        for (path, about) in walk["files"].as_object().into_iter().flatten() {
+            let mut file = if about.is_null() {
+                File::folder()
+            } else {
+                File::of_bytes(bytes(about))
+            };
+            file.modified = about["modified"].as_u64();
+            file.is_online = about["isOnline"] == true;
+            window.around.files.borrow_mut().add(path.trim_end_matches('\\'), file);
+        }
+        Self {
+            window,
+            page: None,
+            agreed: serde_json::from_value(walk["agreed"].clone()).unwrap_or_default(),
+        }
+    }
+
+    /// Does one step, and says where that isn't as it was with the script: `["run", "convert", "C:\\a.eml"]`, or what [`goes`]
+    /// does with a page, where a list that is opened stands by its name.
+    pub fn goes(&mut self, step: &Json) -> Option<String> {
+        let does = step["does"].as_array().expect("a step");
+        let text = |at: usize| does.get(at).and_then(Json::as_str).unwrap_or_default();
+        let number = |at: usize| usize::try_from(does[at].as_u64().unwrap_or(0)).unwrap_or(0);
+        let texts: Vec<&str> = does.iter().filter_map(Json::as_str).collect();
+        let plans = self.window.around.plans.borrow().len();
+        *self.window.around.agrees.borrow_mut() = self.agreed.get(plans).cloned();
+        // Only one page is open at a time.
+        let is_first = matches!(text(0), "run" | "preview" | "place" | "columns" | "marks");
+        if is_first && let Some(page) = self.page.take() {
+            page.close();
+        }
+        let call = match text(0) {
+            "columns" => return self.columns(text(1), &step["came"]),
+            "marks" => return self.marks(text(1), text(2), &step["came"]),
+            "run" => self.shows(self.window.begin(text(1), &texts[2..])),
+            "preview" => self.shows(self.window.begin_preview(text(1), text(2))),
+            "place" => self.shows(self.window.begin_place(text(1))),
+            what => {
+                let page = self.page.as_ref().expect("a page is open");
+                if what == "press" && closes(&self.window, page, text(1)) {
+                    page.close();
+                    return None;
+                }
+                match what {
+                    "tab" => page.goes_to(text(1)),
+                    "drop" => page.drops(&texts[1..]),
+                    "open" => page.list(text(1)).opening(number(2)),
+                    "choose" => page.list(text(1)).choosing(text(2), number(3)),
+                    _ => goes(&self.window, page, &step["does"]),
+                }
+            }
+        };
+        self.differs(call, step, is_first)
+    }
+
+    fn shows(&mut self, page: Page) -> u64 {
+        let number = page.number;
+        self.page = Some(page);
+        number
+    }
+
+    fn columns(&self, path: &str, came: &Json) -> Option<String> {
+        let gold = came.as_object().cloned().unwrap_or_default();
+        let names: Vec<&str> = gold.keys().map(String::as_str).collect();
+        let values = self.window.columns(&names, &[path]).swap_remove(0);
+        let own: Map<String, Json> = names.iter().map(|name| (*name).to_owned()).zip(values).collect();
+        difference(&Json::Object(own), came, "the columns")
+    }
+
+    fn marks(&self, name: &str, path: &str, came: &Json) -> Option<String> {
+        let mut marks = self.window.marks(name, path).expect("the marks");
+        for (name, mark) in &mut marks {
+            let most = if name == "." { 40 } else { 12 };
+            mark["text"] = shortened(mark["text"].as_str().unwrap_or_default(), most).into();
+        }
+        difference(&Json::Object(marks), came, "the marks")
+    }
+
+    /// Where something isn't as it was after the same step with the script. Only what had changed there was written down. No page
+    /// is open if its `first` call has failed.
+    fn differs(&self, call: u64, step: &Json, is_first: bool) -> Option<String> {
+        let (glint, around) = (&self.window.glint, &self.window.around);
+        let page = self.page.as_ref().expect("a page is open");
+        let failed = match glint.answered.borrow().get(&call).expect("it has ended") {
+            Err(failure) if *failure != Failure::Cancelled => json!(page.failed(call).split('\n').next()),
+            _ => Json::Null,
+        };
+        let told = glint.told.borrow();
+        let of_page = |method: &str| {
+            let own = told
+                .iter()
+                .filter(|(own, params)| own == method && params["page"] == page.number);
+            own.map(|(_, params)| params.clone()).collect::<Vec<Json>>()
+        };
+        let has_begun = !is_first || failed.is_null();
+        let is_shown = glint.shown.borrow().contains_key(&page.number);
+        let is_open = has_begun && is_shown && of_page("close").is_empty();
+        let far = of_page("progress").into_iter().map(|mut far| {
+            far.as_object_mut().and_then(|far| far.remove("page"));
+            js::tidy(far)
+        });
+        let plans = around.plans.borrow();
+        let plans = plans
+            .iter()
+            .map(|(title, steps)| json!({ "title": title, "steps": steps }));
+        let files = around.files.borrow();
+        let (paths, mut own) = (files.paths(), Map::new());
+        let written = step["files"].as_object().into_iter().flatten().map(|(path, _)| {
+            let path = unnumbered(path);
+            let own = paths.iter().find(|own| unnumbered(own) == path);
+            let sum = own
+                .map(|own| files.bytes(own))
+                .map(|bytes| (bytes.len(), sum_of(&bytes)));
+            (path, json!(sum))
+        });
+        own.insert("files".into(), Json::Object(written.collect()));
+        own.insert("notices".into(), json!(page.notices()));
+        own.insert("progress".into(), far.collect());
+        own.insert("copied".into(), json!(*around.copied.borrow()));
+        own.insert("opened".into(), json!(*around.opened.borrow()));
+        own.insert("revealed".into(), json!(*around.revealed.borrow()));
+        own.insert("downloads".into(), json!(files.downloads()));
+        own.insert("plans".into(), plans.collect());
+        own.insert("paths".into(), json!(paths));
+        if is_open {
+            own.insert("page".into(), tidied(&page.shown()));
+        }
+        difference(&plainly("", &failed), &plainly("", &step["failed"]), "the failure")
+            .or_else(|| difference(&json!(is_open), &step["isOpen"], "whether it is open"))
+            .or_else(|| {
+                own.iter().find_map(|(key, own)| {
+                    let gold = step.get(key)?;
+                    let gold = if key == "page" { &tidied(gold) } else { gold };
+                    difference(&plainly(key, own), &plainly(key, gold), key)
+                })
+            })
+    }
+}
+
+/// Goes each of the walks that are `packed` with zlib, as `begin` begins it, and says of those that went otherwise than with the
+/// script how they did.
+pub fn wrong(packed: &[u8], begin: impl Fn(&Json) -> Walk) -> Vec<String> {
+    let unpacked = unpack(packed, Wrapped::Zlib, MOST);
+    let walks: Vec<Json> = serde_json::from_slice(&unpacked.bytes).expect("the walks");
+    assert!(walks.len() > 20, "{} walks", walks.len());
+    let wrong = walks.iter().filter_map(|walk| {
+        let mut own = begin(walk);
+        let mut steps = walk["steps"].as_array().into_iter().flatten().enumerate();
+        steps.find_map(|(number, step)| {
+            let how = own.goes(step)?;
+            Some(format!("walk {}, step {number} {}: {how}", walk["seed"], step["does"]))
+        })
+    });
+    wrong.collect()
 }

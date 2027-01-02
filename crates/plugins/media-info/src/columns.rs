@@ -6,51 +6,25 @@ use crate::media::notes::size_of;
 use crate::media::types::{BitrateMode, Format, Report, VideoTrack, Wanted, is_media};
 use crate::media::unless_zero;
 use glint_plugin::files::Item;
-use glint_plugin::js;
-use glint_plugin::now::{self, Together};
 use glint_plugin::page::Cell;
-use glint_plugin::run::Shared;
-use std::cell::RefCell;
-use std::collections::HashMap;
+use glint_plugin::{js, known};
 use std::rc::Rc;
 
 /// What is known of a file, if it can be read.
 type Seen = Option<Rc<Report>>;
 
-/// What is known of the files of a list, by their paths.
-struct Sheet {
-    of: Together,
-    files: HashMap<String, Shared<Seen>>,
-}
-
 /// What is known of the files of each list that Glint asks for now.
 #[derive(Default)]
-pub struct Known(RefCell<Vec<Sheet>>);
+pub struct Known(known::Known<Seen>);
 
 impl Known {
     /// What is known of an item, which is looked at only the first time that its list asks for it.
     pub async fn of(&self, item: &Item) -> Seen {
-        if !is_to_be_read(item) {
-            return None;
+        if is_to_be_read(item) {
+            self.0.of(item, look).await
+        } else {
+            None
         }
-        let Some(of) = now::together() else {
-            return look(item.clone()).await;
-        };
-        self.seen_for(of, item).await
-    }
-
-    fn seen_for(&self, of: Together, item: &Item) -> impl Future<Output = Seen> + use<> {
-        let mut sheets = self.0.borrow_mut();
-        sheets.retain(|sheet| sheet.of.goes_on());
-        let begin = || Shared::begin(look(item.clone()));
-        if let Some(sheet) = sheets.iter_mut().find(|sheet| sheet.of == of) {
-            return sheet.files.entry(item.path.clone()).or_insert_with(begin).seen();
-        }
-        let file = begin();
-        let seen = file.seen();
-        let files = HashMap::from([(item.path.clone(), file)]);
-        sheets.push(Sheet { of, files });
-        seen
     }
 }
 

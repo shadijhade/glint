@@ -15,6 +15,7 @@ mod automation;
 pub mod clipboard;
 pub mod collation;
 pub mod com;
+pub mod dates;
 pub mod delete_question;
 pub mod desktop;
 pub mod dialogs;

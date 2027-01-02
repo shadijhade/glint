@@ -3,10 +3,11 @@
 
 use super::js;
 use super::now::app;
-use super::sides;
 use super::words::Value;
+use super::{run, sides};
 use glint_num::{nearest_f64, saturating_i64};
-use glint_win::locale::{Locale, Seconds, Setting};
+use glint_win::dates::Span;
+use glint_win::locale::{Locale, Moment, Seconds, Setting};
 use std::fmt::Write as _;
 use std::sync::OnceLock;
 
@@ -171,33 +172,75 @@ pub enum Clock {
     Seconds,
 }
 
-/// When something was, so many `milliseconds` since 1970, as Glint writes it: "Oct 3, 2026 4:15 PM".
+/// When something was, so many `milliseconds` since 1970, as Glint writes it: "Oct 3, 2026 4:15 PM". By a clock that stands
+/// still it is the time of Greenwich, as it is written in the United States, wherever the PC is.
 #[must_use]
 pub fn date(milliseconds: f64, clock: Clock) -> String {
-    let Ok(when) = glint_win::time::local_time(saturating_i64(milliseconds)) else {
-        return String::new();
+    if run::stands_still() {
+        return date_in_utc(milliseconds, clock);
+    }
+    let when = glint_win::time::local_time(saturating_i64(milliseconds));
+    when.map(|when| date_of(&(&when).into(), clock)).unwrap_or_default()
+}
+
+/// The same as a clock in Greenwich shows it. It is for the time that one somewhere else shows, once that is added.
+#[must_use]
+pub fn date_in_utc(milliseconds: f64, clock: Clock) -> String {
+    let when = glint_win::time::utc_time(saturating_i64(milliseconds));
+    when.map(|when| date_of(&(&when).into(), clock)).unwrap_or_default()
+}
+
+fn date_of(when: &Moment, clock: Clock) -> String {
+    let locale = if run::stands_still() {
+        Locale::new(Some("en-US"))
+    } else {
+        Locale::default()
     };
-    let locale = Locale::default();
-    let when = (&when).into();
-    let day = locale.date(&when, &locale.short_date_picture()).unwrap_or_default();
+    let day = locale.date(when, &locale.short_date_picture()).unwrap_or_default();
     let seconds = match clock {
         Clock::None => return day,
         Clock::Minutes => Seconds::Hidden,
         Clock::Seconds => Seconds::Shown,
     };
-    match locale.time(&when, seconds) {
+    match locale.time(when, seconds) {
         // With a mere space between them, as Glint has it in all languages.
         Ok(time) => format!("{day} {time}"),
         Err(_) => day,
     }
 }
 
+/// From when to when something is, in the words of the person's region: "Thursday, December 24, 2026, 10:00 – 11:30 AM".
+/// Where Windows has none for that it is one date behind the other, and so it is by a clock that stands still: those words
+/// aren't the same in all versions of Windows.
+#[must_use]
+pub fn span(begin: f64, end: f64, style: Span) -> String {
+    let words = if run::stands_still() {
+        None
+    } else {
+        style.write(&app().locale, begin, end)
+    };
+    words.unwrap_or_else(|| {
+        let clock = if style.has_time { Clock::Minutes } else { Clock::None };
+        let written = if style.is_utc { date_in_utc } else { date };
+        let (begin, end) = (written(begin, clock), written(end, clock));
+        if begin == end {
+            begin
+        } else {
+            format!("{begin} – {end}")
+        }
+    })
+}
+
 /// By how many milliseconds this PC's clock is ahead of UTC at a moment, which is so many `milliseconds` since 1970. It is below
-/// 0 west of Greenwich. Before the year 1601, which Windows knows nothing of, it is as it was then.
+/// 0 west of Greenwich, and 0 by a clock that stands still. Before the year 1601, which Windows knows nothing of, it is as it
+/// was then.
 #[must_use]
 pub fn ahead_at(milliseconds: f64) -> f64 {
     /// The second day of 1601.
     const FIRST: f64 = -11_644_387_200_000.0;
+    if run::stands_still() {
+        return 0.0;
+    }
     let when = glint_win::time::local_time(saturating_i64(milliseconds.max(FIRST)));
     when.ok()
         .and_then(|when| glint_win::time::utc_offset_ms(&when).ok())

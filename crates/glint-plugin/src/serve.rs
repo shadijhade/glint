@@ -7,7 +7,7 @@ pub use hooks::{Found, Mark};
 use super::agents;
 use super::fault::{Done, Fault, Stop};
 use super::files::Item;
-use super::now::{self, App, Call, TIDIES};
+use super::now::{self, App, Call, TIDIES, locale_of};
 use super::page::{Cell as Value, Filled, Pressed, Shown, View};
 use super::picture::Picture;
 use super::run::{self, Later, Turns};
@@ -254,6 +254,7 @@ impl Served {
                     language: text("language", "en"),
                     is_right_to_left: params.get("isRightToLeft").and_then(Json::as_bool).unwrap_or(false),
                     region: text("region", "en-US"),
+                    locale: locale_of(&text("region", "en-US"), &text("calendar", ""), &text("hourCycle", "")),
                     decimal: text("decimal", "."),
                     group: text("group", ","),
                 };

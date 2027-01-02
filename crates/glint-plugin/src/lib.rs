@@ -41,6 +41,7 @@ pub mod fault;
 pub mod files;
 pub mod format;
 pub mod js;
+pub mod known;
 pub mod letters;
 mod listing;
 pub mod looks;

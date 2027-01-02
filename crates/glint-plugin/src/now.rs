@@ -26,6 +26,8 @@ pub struct App {
     pub is_right_to_left: bool,
     /// Windows' region, whose dates and numbers Glint writes: "de-DE".
     pub region: String,
+    /// The same as `Intl` has it, with the calendar and the clock that the person has set: `de-DE-u-ca-gregory-hc-h23-nu-latn`.
+    pub locale: String,
     /// What stands before the decimals of a number there, and between its groups of digits.
     pub decimal: String,
     /// See `decimal`.
@@ -39,10 +41,26 @@ impl Default for App {
             language: "en".into(),
             is_right_to_left: false,
             region: "en-US".into(),
+            locale: locale_of("en-US", "", ""),
             decimal: ".".into(),
             group: ",".into(),
         }
     }
+}
+
+/// What `Intl` has to be given to write as the rest of Glint does: a `region`, its `calendar` and its `clock`, and the digits
+/// that Glint has everywhere.
+pub(crate) fn locale_of(region: &str, calendar: &str, clock: &str) -> String {
+    let is_tag = |tag: &str| (1..=8).contains(&tag.len()) && tag.bytes().all(|sign| sign.is_ascii_alphanumeric());
+    // Windows can have regions that somebody has made, by any name.
+    let mut locale = if region.split('-').all(is_tag) { region } else { "en-US" }.to_owned();
+    locale.push_str("-u");
+    for (name, value) in [("ca", calendar), ("hc", clock), ("nu", "latn")] {
+        if !value.is_empty() {
+            locale.extend(["-", name, "-", value]);
+        }
+    }
+    locale
 }
 
 /// The call of Glint's that the code which runs is for.

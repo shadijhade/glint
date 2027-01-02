@@ -80,8 +80,10 @@ pub fn code(text: &str, language: &str) -> Block {
         longest = longest.max(run);
     }
     let fence = "`".repeat(longest + 1);
-    let cut = cut.strip_suffix('\n').unwrap_or(&cut);
-    let cut = cut.strip_suffix('\r').unwrap_or(cut);
+    let cut = match cut.strip_suffix('\n') {
+        Some(lines) => lines.strip_suffix('\r').unwrap_or(lines),
+        None => &cut,
+    };
     Block::Text(format!("{fence}{language}\n{cut}\n{fence}"))
 }
 
