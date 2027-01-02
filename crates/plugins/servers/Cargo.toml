@@ -1,0 +1,26 @@
+[package]
+name = "glint-servers"
+description = "Servers & Buckets: a plugin of Glint's own makers whose code is this program, which opens folders on servers and sends files there"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+# The program that the plugin's `plugin.json` names as its code (`"native"`).
+[[bin]]
+name = "glint-servers"
+path = "src/main.rs"
+
+[dependencies]
+glint-plugin = { path = "../../glint-plugin" }
+glint-num = { path = "../../glint-num" }
+# The order of names, and the hashes and random numbers that servers want for a sign-in.
+glint-win = { path = "../../glint-win" }
+serde_json.workspace = true
+
+[dev-dependencies]
+glint-plugin = { path = "../../glint-plugin", features = ["test-support"] }
