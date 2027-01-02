@@ -1,39 +1,25 @@
-//! The names of languages in any of them. Windows has them in ICU: in `icuuc.dll` since Windows 10 1703, and in `icu.dll`
-//! too since 1903. The function is looked up when first needed rather than linked.
+//! The names of languages in any of them.
 
-use crate::com;
+use crate::icu::{self, Found, Older};
 use std::ffi::{CString, c_char};
 use std::sync::LazyLock;
-use windows::Win32::System::LibraryLoader::{GetProcAddress, LOAD_LIBRARY_SEARCH_SYSTEM32, LoadLibraryExW};
-use windows::core::{PCWSTR, s, w};
+use windows::core::{PCSTR, s};
 
 /// `uloc_getDisplayLanguage(locale, displayLocale, language, languageCapacity, status)`.
 type DisplayLanguage = unsafe extern "C" fn(*const c_char, *const c_char, *mut u16, i32, *mut i32) -> i32;
 
-type Found = unsafe extern "system" fn() -> isize;
+const NAME: PCSTR = s!("uloc_getDisplayLanguage");
 
 /// What ICU says when it has no name and writes the language's code in its place.
 const U_USING_DEFAULT_WARNING: i32 = -127;
 
-/// The function, looked up once for the process: the DLL stays loaded for its life.
-static DISPLAY_LANGUAGE: LazyLock<Option<DisplayLanguage>> = LazyLock::new(|| {
-    display_language_in(w!("icu.dll")).or_else(|| {
-        // The older DLL needs COM in the thread that calls it.
-        com::mta();
-        display_language_in(w!("icuuc.dll"))
-    })
-});
+static DISPLAY_LANGUAGE: LazyLock<Option<DisplayLanguage>> =
+    LazyLock::new(|| icu::function(NAME, Older::Common).map(as_display_language));
 
-fn display_language_in(dll: PCWSTR) -> Option<DisplayLanguage> {
-    // SAFETY: the name is a literal that ends in a zero. The DLL is one of Windows' own and stays loaded for the life of
-    // the process. The function is looked up by its documented name and cast to its documented signature:
-    // `int32_t uloc_getDisplayLanguage(const char*, const char*, UChar*, int32_t, UErrorCode*)`, by C's calling
-    // convention.
-    unsafe {
-        let dll = LoadLibraryExW(dll, None, LOAD_LIBRARY_SEARCH_SYSTEM32).ok()?;
-        let found = GetProcAddress(dll, s!("uloc_getDisplayLanguage"))?;
-        Some(std::mem::transmute::<Found, DisplayLanguage>(found))
-    }
+fn as_display_language(found: Found) -> DisplayLanguage {
+    // SAFETY: the function was looked up by its name, and this is its documented signature:
+    // `int32_t uloc_getDisplayLanguage(const char*, const char*, UChar*, int32_t, UErrorCode*)`, by C's calling convention.
+    unsafe { std::mem::transmute::<Found, DisplayLanguage>(found) }
 }
 
 /// What the language with the ISO 639 `code` ("de", "deu" or "ger") is called in the language `spoken` ("en", "pt-BR"):
@@ -67,6 +53,7 @@ pub fn name_of(code: &str, spoken: &str) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::com;
 
     #[test]
     fn a_language_has_its_name_in_another_one() {
@@ -89,6 +76,6 @@ mod tests {
     #[test]
     fn the_older_dll_has_it_too() {
         com::mta();
-        assert!(display_language_in(w!("icuuc.dll")).is_some());
+        assert!(icu::function_in(Older::Common.dll(), NAME).is_some());
     }
 }

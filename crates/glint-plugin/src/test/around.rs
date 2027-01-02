@@ -42,6 +42,27 @@ impl From<&str> for Played {
 /// What does for a test what a program would. It can read and write whatever there is.
 type Plays = Box<dyn FnMut(&Started, &RefCell<Files>) -> Played>;
 
+/// A program that answers what it hears, as long as it runs.
+pub trait Answers {
+    /// What it says to these `bytes`, in the parts in which that comes.
+    fn hears(&mut self, bytes: &[u8]) -> Vec<Vec<u8>>;
+
+    /// How it has ended by itself, if it has: what it says of its errors then, and its code. It also ends when it is told
+    /// that it hears no more.
+    fn ended(&self) -> Option<(Vec<u8>, i64)> {
+        None
+    }
+}
+
+/// Starts a program that answers.
+type Begins = Box<dyn FnMut(&Started) -> Box<dyn Answers>>;
+
+/// What is there for a program in a test.
+enum Kind {
+    AtOnce(Plays),
+    Live(Begins),
+}
+
 /// A program that runs.
 struct Runs {
     program: String,
@@ -49,12 +70,19 @@ struct Runs {
     /// Whether it has got all that there is to read.
     is_whole: bool,
     says: Option<(VecDeque<Vec<u8>>, Played)>,
+    live: Option<Live>,
+}
+
+/// What answers in the place of a program, and what it has said and nobody has read yet.
+struct Live {
+    answers: Box<dyn Answers>,
+    said: VecDeque<Vec<u8>>,
 }
 
 /// The programs on the PC.
 #[derive(Default)]
 pub struct Programs {
-    all: BTreeMap<String, Plays>,
+    all: BTreeMap<String, Kind>,
     running: BTreeMap<u64, Runs>,
     last: u64,
     /// How each of them was started, in order, by its name.
@@ -64,7 +92,27 @@ pub struct Programs {
 impl Programs {
     /// From now on the program `name` is there, and `plays` says what it does.
     pub fn add(&mut self, name: &str, plays: impl FnMut(&Started, &RefCell<Files>) -> Played + 'static) {
-        self.all.insert(name.to_owned(), Box::new(plays));
+        self.all.insert(name.to_owned(), Kind::AtOnce(Box::new(plays)));
+    }
+
+    /// From now on the program `name` is there, and what `begins` gives answers in its place while it runs.
+    pub fn add_live(&mut self, name: &str, begins: impl FnMut(&Started) -> Box<dyn Answers> + 'static) {
+        self.all.insert(name.to_owned(), Kind::Live(Box::new(begins)));
+    }
+
+    /// How many programs run right now.
+    #[must_use]
+    pub fn running(&self) -> usize {
+        self.running.len()
+    }
+
+    /// Whether there is nothing to read from the program that is asked for it, so that the plugin waits.
+    pub(super) fn is_silent(&self, params: &Json) -> bool {
+        let runs = params["run"].as_u64().and_then(|run| self.running.get(&run));
+        runs.is_some_and(|runs| {
+            let live = runs.live.as_ref();
+            live.is_some_and(|live| live.said.is_empty() && !runs.is_whole && live.answers.ended().is_none())
+        })
     }
 
     /// What the plugin asks for with `run.<what>`.
@@ -93,17 +141,36 @@ impl Programs {
                     input: Vec::new(),
                 };
                 self.last += 1;
+                let live = match self.all.get_mut(name) {
+                    Some(Kind::Live(begins)) => {
+                        self.started.push((name.to_owned(), started.clone()));
+                        Some(Live {
+                            answers: begins(&started),
+                            said: VecDeque::new(),
+                        })
+                    }
+                    _ => None,
+                };
                 let runs = Runs {
                     program: name.to_owned(),
                     started,
                     is_whole: params["input"] != true,
                     says: None,
+                    live,
                 };
                 self.running.insert(self.last, runs);
                 plainly(json!(self.last))
             }
+            // One that has ended needn't have read all there is.
+            "read" | "write" | "end" if !self.running.contains_key(&run) => {
+                Err(Failure::Broken("no program with this number runs".into()))
+            }
             "write" => {
-                self.at(run).started.input.extend_from_slice(bytes);
+                let runs = self.at(run);
+                match &mut runs.live {
+                    Some(live) => live.said.extend(live.answers.hears(bytes)),
+                    None => runs.started.input.extend_from_slice(bytes),
+                }
                 plainly(Json::Null)
             }
             "end" => {
@@ -127,6 +194,14 @@ impl Programs {
 
     fn reads(&mut self, run: u64, files: &RefCell<Files>) -> (Json, Vec<u8>) {
         let mut runs = self.running.remove(&run).expect("a program that runs");
+        if let Some(live) = &mut runs.live {
+            if let Some(part) = live.said.pop_front() {
+                self.running.insert(run, runs);
+                return (json!({ "out": part.len(), "code": null }), part);
+            }
+            let (errors, code) = live.answers.ended().unwrap_or_default();
+            return (json!({ "out": 0, "code": code }), errors);
+        }
         if !runs.is_whole {
             // It waits for what it has to read.
             self.running.insert(run, runs);
@@ -134,7 +209,9 @@ impl Programs {
         }
         let (mut parts, played) = runs.says.take().unwrap_or_else(|| {
             self.started.push((runs.program.clone(), runs.started.clone()));
-            let plays = self.all.get_mut(&runs.program).expect("a program that is there");
+            let Some(Kind::AtOnce(plays)) = self.all.get_mut(&runs.program) else {
+                panic!("{} isn't there any more", runs.program);
+            };
             let mut played = plays(&runs.started, files);
             (std::mem::take(&mut played.out).into(), played)
         });
@@ -190,6 +267,8 @@ pub struct Others {
     last: u64,
     /// The servers that the person lets the plugin reach.
     pub servers: Vec<String>,
+    /// Whether they say no when the plugin asks for another one.
+    pub is_turned_down: bool,
     /// The devices in the person's network.
     pub devices: Vec<String>,
 }
@@ -209,6 +288,7 @@ impl Others {
             ("servers", "add") if !files.may("reach", "added") => {
                 Err(Failure::Refused("nothing in \"may\" is about \"added\" servers".into()))
             }
+            ("servers", "add") if self.is_turned_down => plainly(json!(false)),
             ("servers", "add") => {
                 if !self.servers.iter().any(|server| server == address) {
                     self.servers.push(address.to_owned());

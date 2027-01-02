@@ -7,9 +7,10 @@ use crate::page::{Cell, ui};
 use crate::picture::Picture;
 use crate::plan::{Step, plan};
 use crate::programs::{self, program};
+use crate::run::{both, pause};
 use crate::serve::{Found, Mark, Plugin, Stay};
 use crate::store::{self, secret};
-use crate::test::{Around, File, Played, Replied, Window};
+use crate::test::{Around, File, Played, Replied, Started, Talks, Window};
 use crate::threads::{Says, apart};
 use serde_json::{Value as Json, json};
 use std::cell::RefCell;
@@ -321,6 +322,73 @@ fn a_program_says_what_it_does_while_it_runs_and_why_it_failed() {
     );
 }
 
+/// Says each word back, two bytes at a time, until it hears "bye".
+#[derive(Default)]
+struct Echo {
+    is_over: bool,
+}
+
+impl Talks for Echo {
+    fn hears(&mut self, bytes: &[u8]) -> Vec<Vec<u8>> {
+        self.is_over = bytes.ends_with(b"bye");
+        bytes.chunks(2).map(<[u8]>::to_vec).collect()
+    }
+
+    fn ended(&self) -> Option<(Vec<u8>, i64)> {
+        self.is_over.then(|| (b"gone".to_vec(), 3))
+    }
+}
+
+#[test]
+fn a_program_answers_what_is_said_to_it_while_it_runs() {
+    let makes = |around: &Around| {
+        let begins = |_: &Started| Box::new(Echo::default()) as Box<dyn Talks>;
+        around.programs.borrow_mut().add_live("echo", begins);
+    };
+    let (end, window) = runs(&json!([{ "run": ["echo"] }]), &[], makes, |_| async move {
+        let words = programs::Words::new();
+        let mut echo = program("echo", ["-v"]).hears(&words).start().await?;
+        // What is said at once goes together.
+        words.say(b"on");
+        words.say(b"e");
+        let first = (echo.part().await?, echo.part().await?);
+        assert_eq!(first, (Some(b"on".to_vec()), Some(b"e".to_vec())));
+        // Nobody says anything, and the plugin goes on meanwhile.
+        let late = async {
+            for _ in 0..50 {
+                pause().await;
+            }
+            words.say(b"two");
+        };
+        assert_eq!(both(echo.part(), late).await.0, Ok(Some(b"tw".to_vec())));
+        assert_eq!(echo.part().await?, Some(b"o".to_vec()));
+        words.end();
+        words.say(b"nobody hears that");
+        assert_eq!(echo.part().await?, None);
+
+        // One that ends by itself says why, and nothing more is said to it.
+        let words = programs::Words::new();
+        let mut echo = program("echo", [""; 0]).hears(&words).start().await?;
+        words.say(b"bye");
+        assert_eq!(echo.part().await?, Some(b"by".to_vec()));
+        assert_eq!(echo.part().await?, Some(b"e".to_vec()));
+        let Err(Fault::Exited(exited)) = echo.part().await else {
+            panic!("it ended well");
+        };
+        assert_eq!((exited.code, exited.errors.as_str()), (3, "gone"));
+
+        // One that nobody has any more is ended.
+        let words = programs::Words::new();
+        drop(program("echo", [""; 0]).hears(&words).start().await?);
+        words.say(b"x");
+        Ok(())
+    });
+    assert_eq!(end, Ok(()));
+    let asked = window.glint.asked.borrow();
+    let writes = asked.iter().filter(|(method, _)| method == "run.write").count();
+    assert_eq!((writes, window.around.programs.borrow().running()), (3, 0));
+}
+
 #[test]
 fn another_computer_is_asked_when_the_plugin_may_reach_it() {
     let makes = |around: &Around| {
@@ -330,7 +398,9 @@ fn another_computer_is_asked_when_the_plugin_may_reach_it() {
             let is_there = asked.url.ends_with("/there");
             Ok(Replied {
                 status: if is_there { 200 } else { 404 },
-                headers: vec![("X-Kind".into(), asked.method.clone())],
+                headers: ["X-Kind", "x-kind"]
+                    .map(|name| (name.into(), asked.method.clone()))
+                    .into(),
                 body: if is_there {
                     asked.body.clone()
                 } else {
@@ -347,7 +417,7 @@ fn another_computer_is_asked_when_the_plugin_may_reach_it() {
             .sends(body)
             .send()
             .await?;
-        assert!(answer.is_ok() && answer.header("x-kind") == Some("PUT"));
+        assert!(answer.is_ok() && answer.header("X-kind").as_deref() == Some("PUT, PUT"));
         assert_eq!(answer.json().await?, json!({ "sent": true }));
         let other = request("GET", "https://example.com/gone").send().await?;
         assert_eq!((other.is_ok(), other.status), (false, 404));
@@ -362,6 +432,39 @@ fn another_computer_is_asked_when_the_plugin_may_reach_it() {
         servers::forget(server).await?;
         assert_eq!(servers::all().await?, [""; 0]);
         assert_eq!(net::nearby(80).await?, ["192.168.1.7"]);
+        Ok(())
+    });
+    assert_eq!(end, Ok(()));
+}
+
+#[test]
+fn a_file_goes_to_another_computer_and_tells_how_far_it_is() {
+    let makes = |around: &Around| {
+        let big = File::of_bytes(vec![7; 2 * PIECE + 9]);
+        around.files.borrow_mut().add("C:\\a\\big.bin", big);
+        around.others.borrow_mut().answer(|asked| {
+            let status = if asked.body.len() == 2 * PIECE + 9 { 201 } else { 400 };
+            Ok(Replied {
+                status,
+                ..Replied::default()
+            })
+        });
+    };
+    let may = json!([{ "reach": "example.com" }, { "read": "chosen" }]);
+    let (end, _) = runs(&may, &["C:\\a\\big.bin"], makes, |call| async move {
+        let big = call.item()?;
+        let gone = Rc::new(RefCell::new(Vec::new()));
+        let hears = Rc::clone(&gone);
+        let put = request("PUT", "https://example.com/big.bin").sends_file_by(big.pieces(0), big.size, move |count| {
+            hears.borrow_mut().push(count);
+            async { Ok(()) }
+        });
+        assert_eq!(put.send().await?.status, 201);
+        assert_eq!(*gone.borrow(), [PIECE, PIECE, 9]);
+        // Whoever hears of it can end it.
+        let put = request("PUT", "https://example.com/big.bin")
+            .sends_file_by(big.pieces(0), big.size, |_| async { Err(Fault::said("no more")) });
+        assert_eq!(put.send().await.err(), Some(Fault::said("no more")));
         Ok(())
     });
     assert_eq!(end, Ok(()));

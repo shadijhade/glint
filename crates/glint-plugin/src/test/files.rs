@@ -128,6 +128,14 @@ impl File {
     pub fn folder() -> Self {
         Self::default()
     }
+
+    /// What looks like a folder and leads to another place.
+    pub fn link_to_folder() -> Self {
+        Self {
+            is_link: true,
+            ..Self::default()
+        }
+    }
 }
 
 impl<Text: Into<String>> From<Text> for File {

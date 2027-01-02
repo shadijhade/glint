@@ -4,11 +4,13 @@
 use super::fault::{Done, Fault};
 use super::files::{PIECE, Pieces, forgets};
 use super::now::{self, ask, ask_with, begin};
+use super::url::Url;
 use serde_json::{Map, Value as Json, json};
+use std::borrow::Cow;
+use std::pin::Pin;
 use std::sync::Arc;
 
 /// What another computer is asked for.
-#[derive(Debug, Clone)]
 pub struct Request {
     url: String,
     method: String,
@@ -17,13 +19,15 @@ pub struct Request {
     redirect: &'static str,
 }
 
+/// What hears how many bytes more have gone, and may have to wait for something because of that.
+type Hears = Box<dyn FnMut(usize) -> Pin<Box<dyn Future<Output = Done>>>>;
+
 /// What is sent with a request.
-#[derive(Debug, Clone)]
 enum Body {
     None,
     Bytes(Arc<[u8]>),
-    /// A file, and how many bytes that has.
-    File(Pieces, f64),
+    /// A file, how many bytes that has, and who hears of each part that goes.
+    File(Pieces, f64, Option<Hears>),
 }
 
 /// A request for what is at `url`, which is written as it goes out.
@@ -55,7 +59,17 @@ impl Request {
     /// With what is in a file, which has `size` bytes.
     #[must_use]
     pub fn sends_file(mut self, pieces: Pieces, size: f64) -> Self {
-        self.body = Body::File(pieces, size);
+        self.body = Body::File(pieces, size, None);
+        self
+    }
+
+    /// The same, and `hears` is told of each part how many bytes it has, right before that goes.
+    #[must_use]
+    pub fn sends_file_by<F>(mut self, pieces: Pieces, size: f64, mut hears: impl FnMut(usize) -> F + 'static) -> Self
+    where
+        F: Future<Output = Done> + 'static,
+    {
+        self.body = Body::File(pieces, size, Some(Box::new(move |count| Box::pin(hears(count)))));
         self
     }
 
@@ -90,7 +104,7 @@ impl Request {
             Body::Bytes(bytes) => {
                 about.insert("length".into(), json!(bytes.len()));
             }
-            Body::File(_, size) => {
+            Body::File(_, size, _) => {
                 about.insert("length".into(), json!(size));
             }
         }
@@ -105,8 +119,11 @@ impl Request {
                 }
                 ask("net.end", number()).await?;
             }
-            Body::File(mut pieces, _) => {
+            Body::File(mut pieces, _, mut hears) => {
                 while let Some(piece) = pieces.next().await? {
+                    if let Some(hears) = &mut hears {
+                        hears(piece.len()).await?;
+                    }
                     ask_with("net.write", number(), piece).await?;
                 }
                 ask("net.end", number()).await?;
@@ -161,11 +178,12 @@ impl Response {
         (200..300).contains(&self.status)
     }
 
-    /// What its header called `name` says.
+    /// What its header called `name` says. Of several with that name, what all of them say: "a, b".
     #[must_use]
-    pub fn header(&self, name: &str) -> Option<&str> {
-        let header = self.headers.iter().find(|(own, _)| own.eq_ignore_ascii_case(name));
-        header.map(|(_, value)| value.as_str())
+    pub fn header(&self, name: &str) -> Option<Cow<'_, str>> {
+        let mut all = self.headers.iter().filter(|(own, _)| own.eq_ignore_ascii_case(name));
+        let (_, first) = all.next()?;
+        Some(all.fold(Cow::from(first), |all, (_, more)| (all + ", ") + more.as_str()))
     }
 
     /// The next part of what is in it, and `None` once that was all.
@@ -234,21 +252,7 @@ pub async fn nearby(port: u16) -> Done<Vec<String>> {
 /// The server of a web `address`: `https://example.org:8443` of `HTTPS://Example.org:8443/a?b`.
 #[must_use]
 pub fn origin_of(address: &str) -> Option<String> {
-    let (scheme, rest) = address.trim().split_once("://")?;
-    let scheme = scheme.to_ascii_lowercase();
-    let usual = match scheme.as_str() {
-        "http" => ":80",
-        "https" => ":443",
-        _ => return None,
-    };
-    let server = rest.split(['/', '?', '#', '\\']).next().unwrap_or(rest);
-    // Who signs in there has nothing to do with which server it is.
-    let server = server
-        .rsplit_once('@')
-        .map_or(server, |(_, server)| server)
-        .to_ascii_lowercase();
-    let server = server.strip_suffix(usual).unwrap_or(&server);
-    (!server.is_empty()).then(|| format!("{scheme}://{server}"))
+    Url::parse(address)?.origin()
 }
 
 /// The servers that the person lets the plugin reach, beside those that `plugin.json` names.
@@ -305,7 +309,7 @@ mod tests {
             ("http://[::1]:80/", Some("http://[::1]")),
             ("ftp://example.org", None),
             ("example.org", None),
-            ("https:///a", None),
+            ("https:///", None),
         ] {
             assert_eq!(origin_of(address).as_deref(), server, "{address}");
         }

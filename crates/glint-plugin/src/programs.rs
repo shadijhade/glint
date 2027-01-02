@@ -3,11 +3,13 @@
 use super::fault::{Done, Fault, Stop};
 use super::files::{PIECE, forgets};
 use super::now::{self, Call, ask, ask_with, begin, within};
-use super::run;
+use super::run::{self, Later};
 use serde_json::{Map, Value as Json, json};
+use std::cell::{Cell, RefCell};
 use std::collections::VecDeque;
 use std::fmt;
 use std::mem;
+use std::rc::Rc;
 use std::sync::Arc;
 
 /// How much is kept of what a program says of its errors: the end of it.
@@ -54,13 +56,76 @@ pub struct Ran {
     pub errors: String,
 }
 
+/// What a program gets to read while it runs, as somebody who answers what it says. All copies of it are for that one.
+#[derive(Clone, Default)]
+pub struct Words(Rc<Spoken>);
+
+#[derive(Default)]
+struct Spoken {
+    /// What was said since the last time that some of it went.
+    bytes: RefCell<Vec<u8>>,
+    is_over: Cell<bool>,
+    /// Whether nobody is there any more to hear it.
+    is_gone: Cell<bool>,
+    more: Later<()>,
+}
+
+impl fmt::Debug for Words {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "Words({} bytes wait)", self.0.bytes.borrow().len())
+    }
+}
+
+impl Words {
+    /// Nothing yet.
+    #[must_use]
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// The program gets these `bytes` after all that were said before. What is said in the meantime goes together.
+    pub fn say(&self, bytes: &[u8]) {
+        if !self.0.is_over.get() {
+            self.0.bytes.borrow_mut().extend_from_slice(bytes);
+            self.0.more.give(());
+        }
+    }
+
+    /// That was all.
+    pub fn end(&self) {
+        self.0.is_over.set(true);
+        self.0.more.give(());
+    }
+
+    /// What was said since the last time, once there is something. `None` after all of it.
+    async fn next(&self) -> Option<Vec<u8>> {
+        loop {
+            let bytes = mem::take(&mut *self.0.bytes.borrow_mut());
+            if !bytes.is_empty() {
+                return Some(bytes);
+            }
+            if self.0.is_over.get() {
+                return None;
+            }
+            self.0.more.clone().await;
+        }
+    }
+}
+
+/// What a program gets to read.
+#[derive(Debug, Clone)]
+enum Input {
+    Whole(Arc<[u8]>),
+    Words(Words),
+}
+
 /// A program that is to run: [`program`] begins it.
 #[derive(Debug, Clone)]
 pub struct Program {
     name: String,
     args: Vec<String>,
     folder: Option<String>,
-    input: Option<Arc<[u8]>>,
+    input: Option<Input>,
     env: Map<String, Json>,
     is_to_end: bool,
     codes: Vec<i64>,
@@ -102,7 +167,14 @@ impl Program {
     /// It gets this to read.
     #[must_use]
     pub fn reads(mut self, input: impl Into<Arc<[u8]>>) -> Self {
-        self.input = Some(input.into());
+        self.input = Some(Input::Whole(input.into()));
+        self
+    }
+
+    /// It gets to read what somebody says to it while it runs.
+    #[must_use]
+    pub fn hears(mut self, words: &Words) -> Self {
+        self.input = Some(Input::Words(words.clone()));
         self
     }
 
@@ -180,21 +252,21 @@ impl Program {
         }
         let begins = async move { begin("run.start", Json::Object(about), Arc::from([])).await };
         let run = within(call.clone(), begins).await?.answer;
+        let words = match &self.input {
+            Some(Input::Words(words)) => Some(words.clone()),
+            _ => None,
+        };
         if let Some(input) = self.input {
             // Meanwhile, or both would wait for each other. A program needn't read all there is.
             let run = run.clone();
-            let feeds = within(call.clone(), async move {
-                for piece in input.chunks(PIECE) {
-                    ask_with("run.write", json!({ "run": run }), Arc::from(piece)).await?;
-                }
-                ask("run.end", json!({ "run": run })).await
-            });
+            let feeds = within(call.clone(), feed(run, input));
             run::spawn(async move {
                 let _ = feeds.await;
             });
         }
         Ok(Running {
             run: Some(run),
+            words,
             call,
             name: self.name,
             codes: self.codes,
@@ -204,6 +276,28 @@ impl Program {
             ready: VecDeque::new(),
         })
     }
+}
+
+/// Gives the program with the number `run` all of its `input`, and says then that this was all.
+async fn feed(run: Json, input: Input) -> Done {
+    let writes = async |bytes: &[u8]| -> Done {
+        for piece in bytes.chunks(PIECE) {
+            ask_with("run.write", json!({ "run": run }), Arc::from(piece)).await?;
+        }
+        Ok(())
+    };
+    match &input {
+        Input::Whole(bytes) => writes(bytes).await?,
+        Input::Words(words) => {
+            while let Some(bytes) = words.next().await {
+                writes(&bytes).await?;
+            }
+            if words.0.is_gone.get() {
+                return Ok(());
+            }
+        }
+    }
+    ask("run.end", json!({ "run": run })).await.map(|_| ())
 }
 
 /// What a program has said since the last time.
@@ -219,6 +313,8 @@ pub struct Said {
 pub struct Running {
     /// Its number, until it has ended.
     run: Option<Json>,
+    /// What it hears while it runs.
+    words: Option<Words>,
     call: Call,
     name: String,
     codes: Vec<i64>,
@@ -326,6 +422,11 @@ impl Running {
 
 impl Drop for Running {
     fn drop(&mut self) {
+        if let Some(words) = &self.words {
+            words.0.is_gone.set(true);
+            words.0.bytes.take();
+            words.end();
+        }
         if let Some(run) = self.run.take() {
             forgets("run.stop", json!({ "run": run }));
         }

@@ -349,6 +349,9 @@ impl<L: Looks> Around<L> {
         if is_act && let Err(refused) = self.acts(glint, params) {
             return Some(Err(refused));
         }
+        if method == "run.read" && self.programs.borrow().is_silent(params) {
+            return None;
+        }
         Some(match part {
             "look" => self.look.borrow_mut().says(what, params).and_then(plainly),
             "fs" => self.files.borrow_mut().says(what, params, bytes),

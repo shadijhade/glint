@@ -13,12 +13,14 @@
 
 mod automation;
 pub mod clipboard;
+pub mod collation;
 pub mod com;
 pub mod delete_question;
 pub mod desktop;
 pub mod dialogs;
 mod direct3d;
 pub mod disks;
+pub mod domains;
 mod error;
 pub mod file_dialog;
 pub mod files;
@@ -26,6 +28,7 @@ pub mod fonts;
 pub mod gdi;
 pub mod hotkey;
 pub mod icon;
+mod icu;
 pub mod input;
 pub mod job_objects;
 pub mod jump_list;

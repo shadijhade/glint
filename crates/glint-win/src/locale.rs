@@ -11,9 +11,9 @@ use windows::Win32::Globalization::{
     ENUM_DATE_FORMATS_FLAGS, GetACP, GetDateFormatEx, GetLocaleInfoEx, GetNumberFormatEx, GetOEMCP, GetTimeFormatEx,
     GetUserPreferredUILanguages, LINGUISTIC_IGNORECASE, LINGUISTIC_IGNOREDIACRITIC, LOCALE_ICALENDARTYPE,
     LOCALE_SDECIMAL, LOCALE_SGROUPING, LOCALE_SLONGDATE, LOCALE_SNAME, LOCALE_STHOUSAND, LOCALE_STIMEFORMAT,
-    MUI_LANGUAGE_NAME, MULTI_BYTE_TO_WIDE_CHAR_FLAGS, MultiByteToWideChar, NORM_FORM, NUMBERFMTW, NormalizationD,
-    NormalizationKC, NormalizationKD, NormalizeString, SORT_DIGITSASNUMBERS, SORT_STRINGSORT, TIME_FORMAT_FLAGS,
-    TIME_NOSECONDS,
+    MUI_LANGUAGE_NAME, MULTI_BYTE_TO_WIDE_CHAR_FLAGS, MultiByteToWideChar, NORM_FORM, NUMBERFMTW, NormalizationC,
+    NormalizationD, NormalizationKC, NormalizationKD, NormalizeString, SORT_DIGITSASNUMBERS, SORT_STRINGSORT,
+    TIME_FORMAT_FLAGS, TIME_NOSECONDS,
 };
 use windows::core::{HSTRING, PCWSTR, PWSTR};
 
@@ -583,6 +583,16 @@ pub fn apart(text: &str) -> String {
     normalized(text, NormalizationD).unwrap_or_else(|_| text.to_owned())
 }
 
+/// `text` with each letter and the marks on it as one where there is such a letter, which is Unicode's form C: "e" and U+0301
+/// as "é". One that Windows can't put together is as it was.
+#[must_use]
+pub fn together(text: &str) -> String {
+    if text.is_ascii() {
+        return text.to_owned();
+    }
+    normalized(text, NormalizationC).unwrap_or_else(|_| text.to_owned())
+}
+
 /// `text` with each letter taken apart as far as its meaning allows, which is Unicode's form KD: "é" as "e" and U+0301,
 /// and also "ﬁ" as "fi" and "①" as "1". One that Windows can't take apart is as it was.
 #[must_use]
@@ -664,6 +674,13 @@ mod tests {
     fn a_failed_oem_conversion_gives_no_text() {
         assert_eq!(written_text(vec![0x41; 3], 0), None, "the call failed");
         assert_eq!(written_text(vec![0x41, 0x42, 0x43], 2), Some("AB".into()));
+    }
+
+    #[test]
+    fn a_letter_and_its_mark_are_one_and_can_be_two() {
+        let (one, two) = ("caf\u{e9} \u{ac00}", "cafe\u{301} \u{1100}\u{1161}");
+        assert_eq!((together(two).as_str(), apart(one).as_str()), (one, two));
+        assert_eq!((together(one).as_str(), together("plain").as_str()), (one, "plain"));
     }
 
     #[test]

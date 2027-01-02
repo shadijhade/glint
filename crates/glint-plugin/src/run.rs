@@ -221,7 +221,11 @@ pub fn local() -> Option<(usize, u16, u16)> {
 pub fn stand_still(date: f64) {
     RUNS.with(|runs| {
         *runs.clock.borrow_mut() = Clock::Told { now: 0.0, date };
-        runs.works.borrow_mut().clear();
+        // What goes with one of them can begin another, as what ends a program does.
+        while !runs.works.borrow().is_empty() {
+            let works = runs.works.take();
+            drop(works);
+        }
         runs.timers.borrow_mut().clear();
         runs.ready.works(VecDeque::clear);
     });

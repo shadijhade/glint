@@ -10,7 +10,7 @@ mod window;
 pub mod words;
 
 pub use agents::{Agents, At, STOPPED, Uses, Wished};
-pub use around::{Asked, Others, Played, Programs, Replied, Started};
+pub use around::{Answers as Talks, Asked, Others, Played, Programs, Replied, Started};
 pub use files::{Draws, File, Files, Pixels};
 pub use window::{Around, List, Looks, Page, Plain, Window, keeps};
 
@@ -442,7 +442,7 @@ impl Glint {
 
     fn takes(&self, Message { said, bytes }: Message) {
         match said.read() {
-            Said::Call { id, method, params } => self.asked_for(id, method, params, &bytes),
+            Said::Call { id, method, params } => self.asked_for(id, &method, params, &bytes),
             Said::Tell { method, params } if method == "show" => self.shows(&params, bytes),
             Said::Tell { method, params } => {
                 let goes =
@@ -461,12 +461,12 @@ impl Glint {
         }
     }
 
-    fn asked_for(&self, id: u64, method: String, params: Json, bytes: &[u8]) {
+    fn asked_for(&self, id: u64, method: &str, params: Json, bytes: &[u8]) {
         // Glint has to understand it, whatever a test says to it.
-        if let Err(why) = glint_model::plugins::ask::Ask::read(&method, params.clone()) {
+        if let Err(why) = glint_model::plugins::ask::Ask::read(method, params.clone()) {
             panic!("Glint can't read what is asked for with `{method}`: {why}\n{params}");
         }
-        self.asked.borrow_mut().push((method.clone(), params.clone()));
+        self.asked.borrow_mut().push((method.to_owned(), params.clone()));
         // What is for a call ends with that, and isn't begun for one that is over.
         if params["for"].as_u64().is_some_and(|call| !self.is_under_way(call)) {
             let answer = Err(Failure::Cancelled);
@@ -478,7 +478,7 @@ impl Glint {
             return self.agents.asked_for(id, what, &params, press.map(|(press, _)| *press));
         }
         let key = || params["key"].as_str().unwrap_or_default().to_owned();
-        let answer = match method.as_str() {
+        let answer = match method {
             "store.get" => Some(Ok((
                 self.store.borrow().get(&key()).cloned().unwrap_or(Json::Null),
                 Vec::new(),
@@ -491,8 +491,28 @@ impl Glint {
                 }
                 Some(Ok((Json::Null, Vec::new())))
             }
-            _ => (self.answers.borrow_mut())(&method, &params, bytes),
+            _ => (self.answers.borrow_mut())(method, &params, bytes),
         };
+        let run = params["run"].clone();
+        self.says(id, method, params, answer);
+        // A program that hears something can have an answer for who waits for one, and one that is stopped never has.
+        if matches!(method, "run.write" | "run.end" | "run.stop") {
+            let waits = |(_, method, _): &(u64, String, Json)| method == "run.read";
+            let waiting: Vec<_> = self.open.borrow_mut().extract_if(.., |open| waits(open)).collect();
+            for (id, read, params) in waiting {
+                let is_stopped = method == "run.stop" && params["run"] == run;
+                let answer = if is_stopped {
+                    Some(Err(Failure::Cancelled))
+                } else {
+                    (self.answers.borrow_mut())(&read, &params, &[])
+                };
+                self.says(id, &read, params, answer);
+            }
+        }
+    }
+
+    /// Gives the plugin the `answer` to what it has asked for, or keeps what that was where there is none yet.
+    fn says(&self, id: u64, method: &str, params: Json, answer: Option<Result<(Json, Vec<u8>), Failure>>) {
         match answer {
             Some(Ok((answer, bytes))) => self.talk.hear(Message::with_bytes(
                 Said::Answer { id, answer: Ok(answer) },
@@ -502,7 +522,7 @@ impl Glint {
                 id,
                 answer: Err(failure),
             })),
-            None => self.open.borrow_mut().push((id, method, params)),
+            None => self.open.borrow_mut().push((id, method.to_owned(), params)),
         }
     }
 
