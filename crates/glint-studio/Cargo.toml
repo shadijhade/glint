@@ -17,7 +17,9 @@ name = "glint-theme-studio"
 path = "src/main.rs"
 
 [dependencies]
-serde_json = { workspace = true, features = ["preserve_order"] }
+# `float_roundtrip`: a number is read as the one that is nearest to what is written, as the studio's script read it. The
+# program is built by itself, without the plugins that ask for that too.
+serde_json = { workspace = true, features = ["preserve_order", "float_roundtrip"] }
 # The conversation with Glint, the pages that it draws, and what it can be asked for.
 glint-plugin = { path = "../glint-plugin" }
 # What a theme is, and the words in all of Glint's languages: the studio's sentences are in Glint's own catalogs.
