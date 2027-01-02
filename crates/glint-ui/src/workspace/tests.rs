@@ -959,7 +959,7 @@ fn the_zoom_goes_from_the_list_to_the_grids_tiles_and_back_and_the_folder_stays(
 fn the_sidebars_tabs_take_the_room_that_its_places_leave(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let (mut visual, workspace) = open_workspace(cx, false);
-    // How many tabs are in sight, and the room under the last of the places.
+    // How many tabs are in sight, the room under the last of the places in tabs, and how high one is.
     let seen = |visual: &mut VisualTestContext| {
         for _ in 0..3 {
             testing::frame_after(visual, std::time::Duration::from_secs(1));
@@ -967,20 +967,23 @@ fn the_sidebars_tabs_take_the_room_that_its_places_leave(cx: &mut TestAppContext
         let (tabs, one) = (bounds_of(visual, "tablist-0"), bounds_of(visual, "tab-1"));
         let rows = (tabs.size.height / one.size.height).round();
         let left = visual.update(|_, cx| workspace.read(cx).sidebar.read(cx).room_left());
-        (rows, left.expect("there are places") / one.size.height)
+        let high = one.size.height;
+        (rows, left.expect("there are places") / high, high)
     };
     for _ in 0..19 {
         visual
             .update(|_, cx| Workspace::explorer(cx, |e, cx| e.new_tab(Some(Location::from_path("C:\\Work\\src")), cx)));
         visual.run_until_parked();
     }
-    visual.simulate_resize(size(px(1000.), px(2000.)));
-    let (rows, left) = seen(&mut visual);
+    let all = px(2000.);
+    visual.simulate_resize(size(px(1000.), all));
+    let (rows, left, one) = seen(&mut visual);
     assert_eq!(rows, 20., "all of them");
     assert!(left > 1., "{left}");
-    // Down to the places in a lower window, where less than one more has room (#189).
-    visual.simulate_resize(size(px(1000.), px(900.)));
-    let (rows, left) = seen(&mut visual);
+    // Down to the places in a lower window, where less than one more has room (#189). The places are the real ones, with as
+    // many drives as the PC has: it is lower by what is left under them and by some tabs.
+    visual.simulate_resize(size(px(1000.), all - one * (left + 6.5)));
+    let (rows, left, _) = seen(&mut visual);
     assert!(rows > 8. && rows < 20., "{rows}");
     assert!((0. ..1.1).contains(&left), "{left} with {rows}");
     // The tab shown, the last one, is in sight still.
@@ -988,7 +991,7 @@ fn the_sidebars_tabs_take_the_room_that_its_places_leave(cx: &mut TestAppContext
     assert_eq!(last.bottom(), tabs.bottom());
     // The places are cut off anyway in a low window: eight tabs, as they had there before.
     visual.simulate_resize(size(px(1000.), px(600.)));
-    let (rows, left) = seen(&mut visual);
+    let (rows, left, _) = seen(&mut visual);
     assert_eq!(rows, 8.);
     assert!(left < 0., "{left}");
     // Who hides all the places has the whole sidebar for the tabs.
@@ -1003,7 +1006,7 @@ fn the_sidebars_tabs_take_the_room_that_its_places_leave(cx: &mut TestAppContext
             }
         });
     });
-    let (rows, left) = seen(&mut visual);
+    let (rows, left, _) = seen(&mut visual);
     assert!(rows > 8. && rows < 20., "{rows}");
     assert!((0. ..1.1).contains(&left), "{left} with {rows}");
     // Nothing is empty there now. The sidebar's menu, which shows the places again, is at the head of the tabs.
@@ -1023,7 +1026,7 @@ fn the_sidebars_tabs_take_the_room_that_its_places_leave(cx: &mut TestAppContext
         state::update(cx, |settings| settings.preview_height = Some(5000.));
         window.dispatch_action(Box::new(actions::MovePreview), cx);
     });
-    let (rows, _) = seen(&mut visual);
+    let (rows, ..) = seen(&mut visual);
     assert!(rows > 8. && rows < 20., "{rows}");
     let many = bounds_of(&mut visual, "preview-pane").size.height;
     visual.update(|_, cx| {
