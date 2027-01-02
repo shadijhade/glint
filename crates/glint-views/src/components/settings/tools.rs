@@ -713,7 +713,15 @@ fn row_hint(tool: &ToolInfo) -> SharedString {
         Some(Origin::Downloaded) => t!("Downloaded by Glint"),
         Some(Origin::Installed) => t!("Installed on this PC"),
         Some(Origin::Bundled) => t!("Comes with Glint"),
-        None => t!("Not installed"),
+        None => match tool.lacks {
+            // For translators: under the name of a program in Settings → Tools, beside a button that installs it. The PC has
+            // that program, but not another one that Glint needs with it: an FFmpeg without ffprobe.exe, say.
+            Some(file) => t!(
+                "The one on this PC comes without {file}",
+                file = crate::kit::ltr_unit(file)
+            ),
+            None => t!("Not installed"),
+        },
     };
     i18n::join(&[i18n::translate(tool.used_for), where_from], i18n::Separator::Dot).into()
 }
@@ -749,6 +757,28 @@ mod tests {
             )
         });
         assert_eq!(said(Language::Pseudo), apart);
+    }
+
+    /// An FFmpeg without its ffprobe isn't ready: it can be installed, and its line says why.
+    #[gpui_kit::test]
+    fn a_program_that_lacks_another_says_so_and_can_be_installed(cx: &mut TestAppContext) {
+        let _guard = testing::lock();
+        cx.update(testing::init);
+        let mut ffmpeg = super::super::tests::tool("ffmpeg", "FFmpeg", None);
+        ffmpeg.lacks = Some("ffprobe.exe");
+        let fake = Fake::new();
+        *lock(&fake.tools) = vec![ffmpeg];
+        let (mut visual, tools) = testing::open_window(cx, move |_, cx| cx.new(|cx| Tools::new(Arc::new(fake), cx)));
+        visual.run_until_parked();
+        let (ready, missing) = tools.read_with(&visual, |tools, _| (tools.counts().ready, tools.counts().missing));
+        assert_eq!((ready, missing), (0, 1));
+        visual.update(|window, cx| {
+            window.render_frame(cx);
+            assert!(window.try_find_by_label("Install").is_some());
+            assert!(window.try_find_by_label("Ready").is_none());
+            let said = row_hint(tools.read(cx).tool("ffmpeg").expect("it is known"));
+            assert!(said.ends_with("The one on this PC comes without ffprobe.exe"), "{said}");
+        });
     }
 
     const WHY: &str =

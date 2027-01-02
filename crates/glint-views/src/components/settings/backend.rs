@@ -127,6 +127,8 @@ pub struct ToolInfo {
     pub source: String,
     /// Where the copy that runs came from; `None` when it's missing.
     pub origin: Option<Origin>,
+    /// What a copy that is on this PC lacks, so that Glint can't use it: a program such as "ffprobe.exe".
+    pub lacks: Option<&'static str>,
     pub path: Option<String>,
     pub version: Option<String>,
     /// The version its release download gets.
@@ -158,6 +160,7 @@ impl ToolInfo {
             used_for: tool.used_for,
             source: tool.source.to_string(),
             origin: tool.origin,
+            lacks: tool.lacks,
             path: tool.path.clone(),
             version: tool.version.clone(),
             pinned: tool.pinned.map(str::to_string),
@@ -495,6 +498,7 @@ mod tests {
             used_for: "Text search",
             source: "release",
             origin: Some(Origin::Bundled),
+            lacks: None,
             path: Some("C:\\rg.exe".into()),
             version: Some("14.1.0".into()),
             pinned: Some("14.1.0"),

@@ -22559,6 +22559,11 @@ msgstr "Glint tarafından indirildi"
 msgid "Installed on this PC"
 msgstr "Bu bilgisayarda yüklü"
 
+#. under the name of a program in Settings → Tools, beside a button that installs it. The PC has that program, but not another one that Glint needs with it: an FFmpeg without ffprobe.exe, say.
+#: crates/glint-views/src/components/settings/tools.rs
+msgid "The one on this PC comes without {file}"
+msgstr "Bu bilgisayardaki sürümde {file} yok"
+
 #: crates/glint-views/src/components/settings/tools.rs
 msgid "Not installed"
 msgstr "Yüklü değil"

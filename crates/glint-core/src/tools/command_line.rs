@@ -100,7 +100,7 @@ async fn install_here(id: &str, installs: &Arc<Installs>, status: Option<StatusL
     let progress = said_as_it_goes(status, heard);
     let result = {
         let tool = get(id).ok_or_else(|| Error::Unknown(id.into()))?;
-        match spawn_blocking(move || proc::locate(tool.exe)).await? {
+        match spawn_blocking(move || tool.located()).await? {
             Some((path, _)) => Ok(format!("{} is on this PC already ({})", tool.name, path.display())),
             None => install(id, progress, installs).await.map(|found| match found.version {
                 Some(version) => format!("{} {version} is installed", tool.name),

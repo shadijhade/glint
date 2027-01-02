@@ -26,6 +26,8 @@ pub struct ToolStatus {
     pub source: &'static str,
     /// Where the copy that runs came from; None when it's missing.
     pub origin: Option<Origin>,
+    /// Why it's missing though a copy is on this PC: a program that Glint needs with it isn't, such as "ffprobe.exe".
+    pub lacks: Option<&'static str>,
     /// The path of the copy that runs. None when the tool is missing.
     pub path: Option<String>,
     /// The version of that copy. None when it is missing or doesn't say.
@@ -62,6 +64,7 @@ pub(super) fn status(tool: &'static Tool) -> ToolStatus {
         used_for: tool.used_for,
         source: "release",
         origin,
+        lacks: if origin.is_none() { tool.lacks() } else { None },
         version,
         path: found.map(|(path, _)| path.display().to_string()),
         pinned: Some(pinned),
@@ -191,19 +194,19 @@ pub(super) fn waited(
 }
 
 /// The first version number in a program's `--version` text: "ripgrep 15.2.0 (rev 1a2b)" → "15.2.0",
-/// "ffmpeg version 9.0.2-essentials_build-www.gyan.dev" → "9.0.2".
+/// "ffmpeg version 9.0.2-essentials_build-www.gyan.dev" → "9.0.2". Only the first line with words in it counts: an FFmpeg
+/// built from its newest source has no such number there, and the lines below name its compiler's.
 pub(super) fn version_in(text: &str) -> Option<String> {
-    text.lines().find_map(|line| {
-        line.split(|c: char| c.is_whitespace() || "(),:".contains(c))
-            .find_map(|word| {
-                let word = word.trim_start_matches(['v', 'V']);
-                let number = word
-                    .split(|c: char| !c.is_ascii_digit() && c != '.')
-                    .next()
-                    .unwrap_or_default()
-                    .trim_end_matches('.');
-                let parts: Vec<&str> = number.split('.').collect();
-                (parts.len() >= 2 && parts.iter().all(|p| !p.is_empty())).then(|| number.to_string())
-            })
-    })
+    let line = text.lines().find(|line| !line.trim().is_empty())?;
+    line.split(|c: char| c.is_whitespace() || "(),:".contains(c))
+        .find_map(|word| {
+            let word = word.trim_start_matches(['v', 'V']);
+            let number = word
+                .split(|c: char| !c.is_ascii_digit() && c != '.')
+                .next()
+                .unwrap_or_default()
+                .trim_end_matches('.');
+            let parts: Vec<&str> = number.split('.').collect();
+            (parts.len() >= 2 && parts.iter().all(|p| !p.is_empty())).then(|| number.to_string())
+        })
 }

@@ -23154,6 +23154,11 @@ msgstr "Загружен Glint"
 msgid "Installed on this PC"
 msgstr "Установлен на этом компьютере"
 
+#. under the name of a program in Settings → Tools, beside a button that installs it. The PC has that program, but not another one that Glint needs with it: an FFmpeg without ffprobe.exe, say.
+#: crates/glint-views/src/components/settings/tools.rs
+msgid "The one on this PC comes without {file}"
+msgstr "В версии на этом компьютере нет {file}"
+
 #: crates/glint-views/src/components/settings/tools.rs
 msgid "Not installed"
 msgstr "Не установлен"

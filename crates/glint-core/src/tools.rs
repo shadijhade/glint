@@ -209,13 +209,42 @@ pub struct Release {
 
 impl Tool {
     /// Where the copy is that runs, and where it came from. Of [`ENGINE`] only the one counts that Glint downloaded, as
-    /// plugins are made with that version and tried in it.
+    /// plugins are made with that version and tried in it. Of any other, none counts that [lacks](Self::lacks) something.
     pub(crate) fn located(&self) -> Option<(PathBuf, Origin)> {
         if self.id != ENGINE.id {
-            return proc::locate(self.exe);
+            return proc::locate(self.exe).filter(|_| self.lacks().is_none());
         }
         let program = folder_of(self.id)?.join(format!("{}.exe", self.exe));
         program.is_file().then_some((program, Origin::Downloaded))
+    }
+
+    /// The program that Glint needs with this one and that isn't on this PC, though this one is. Other programs bring an
+    /// FFmpeg along without its ffprobe, which is what Glint asks what there is in a video.
+    pub(crate) fn lacks(&self) -> Option<&'static str> {
+        // Most need none, and finding a program looks in many folders.
+        self.release.programs_beside().next()?;
+        let (program, _) = proc::locate(self.exe)?;
+        self.release.lacking(&program, |name| proc::locate(name).is_some())
+    }
+}
+
+impl Release {
+    /// The names of the programs that the program needs beside it, such as "ffprobe.exe". A library isn't one: where a
+    /// package manager put a program, only a stand-in for it is on the PATH, without what it loads.
+    fn programs_beside(&self) -> impl Iterator<Item = &'static str> {
+        let names = self
+            .with
+            .iter()
+            .filter_map(|file| Path::new(file).file_name()?.to_str());
+        names.filter(|name| has_extension(name, "exe"))
+    }
+
+    /// The first of those that is neither beside `program` nor anywhere else on the PC, as `is_there` says of its name.
+    fn lacking(&self, program: &Path, is_there: impl Fn(&str) -> bool) -> Option<&'static str> {
+        self.programs_beside().find(|other| {
+            let name = other.strip_suffix(".exe").unwrap_or(other);
+            !program.with_file_name(other).is_file() && !is_there(name)
+        })
     }
 }
 

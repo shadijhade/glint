@@ -162,6 +162,7 @@ pub(crate) fn tool(id: &str, name: &str, origin: Option<Origin>) -> ToolInfo {
         used_for: "Searching inside files",
         source: "release".into(),
         origin,
+        lacks: None,
         path: origin.map(|_| format!("C:\\tools\\{id}.exe")),
         version: origin.map(|_| "1.0.0".into()),
         pinned: Some("1.0.0".into()),

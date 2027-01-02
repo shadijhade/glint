@@ -209,6 +209,10 @@ fn reads_versions_from_what_tools_say() {
         Some("0.13.6")
     );
     assert_eq!(version_in("usage: tool [options]"), None);
+    // Bug: an FFmpeg built from its newest source was said to have the version of its compiler.
+    let newest =
+        "ffmpeg version N-119000-g0a1b2c3d4e Copyright (c) 2000-2026 the FFmpeg developers\nbuilt with gcc 16.2.0";
+    assert_eq!(version_in(newest), None);
 }
 
 #[test]
@@ -304,6 +308,26 @@ fn the_installer_offers_every_tool() {
         offered, expected,
         "installer/tools.nsh's rows (id, kind, program, package) differ from TOOLS"
     );
+}
+
+/// Bug: an FFmpeg that another program had brought along without its ffprobe was said to be ready, and nothing of Glint's
+/// could use it.
+#[test]
+fn an_ffmpeg_lacks_its_ffprobe_until_that_is_on_the_pc() {
+    let release = |id: &str| &get(id).expect("a tool").release;
+    let dir = std::env::temp_dir().join(format!("glint-tools-lacking-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir_all(&dir).unwrap();
+    let program = dir.join("ffmpeg.exe");
+    fs::write(&program, b"ffmpeg").unwrap();
+    assert_eq!(release("ffmpeg").lacking(&program, |_| false), Some("ffprobe.exe"));
+    // Anywhere on the PC is as good.
+    assert_eq!(release("ffmpeg").lacking(&program, |name| name == "ffprobe"), None);
+    fs::write(dir.join("ffprobe.exe"), b"ffprobe").unwrap();
+    assert_eq!(release("ffmpeg").lacking(&program, |_| false), None);
+    // 7-Zip's library isn't looked for: of a program of Scoop's, only a stand-in is on the PATH.
+    assert_eq!(release("7zip").lacking(&dir.join("7z.exe"), |_| false), None);
+    fs::remove_dir_all(&dir).unwrap();
 }
 
 /// Another Deno that is on the PC is the person's own, and a plugin that may start that isn't given Glint's.
