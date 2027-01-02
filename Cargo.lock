@@ -2798,6 +2798,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "glint-media-info"
+version = "1.3.2"
+dependencies = [
+ "glint-num",
+ "glint-plugin",
+ "glint-win",
+ "serde_json",
+]
+
+[[package]]
 name = "glint-model"
 version = "1.3.2"
 dependencies = [

@@ -1,0 +1,26 @@
+[package]
+name = "glint-media-info"
+description = "Media Info: a plugin of Glint's own makers whose code is this program, which reads what videos and sound say of themselves"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+# The program that the plugin's `plugin.json` names as its code (`"native"`).
+[[bin]]
+name = "glint-media-info"
+path = "src/main.rs"
+
+[dependencies]
+glint-plugin = { path = "../../glint-plugin" }
+glint-num = { path = "../../glint-num" }
+# The order of names.
+glint-win = { path = "../../glint-win" }
+serde_json.workspace = true
+
+[dev-dependencies]
+glint-plugin = { path = "../../glint-plugin", features = ["test-support"] }
