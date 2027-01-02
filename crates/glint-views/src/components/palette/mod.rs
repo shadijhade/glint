@@ -27,7 +27,8 @@ use self::searches::Searches;
 use self::select::Shown;
 use crate::aware::{self, Aware};
 use crate::components::command_bar::Facts;
-use crate::components::menus::{self, can_reselect, custom};
+use crate::components::menus::{self, can_reselect, custom, tooltip_if_cut};
+use crate::components::shortened::width_at;
 use crate::components::shown::{choose_tiles, cover};
 use crate::components::tab_strip::{glyph_at, glyph_of, name_of};
 use crate::components::{disk_usage, preview, read_as};
@@ -47,12 +48,26 @@ use std::ops::Range;
 use std::pin::Pin;
 use std::sync::Arc;
 
-/// The palette's width.
-const WIDTH: f32 = 640.;
+/// How wide the palette is, in rems, and the most that its longest command makes of it: where words are long, one takes half
+/// as much room again as in English.
+const WIDTH: f32 = 40.;
+const WIDEST: f32 = 58.;
+/// A command with no more bytes than this has room, in whatever letters it is written.
+const SHORT: usize = 60;
 /// How far from the top it sits, of the window's height.
 const TOP: f32 = 0.12;
 /// Rows seen at once before the list scrolls.
 const MOST_ROWS: f32 = 11.5;
+
+/// The sizes below are in [`space`]s. What is around the list, and at both ends of a line.
+const LIST_PAD: f32 = 1.5;
+const LINE_PAD: f32 = 2.;
+/// Between a line's picture, its words and its keys.
+const LINE_GAP: f32 = 2.;
+/// A line's picture, across.
+const PICTURE: f32 = 4.5;
+/// What the keys keep from the words besides the gap.
+const KEYS_APART: f32 = 4.;
 
 /// What the tools of the folder are, read in the background: the editors.
 #[derive(Clone, Debug, Default)]
@@ -346,6 +361,31 @@ impl Palette {
         self.active = self.active.min(self.results.len().saturating_sub(1));
     }
 
+    /// How wide the palette is: as wide as the longest of its commands needs, so that none is cut in a language with long
+    /// words. What is typed changes nothing about it.
+    fn width(&self, window: &mut Window, cx: &App) -> Pixels {
+        // A little more than the words take, as the letters that were typed are drawn heavier.
+        const MORE: f32 = 2.;
+        let rem = window.rem_size();
+        let spaces = |n: f32| space(n).to_pixels(rem);
+        // A dialog is asked for its width before anything says what it is written in.
+        let letters = TextStyleRefinement {
+            font_family: Some(theme::ui_font(cx)),
+            ..TextStyleRefinement::default()
+        };
+        let longest = window.with_text_style(Some(letters), |window| {
+            let line = |command: &Command| {
+                let keys = command.shortcut.as_ref();
+                let keys = keys.map(|keys| spaces(LINE_GAP + KEYS_APART) + width_at(theme::size::XS, keys, window));
+                width_at(theme::size::SM, &command.label, window) + keys.unwrap_or_default()
+            };
+            let long = |command: &&Command| command.kind == Kind::Action && command.label.len() > SHORT;
+            self.all.iter().filter(long).map(line).max()
+        });
+        let around = spaces(2. * (LIST_PAD + LINE_PAD) + PICTURE + LINE_GAP + MORE);
+        (longest.unwrap_or_default() + around).clamp(rems(WIDTH).to_pixels(rem), rems(WIDEST).to_pixels(rem))
+    }
+
     /// The row an item is drawn on.
     fn row_of(&self, item: usize) -> usize {
         self.rows.iter().position(|row| *row == Row::Item(item)).unwrap_or(0)
@@ -404,7 +444,7 @@ impl Palette {
                 .h(ROW)
                 .flex()
                 .items_end()
-                .px(space(2.))
+                .px(space(LINE_PAD))
                 .pb(space(1.))
                 .text_size(theme::size::XS)
                 .font_weight(FontWeight::SEMIBOLD)
@@ -453,7 +493,8 @@ impl Palette {
             StyledText::new(isolated(text)).with_highlights(shift(ranges, text, &isolated(text)))
         };
         // The label and what is said after it share the room between the picture and the keys. A long label is cut short
-        // too (not scrolled sideways), once its detail is gone.
+        // too (not scrolled sideways), once its detail is gone: then its tooltip has all of it.
+        let label = highlight(&command.label, is_setting);
         let mut words = row_start().flex_1().min_w_0().gap(space(2.)).child(
             div()
                 .id(("palette-label", item))
@@ -464,7 +505,8 @@ impl Palette {
                 .overflow_hidden()
                 .whitespace_nowrap()
                 .text_ellipsis()
-                .child(highlight(&command.label, is_setting)),
+                .tooltip(tooltip_if_cut(isolated(&command.label), &label))
+                .child(label),
         );
         let mut line = row_start()
             .id(("palette-item", item))
@@ -476,8 +518,8 @@ impl Palette {
             .test_support()
             .h(ROW)
             .w_full()
-            .px(space(2.))
-            .gap(space(2.))
+            .px(space(LINE_PAD))
+            .gap(space(LINE_GAP))
             .rounded(theme::size::RADIUS)
             .text_size(theme::size::SM)
             .cursor_pointer()
@@ -494,7 +536,7 @@ impl Palette {
                 row()
                     .flex_none()
                     .justify_center()
-                    .w(space(4.5))
+                    .w(space(PICTURE))
                     .child(picture(command, t, cx)),
             );
         // Found by its English name ("dual" for 双窗格): that name, dimmed after the label, says why.
@@ -516,7 +558,7 @@ impl Palette {
                     .id(("palette-keys", item))
                     .test_support()
                     .flex_none()
-                    .ps(4.)
+                    .ps(KEYS_APART)
                     .text_size(theme::size::XS)
                     .text_color(t.muted_foreground)
                     .child(at_the_end)
@@ -758,7 +800,7 @@ impl Render for Palette {
                     .role(Role::ListBox)
                     .aria_label(t!("Results"))
                     .test_support()
-                    .p(space(1.5))
+                    .p(space(LIST_PAD))
                     .child(list),
             )
             .children(self.may_move().then(|| {
@@ -1198,9 +1240,9 @@ fn show(inputs: Inputs, sources: Sources, window: &mut Window, cx: &mut App) -> 
     DialogView::set(&view, cx);
     let top = window.viewport_size().height * TOP;
     let palette = view.clone();
-    window.open_dialog(cx, move |dialog, _window, _cx| {
+    window.open_dialog(cx, move |dialog, window, cx| {
         dialog
-            .w(px(WIDTH))
+            .w(view.read(cx).width(window, cx))
             .margin_top(top)
             .close_button(false)
             .p_0()

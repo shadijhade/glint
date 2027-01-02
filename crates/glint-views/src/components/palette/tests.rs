@@ -1299,6 +1299,55 @@ fn a_long_label_ends_before_its_keys(cx: &mut TestAppContext) {
     });
 }
 
+/// [#199](https://github.com/shadijhade/glint/issues/199)
+#[gpui_kit::test]
+fn a_long_command_makes_the_palette_wider_and_is_there_whole(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut w = world(cx);
+    w.cx.update(|window, _| window.resize(size(px(1400.), px(900.))));
+    w.open();
+    let palette = w.palette();
+    // The palette in rems, and whether the first label has the room it needs.
+    let drawn = |w: &mut World| {
+        w.cx.update(|window, cx| {
+            window.render_frame(cx);
+            let rem = window.rem_size();
+            let label = window.find(("palette-label", 0_usize)).bounds().size.width;
+            let needs = width_at(theme::size::SM, &palette.read(cx).results[0].label, window);
+            // But for the line around it.
+            let wide = window.find("palette").bounds().size.width / rem;
+            (wide.round(), label + px(1.) >= needs)
+        })
+    };
+    // The letters of the tests are wider than those of Windows, in which every command has room in English.
+    palette.update(&mut w.cx, |palette, _| {
+        palette.all.retain(|command| command.label.len() < SHORT);
+    });
+    w.type_text("new tab");
+    assert_eq!(drawn(&mut w), (WIDTH, true));
+    let called = |w: &mut World, label: String| {
+        palette.update(&mut w.cx, |palette, cx| {
+            for commands in [&mut palette.all, &mut palette.results] {
+                let command = commands.iter_mut().find(|command| command.id == "new-tab");
+                let command = command.expect("it is found");
+                (command.label, command.shortcut) = (label.clone().into(), Some("Ctrl+Shift+T".into()));
+            }
+            cx.notify();
+        });
+        w.cx.update(|window, _| window.refresh());
+        w.cx.run_until_parked();
+    };
+    // As long as Russian has them.
+    called(&mut w, "Заморозить порядок: ".repeat(3));
+    let (wide, is_whole) = drawn(&mut w);
+    assert!(
+        WIDTH < wide && wide < WIDEST && is_whole,
+        "{wide} rems, whole: {is_whole}"
+    );
+    called(&mut w, "Заморозить порядок: ".repeat(20));
+    assert_eq!(drawn(&mut w), (WIDEST, false));
+}
+
 #[gpui_kit::test]
 fn nothing_is_empty_under_the_only_row(cx: &mut TestAppContext) {
     let _guard = testing::lock();
