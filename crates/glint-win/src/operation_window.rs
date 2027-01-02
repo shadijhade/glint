@@ -197,16 +197,24 @@ impl Tiles {
         (answer, for_all): (Answer, bool),
     ) -> Result<bool, CallError> {
         // The tiles are in the order of the bars, and one above can go meanwhile.
-        let place = || bars(window).iter().position(|one| one.window == bar);
+        let place = || {
+            let bars = bars(window);
+            let at = bars.iter().position(|one| one.window == bar)?;
+            Some((at, bars.len()))
+        };
         let before = place();
         let parts = self.parts(window)?;
-        let Some(at) = before.filter(|_| place() == before) else {
+        let Some((at, count)) = before.filter(|_| place() == before) else {
             return Ok(false);
         };
-        let tile = tiles(&parts).into_iter().nth(at).unwrap_or_default();
-        if said(&seen(tile)) != Said::Asks(question.clone()) {
-            return Ok(false);
-        }
+        let all = tiles(&parts);
+        let asks = |tile: &&[Part]| said(&seen(tile)) == Said::Asks(question.clone());
+        let own = all.get(at).copied().filter(asks).or_else(|| {
+            // An operation that waits for an answer in a dialog box has a bar and no tile, and can be above this one.
+            let mut same = all.iter().copied().filter(asks);
+            same.next().filter(|_| all.len() < count && same.next().is_none())
+        });
+        let Some(tile) = own else { return Ok(false) };
         if let Some(all) = tile.iter().find(|part| part.id() == question::FOR_ALL)
             && all.is_ticked()? != for_all
         {

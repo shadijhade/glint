@@ -21,6 +21,8 @@ use windows::Win32::UI::WindowsAndMessaging::{
 const SIGN: i32 = 0x3009;
 /// The question itself.
 const TEXT: i32 = 0x418B;
+/// The parts that the dialog box has whatever it asks.
+pub(crate) const PARTS: [i32; 2] = [SIGN, TEXT];
 /// The parts that say what one item is have no number: its picture, its name, and the rest of what Windows knows of it.
 const OF_THE_ITEM: i32 = 0;
 
@@ -82,6 +84,13 @@ impl Answer {
     fn of(button: i32) -> Option<Self> {
         [Self::Yes, Self::No].into_iter().find(|one| one.button() == button)
     }
+}
+
+/// Whether `window` is the dialog box that Windows asks its older questions about files in, whichever that is. Nothing is sent
+/// to the window for it, so this doesn't wait.
+#[must_use]
+pub fn is_question_box(window: Hwnd) -> bool {
+    is_dialog_box(window) && PARTS.into_iter().all(|part| window.dialog_item(part).is_some())
 }
 
 /// What is to be deleted, if `window` asks before a delete, and Yes and No are all there is to choose in it. Nothing is sent

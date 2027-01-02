@@ -9,7 +9,7 @@ use glint_win::desktop::unseen;
 use glint_win::file_dialog::testing::wait;
 use glint_win::message::{AppMessage, Procedure, Window, send_close};
 use glint_win::operation_window::testing::{
-    Work, done, done_as_before, from_and_to, is_titled, keep_a_window, let_go, window_where,
+    Work, ask_for_another, done, done_as_before, from_and_to, is_titled, keep_a_window, let_go, window_where,
 };
 use std::process::{Child, Command, Stdio};
 use std::sync::atomic::{AtomicBool, AtomicIsize, AtomicU8, Ordering};
@@ -259,13 +259,18 @@ fn the_question() -> Question {
     wait("the question", || told().questions.first().cloned())
 }
 
-/// Another program that asks before it deletes a file, and Windows' dialog box for that.
-fn one_that_asks(folder: &Folder) -> (Other, Hwnd) {
-    let program = Other::runs("the_other_program", "delete", folder);
+/// Another program that does `work`, which begins with the question before a delete, and Windows' dialog box for that.
+fn one_that_asks(work: &str, folder: &Folder) -> (Other, Hwnd) {
+    let program = Other::runs("the_other_program", work, folder);
     let window = wait("Windows' question", || {
         window_where(|window| window.process_id() == program.0.id() && delete_question::about(window).is_some())
     });
     (program, window)
+}
+
+/// The folders in `folder` for a delete and for a copy beside it.
+fn beside(folder: &std::path::Path) -> (PathBuf, PathBuf) {
+    (folder.join("deleted"), folder.join("copied"))
 }
 
 /// What stands for Glint's window, which no test here has.
@@ -352,6 +357,9 @@ fn other_programs_operations_on_a_desktop_that_nobody_sees() {
             "a_question_is_asked_in_the_place_of_windows_and_answered_there",
             "a_question_is_windows_again_when_nothing_takes_its_place",
             "a_question_is_given_back_when_glint_is_stopped",
+            "nothing_empty_comes_over_a_question_that_stays_open",
+            "a_copy_goes_on_beside_an_open_question",
+            "a_question_in_another_process_of_the_program_is_waited_for",
         ] {
             threads.spawn(move || unseen(&format!("operation_window::tests::{test}")));
         }
@@ -365,6 +373,17 @@ fn the_other_program() {
     let (Ok(work), Some(folder)) = (std::env::var(WORK), std::env::var_os(FOLDER)) else {
         return;
     };
+    if work == "delete and names" {
+        // As from two windows of File Explorer, which has one window for what goes on in both.
+        let (deleted, copied) = beside(folder.as_ref());
+        std::thread::scope(|threads| {
+            threads.spawn(|| done(Work::Delete, &deleted, 1, Duration::ZERO));
+            // Until it asks.
+            std::thread::sleep(Duration::from_millis(500));
+            threads.spawn(|| done(Work::CopyWithOneTaken, &copied, 60, Duration::from_millis(60)));
+        });
+        return;
+    }
     let slow = Some(Duration::from_millis(60));
     let at_once = Some(Duration::ZERO);
     // How long it waits before each file, and nothing for the call that programs had before.
@@ -376,9 +395,11 @@ fn the_other_program() {
         "gone" => (Work::CopyWithOneGone, 60, slow),
         "in use" => (Work::DeleteWithOneInUse, 30, slow),
         "delete" => (Work::Delete, 1, slow),
+        "delete many" => (Work::Delete, 60, slow),
         "names, as before" => (Work::CopyWithOneTaken, 3, None),
         "in use, as before" => (Work::DeleteWithOneInUse, 3, None),
         "keeps its window" => keep_a_window(folder.as_ref()),
+        "asks for another" => ask_for_another(),
         other => panic!("{other} is nothing it can do"),
     };
     let _ = match each {
@@ -728,7 +749,7 @@ fn a_window_that_asks_is_given_back_when_glint_is_stopped() {
 fn a_question_is_asked_in_the_place_of_windows_and_answered_there() {
     let folder = Folder::new("question");
     let _app = be_glint();
-    let (mut program, window) = one_that_asks(&folder);
+    let (mut program, window) = one_that_asks("delete", &folder);
     noticed(window);
     let asked = the_question();
     assert_eq!((asked.window, asked.about), (window, About::File));
@@ -751,7 +772,7 @@ fn a_question_is_asked_in_the_place_of_windows_and_answered_there() {
     // It has been answered, which is nothing to say.
     answer(window, OfDelete::Yes);
 
-    let (mut program, window) = one_that_asks(&folder);
+    let (mut program, window) = one_that_asks("delete", &folder);
     noticed(window);
     stands_in(the_question().window, no_window());
     answer(window, OfDelete::Yes);
@@ -764,7 +785,7 @@ fn a_question_is_asked_in_the_place_of_windows_and_answered_there() {
 fn a_question_is_windows_again_when_nothing_takes_its_place() {
     let folder = Folder::new("late");
     let _app = be_glint();
-    let (_program, window) = one_that_asks(&folder);
+    let (_program, window) = one_that_asks("delete", &folder);
     noticed(window);
     assert_eq!(the_question().window, window);
     wait("Windows' question", || told().questions.is_empty().then_some(()));
@@ -780,19 +801,20 @@ fn a_question_is_windows_again_when_nothing_takes_its_place() {
 #[ignore = "a test above runs it in a process on a desktop that nobody sees"]
 fn a_question_is_given_back_when_glint_is_stopped() {
     let folder = Folder::new("question-stopped");
-    let (program, window) = one_that_asks(&folder);
-    // Only a program that took more than a second to ask has shown its window for the progress.
+    let (program, window) = one_that_asks("delete", &folder);
+    // Only a program that took more than a second to ask has shown its window for the progress. Nothing is in that until the
+    // question has its answer, so Glint holds it only to hide it.
     let of_progress = program.window();
     let was_seen = of_progress.is_visible();
     let glint = Other::runs("the_other_glint", "", &folder);
     let of_glint = Some(glint.0.id() as usize);
     wait("its end on the screen", || window.is_faded().then_some(()));
-    wait("the hold on the other window", || {
-        (of_progress.mark(MARK) == of_glint).then_some(())
-    });
     std::thread::sleep(Duration::from_millis(1000));
     assert!(window.is_faded(), "a window is in its place");
     assert_eq!(window.mark(MARK), of_glint);
+    wait("what becomes of the other window", || {
+        (of_progress.mark(MARK) == of_glint.filter(|_| was_seen)).then_some(())
+    });
     drop(glint);
     wait("Windows' question again", || is_given_back(window).then_some(()));
     wait("the end of the hold", || of_progress.mark(MARK).is_none().then_some(()));
@@ -801,4 +823,95 @@ fn a_question_is_given_back_when_glint_is_stopped() {
         (of_progress.is_visible() == was_seen).then_some(())
     });
     assert!(!of_progress.is_faded());
+}
+
+/// File Explorer brings its window for the progress to the front before it shows it, so Glint stays with that from the start.
+#[test]
+#[ignore = "a test above runs it in a process on a desktop that nobody sees"]
+fn nothing_empty_comes_over_a_question_that_stays_open() {
+    let folder = Folder::new("open");
+    let _app = be_glint();
+    let (mut program, window) = one_that_asks("delete many", &folder);
+    let of_progress = program.window();
+    noticed(of_progress);
+    noticed(window);
+    stands_in(the_question().window, no_window());
+    // A program that took more than a second to ask has shown it.
+    wait("its end on the screen", || is_unseen(of_progress).then_some(()));
+    let (is_seen, ()) = was_seen(of_progress, || {
+        std::thread::sleep(DRAWN_AFTER + Duration::from_secs(1));
+    });
+    assert!(!is_seen, "nothing is in it");
+    assert!(told().operations.is_empty(), "nothing is deleted yet");
+    assert_eq!(the_question().window, window);
+
+    answer(window, OfDelete::Yes);
+    let operation = one_there();
+    assert!(is_unseen(of_progress), "{operation:?}");
+    let _ = program.0.wait();
+    assert_eq!(left_in(&folder), 0);
+    is_over();
+}
+
+/// Windows has a bar for the delete above that of the copy, and nothing else of it.
+#[test]
+#[ignore = "a test above runs it in a process on a desktop that nobody sees"]
+fn a_copy_goes_on_beside_an_open_question() {
+    let folder = Folder::new("beside");
+    let (deleted, copied) = beside(&folder.0);
+    let _app = be_glint();
+    let _ours = Ours::new();
+    let (mut program, window) = one_that_asks("delete and names", &folder);
+    let of_progress = program.window();
+    noticed(of_progress);
+    noticed(window);
+    stands_in(the_question().window, no_window());
+
+    let id = one_at(Stage::Going).id;
+    assert!(is_unseen(of_progress));
+    ask(id, Wish::Pause);
+    assert_eq!(one_at(Stage::Paused).id, id);
+    ask(id, Wish::GoOn);
+    let (asks, asked) = asked_after(0);
+    assert_eq!(asks, id);
+    assert!(is_unseen(of_progress));
+    ask(id, Wish::Answer(asked.id, Answer::Skip, false));
+    is_over();
+    let (_, to) = from_and_to(&copied);
+    let taken = std::fs::read_to_string(to.join("file 059.txt")).expect("the file that was there");
+    assert_eq!(taken, "another", "it was left out");
+    assert_eq!(the_question().window, window, "it is still open");
+    assert!(is_unseen(of_progress));
+
+    answer(window, OfDelete::No);
+    let _ = program.0.wait();
+    let left = std::fs::read_dir(from_and_to(&deleted).0).expect("the folder").count();
+    assert_eq!(left, 1);
+}
+
+/// File Explorer can have its folders, and so its questions, in another process than its window for the progress.
+#[test]
+#[ignore = "a test above runs it in a process on a desktop that nobody sees"]
+fn a_question_in_another_process_of_the_program_is_waited_for() {
+    let folder = Folder::new("another");
+    let _app = be_glint();
+    let asks = Other::runs("the_other_program", "asks for another", &folder);
+    wait("the question", || {
+        window_where(|window| window.process_id() == asks.0.id() && delete_question::is_question_box(window))
+    });
+    let shows = Other::runs("the_other_program", "keeps its window", &folder);
+    let window = shows.window();
+    noticed(window);
+    // Glint has looked at it by then.
+    std::thread::sleep(Duration::from_millis(1000));
+    std::fs::create_dir(from_and_to(&folder.0).0).expect("a folder of the test's");
+    wait("the operation", || (!bars(window).is_empty()).then_some(()));
+    let (is_seen, ()) = was_seen(window, || {
+        std::thread::sleep(DRAWN_AFTER + Duration::from_secs(1));
+    });
+    assert!(!is_seen, "nothing is in it");
+
+    // Once it is answered, a window that says nothing for that long can have another question in it.
+    drop(asks);
+    wait("Windows' window", || is_seen_as_it_was(window).then_some(()));
 }

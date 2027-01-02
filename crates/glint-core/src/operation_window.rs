@@ -6,6 +6,10 @@
 //! says ([`crate::shell::progress`]) and presses the hidden one's buttons (`ask`). A hidden window works as one that is
 //! seen does.
 //!
+//! A program that asks in a dialog box of its own before an operation begins, as before a delete, has a bar for it in the
+//! window by then, and nothing else. That one isn't there yet for Glint (`Follower::waiting`), so nothing that is empty is
+//! taken for a question and shown over the one that is asked.
+//!
 //! A question, such as what to do with a file whose name is taken, is asked in the same window, which the program shows
 //! again for it. The window shows nothing then either. Those about taken names and about something in use Glint's window
 //! asks in its place (`asked`), and so it does with the question before a delete, which has a dialog box of its own
@@ -349,6 +353,9 @@ struct Follower {
     window: Hwnd,
     /// What only a window is worth that something goes on in for longer than a moment.
     known: Option<Known>,
+    /// The bars of the operations that wait for the answer to what their program asks in a dialog box. They are left out of
+    /// those that are looked at.
+    waiting: Vec<Hwnd>,
     /// The bar of each operation that goes on, and when it was first seen.
     began: Vec<(Hwnd, Instant)>,
     /// Those that Glint's window shows.
@@ -413,6 +420,7 @@ impl Follower {
         Self {
             window,
             known: None,
+            waiting: Vec::new(),
             began: Vec::new(),
             shown: Vec::new(),
             held: false,
@@ -436,7 +444,8 @@ impl Follower {
             return None;
         }
         self.before = foreground().filter(|front| *front != self.window).or(self.before);
-        let bars = bars(self.window);
+        let mut bars = bars(self.window);
+        self.leave_out_what_waits(&mut bars);
         self.keep_track_of(&bars);
         if !self.window.is_visible() {
             if std::mem::take(&mut self.goes) {
@@ -453,10 +462,23 @@ impl Follower {
         }
         // Its program shows it for what it asks next, also when that is the same again.
         self.shown.iter_mut().for_each(|one| one.answered = None);
-        if !bars.is_empty() && bars.iter().all(|bar| bar.drawn) {
+        // Its program shows it before it asks in a dialog box, too, when that takes long. Nothing is in it then.
+        if (!self.waiting.is_empty() || !bars.is_empty()) && bars.iter().all(|bar| bar.drawn) {
             return self.hide(&bars);
         }
         self.is_undrawn(&bars)
+    }
+
+    /// Takes out of `bars` the operations that haven't begun, as their program waits for the answer to what it asks about them
+    /// in a dialog box. Each such box is about one, of which nothing has been seen yet.
+    fn leave_out_what_waits(&mut self, bars: &mut Vec<Bar>) {
+        let is_unseen = |bar: &&Bar| !bar.drawn && self.shown(bar).is_none();
+        let mut waiting: Vec<Hwnd> = bars.iter().filter(is_unseen).map(|bar| bar.window).collect();
+        if !waiting.is_empty() {
+            waiting.truncate(boxes_of(self.window));
+            bars.retain(|bar| !waiting.contains(&bar.window));
+        }
+        self.waiting = waiting;
     }
 
     /// Forgets the operations that have ended and the questions that were answered, and notes the operations that are new.
@@ -490,8 +512,12 @@ impl Follower {
     /// The window isn't on the screen, as its program hasn't shown it yet, or as Glint hides it.
     fn is_hidden(&mut self, bars: &[Bar]) -> Option<Duration> {
         if bars.is_empty() {
-            // Its program keeps it for the next operation, or is about to destroy it.
             (self.undrawn, self.asks, self.in_doubt, self.unread) = (None, None, None, None);
+            if !self.waiting.is_empty() {
+                self.tell(bars);
+                return Some(LOOK_EVERY);
+            }
+            // Its program keeps it for the next operation, or is about to destroy it.
             self.old_title = Some(self.window.title());
             self.let_go();
             self.tell(bars);
@@ -942,6 +968,25 @@ fn give_back(window: Hwnd, show: Show) {
         window.show_soon(show);
         window.raise();
     }
+}
+
+/// How many questions are open in dialog boxes about the operations that `window` shows, each seen or with Glint's window in its
+/// place. They are in the same process, or in another one of the same program that has no such window: File Explorer has one
+/// process with the window for all operations, and can have its folders in others.
+fn boxes_of(window: Hwnd) -> usize {
+    let (mut boxes, mut shows) = (Vec::new(), Vec::new());
+    each_top_level(|one| {
+        if is_operation_window(one) {
+            shows.push(one.process_id());
+        } else if one.is_visible() && delete_question::is_question_box(one) {
+            boxes.push(one.process_id());
+        }
+        ControlFlow::Continue(())
+    });
+    let own = window.process_id();
+    let is_the_same = |process: u32| image_path(process).is_some_and(|program| image_path(own) == Some(program));
+    boxes.retain(|process| *process == own || !shows.contains(process) && is_the_same(*process));
+    boxes.len()
 }
 
 /// Stays with `windows` that were given back until each is seen or nothing goes on in it, for a moment at most. A program

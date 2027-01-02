@@ -10,6 +10,7 @@ use windows::Win32::UI::WindowsAndMessaging::WM_NEXTDLGCTL;
 fn a_window_that_is_no_dialog_box_asks_nothing() {
     let nothing = Hwnd::from_raw(0x7FFF_0000);
     assert_eq!(about(nothing), None);
+    assert!(!is_question_box(nothing));
     assert_eq!(keyboard_on(nothing), None);
     assert!(give(nothing, Answer::No).is_err());
 }
@@ -36,6 +37,7 @@ fn a_delete_asks_and_goes_by_the_answer() {
             let deletes = threads.spawn(|| done(Work::Delete, &folder, files, Duration::ZERO));
             let window = wait("the question", || window_where(|window| about(window).is_some()));
             assert_eq!(about(window), Some(kind));
+            assert!(is_question_box(window));
             let said = read(window).expect("the dialog box answers");
             wait("the keyboard", || keyboard_on(window).filter(|on| *on == Answer::Yes));
             // SAFETY: Windows checks the handle. The message is what Tab comes to, and carries no pointer.
