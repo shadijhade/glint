@@ -1,0 +1,32 @@
+[package]
+name = "glint-mail-desk"
+description = "Mail Desk: a plugin of Glint's own makers whose code is this program, which opens mail that is kept as files, saves what is attached, and converts it"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+# The program that the plugin's `plugin.json` names as its code (`"native"`).
+[[bin]]
+name = "glint-mail-desk"
+path = "src/main.rs"
+
+[dependencies]
+glint-plugin = { path = "../../glint-plugin" }
+glint-num = { path = "../../glint-num" }
+# The order of names, spans of time, and the time zones of the world.
+glint-win = { path = "../../glint-win" }
+# The charsets that mail was written in before all of it was UTF-8.
+encoding_rs = "0.8"
+# Lines and borders in mailboxes that have gigabytes.
+memchr.workspace = true
+# Whether two attachments are the same.
+sha2 = "0.10"
+
+[dev-dependencies]
+glint-plugin = { path = "../../glint-plugin", features = ["test-support"] }
+serde_json.workspace = true
