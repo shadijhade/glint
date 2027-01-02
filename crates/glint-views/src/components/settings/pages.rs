@@ -1267,6 +1267,11 @@ pub const SEARCH: &[Entry] = &[
     ),
     entry(
         Page::Copying,
+        glint_model::english!("Double-clicking an archive"),
+        "zip 7z rar tar open enter default app program winrar 7-zip nanazip bandizip inside like folder",
+    ),
+    entry(
+        Page::Copying,
         glint_model::english!("Delete the originals after archiving"),
         "zip 7z compress pack add move files into archive recycle bin remove source",
     ),

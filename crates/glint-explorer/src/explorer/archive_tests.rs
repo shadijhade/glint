@@ -155,6 +155,52 @@ fn staged_names(disk: &FakeDisk) -> Vec<String> {
     disk.names(&format!("{STAGE_ROOT}1"))
 }
 
+/// Somebody has a program of their own for archives, and each of the two ways to open one is a command as well
+/// ([#233](https://github.com/shadijhade/glint/issues/233)).
+#[gpui_kit::test]
+fn an_archive_opens_like_a_folder_or_with_its_app_as_settings_say(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let h = harness(cx);
+    h.disk.on_open(ARCHIVE, None);
+    let archive = file("C:\\a", "أرشيف.zip", 5000, 40);
+    let inside = with_details(
+        RawEntry {
+            name: "inner.7z".into(),
+            attrs: attr::IN_ARCHIVE,
+            ..Default::default()
+        },
+        ARCHIVE_DIR,
+    );
+    for (in_their_app, shown) in [(false, ARCHIVE), (true, "C:\\a")] {
+        cx.update(|cx| crate::state::update(cx, |s| s.archives.in_their_app = in_their_app));
+        assert!(h.go(cx, "C:\\a"));
+        assert!(h.task(cx, |e, cx| e.open_entry(&archive, cx)));
+        assert_eq!(h.path(cx), shown);
+        // Whatever that is, both ways are there.
+        for (in_its_app, shown) in [(false, ARCHIVE), (true, "C:\\a")] {
+            assert!(h.go(cx, "C:\\a"));
+            h.run(cx, |e, cx| {
+                e.select_only(Some(Path::new(ARCHIVE)), cx);
+                e.open_archive(in_its_app, cx);
+            });
+            assert_eq!(h.path(cx), shown);
+        }
+    }
+    assert_eq!(h.notices(), [], "its app opened it");
+    // One in an archive is taken out of it first.
+    assert!(h.task(cx, |e, cx| e.open_entry(&inside, cx)));
+    assert!(matches!(h.handoffs().as_slice(), [Handoff::ArchivedFile(entry)] if entry.name == "inner.7z"));
+    // The commands are for archives alone.
+    assert!(h.go(cx, "C:\\a"));
+    h.run(cx, |e, cx| {
+        e.select_only(Some(Path::new("C:\\a\\sub")), cx);
+        e.open_archive(false, cx);
+        e.select_only(Some(Path::new("C:\\a\\one.txt")), cx);
+        e.open_archive(false, cx);
+    });
+    assert_eq!(h.path(cx), "C:\\a");
+}
+
 #[gpui_kit::test]
 fn compress_makes_a_zip_next_to_the_item_named_after_it_selects_it_and_starts_renaming(cx: &mut TestAppContext) {
     let _guard = testing::lock();

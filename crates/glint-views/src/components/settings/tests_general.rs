@@ -335,6 +335,18 @@ fn originals_can_go_once_they_are_archived_and_archives_be_made_in_the_other_pan
     assert_eq!(chosen(&mut visual), (true, true));
 }
 
+/// Issue #233.
+#[gpui_kit::test]
+fn an_archive_opens_with_its_app_once_that_is_chosen(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (mut visual, _) = open_settings(cx, &Arc::new(Fake::new()), None);
+    go_to(&mut visual, "archives");
+    for (answer, in_their_app) in [("Opens it with its app", true), ("Opens it like a folder", false)] {
+        testing::click_label(&mut visual, answer);
+        assert_eq!(settings(&mut visual).archives.in_their_app, in_their_app);
+    }
+}
+
 /// Issue #155.
 #[gpui_kit::test]
 fn videos_can_begin_with_their_covers(cx: &mut TestAppContext) {

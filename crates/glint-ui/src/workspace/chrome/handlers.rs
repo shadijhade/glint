@@ -220,6 +220,12 @@ impl Workspace {
                 Self::properties_of_selection(window, cx);
             }))
             .on_action(cx.listener(|_, _: &actions::QuickLook, window, cx| preview::quick_look::toggle(window, cx)))
+            .on_action(cx.listener(|_, _: &actions::OpenArchive, _, cx| {
+                Self::explorer(cx, |e, cx| e.open_archive(false, cx));
+            }))
+            .on_action(cx.listener(|_, _: &actions::OpenArchiveWithApp, _, cx| {
+                Self::explorer(cx, |e, cx| e.open_archive(true, cx));
+            }))
     }
 
     /// Marks: the keys act on the selection of the pane the keyboard is in.

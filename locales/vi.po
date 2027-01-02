@@ -3411,6 +3411,14 @@ msgid "Up one folder"
 msgstr "Lên một thư mục"
 
 #: crates/glint-kit/src/shortcuts/commands.rs
+msgid "Open archive in Glint"
+msgstr "Mở tệp nén trong Glint"
+
+#: crates/glint-kit/src/shortcuts/commands.rs
+msgid "Open archive with its app"
+msgstr "Mở tệp nén bằng ứng dụng của nó"
+
+#: crates/glint-kit/src/shortcuts/commands.rs
 #: crates/glint-views/src/components/command_bar/menus.rs
 #: crates/glint-views/src/components/menus/item/rows.rs
 #: crates/glint-views/src/components/palette/commands/groups.rs
@@ -16284,6 +16292,12 @@ msgstr "Mở {n} thư mục trong tab mới"
 msgid "Open {n} folders in new tabs"
 msgstr "Mở {n} thư mục trong các tab mới"
 
+#. a row of an archive's menu: it is shown as if it were a folder.
+#: crates/glint-views/src/components/menus/item/rows.rs
+#: crates/glint-views/src/components/preview/archive.rs
+msgid "Open like a folder"
+msgstr "Mở như thư mục"
+
 #: crates/glint-views/src/components/menus/item/rows.rs
 msgid "Open with {editor}"
 msgstr "Mở bằng {editor}"
@@ -17223,10 +17237,6 @@ msgstr "“{name}” sẽ mở ở đây khi bạn cho phép."
 #: crates/glint-views/src/components/plugin_pages.rs
 msgid "Can't show this page"
 msgstr "Không thể hiện trang này"
-
-#: crates/glint-views/src/components/preview/archive.rs
-msgid "Open like a folder"
-msgstr "Mở như thư mục"
 
 #: crates/glint-views/src/components/preview/archive.rs
 msgid "{size} as a {format} file"
@@ -20435,6 +20445,28 @@ msgstr ""
 #: crates/glint-views/src/components/settings/files.rs
 msgid "Deleting"
 msgstr "Xóa"
+
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Double-clicking an archive"
+msgstr "Bấm đúp vào tệp nén"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid ""
+"Enter does the same. The other way is on its right-click menu, and both can "
+"have keys of their own in Keyboard shortcuts"
+msgstr ""
+"Enter cũng vậy. Cách còn lại nằm trong menu chuột phải, và cả hai có thể có "
+"phím riêng trong Phím tắt"
+
+#. what a double-click on an archive does.
+#: crates/glint-views/src/components/settings/files.rs
+msgid "Opens it like a folder"
+msgstr "Mở như thư mục"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid "Opens it with its app"
+msgstr "Mở bằng ứng dụng của nó"
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs

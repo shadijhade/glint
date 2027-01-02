@@ -881,9 +881,27 @@ impl SettingsView {
         widgets::section("deleting", t!("Deleting"), None, rows, t)
     }
 
-    /// Where a new archive is made, and what becomes of what it is made of.
-    pub(super) fn archives(s: &Settings, t: &theme::Tokens) -> AnyElement {
+    /// What opens an archive, where a new one is made, and what becomes of what it is made of.
+    pub(super) fn archives(s: &Settings, t: &theme::Tokens, cx: &App) -> AnyElement {
         let rows = vec![
+            Self::choice(
+                named(
+                    "archives-open",
+                    t!("Double-clicking an archive"),
+                    Some(t!(
+                        "Enter does the same. The other way is on its right-click menu, and both can have keys of their own in Keyboard shortcuts"
+                    )),
+                ),
+                &s.archives.in_their_app,
+                vec![
+                    // For translators: what a double-click on an archive does.
+                    (false, t!("Opens it like a folder")),
+                    (true, t!("Opens it with its app")),
+                ],
+                |s, v| s.archives.in_their_app = v,
+                t,
+                cx,
+            ),
             Self::flag(
                 "archives-delete-originals",
                 t!("Delete the originals after archiving"),

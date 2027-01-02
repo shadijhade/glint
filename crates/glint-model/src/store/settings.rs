@@ -622,6 +622,9 @@ pub struct ArchiveSettings {
     /// Whether a new one is made in the folder of the other pane, while there is one, off by default. Otherwise it is
     /// made beside the files.
     pub in_other_pane: bool,
+    /// Whether a double-click and Enter open one with the app that Windows has for it, off by default. Otherwise it opens
+    /// like a folder.
+    pub in_their_app: bool,
 }
 
 /// What Quick Look does when Space opens it.
@@ -1321,6 +1324,7 @@ impl Settings {
             !self.naming.slow_click,
             self.archives.deletes_originals,
             self.archives.in_other_pane,
+            self.archives.in_their_app,
             self.tray.hide_icon,
             is_chosen(&self.file_dialogs),
             self.marks.ribbons,
@@ -1382,7 +1386,8 @@ impl Settings {
         write_switched_off(out, "nameNewArchives", self.naming.new_archives)?;
         write_switched_off(out, "slowClickRenames", self.naming.slow_click)?;
         write_chosen(out, "archivesDeleteOriginals", &self.archives.deletes_originals)?;
-        write_chosen(out, "archivesInOtherPane", &self.archives.in_other_pane)
+        write_chosen(out, "archivesInOtherPane", &self.archives.in_other_pane)?;
+        write_chosen(out, "archivesInTheirApp", &self.archives.in_their_app)
     }
 }
 
@@ -1676,6 +1681,7 @@ lenient_deserialize!(Settings {
     "slowClickRenames" => naming.slow_click,
     "archivesDeleteOriginals" => archives.deletes_originals,
     "archivesInOtherPane" => archives.in_other_pane,
+    "archivesInTheirApp" => archives.in_their_app,
     "autoUpdate" => app.auto_update,
     "haptics" => app.haptics,
     "labels" => labels,

@@ -3268,6 +3268,14 @@ msgid "Up one folder"
 msgstr "向上一级文件夹"
 
 #: crates/glint-kit/src/shortcuts/commands.rs
+msgid "Open archive in Glint"
+msgstr "在 Glint 中打开压缩包"
+
+#: crates/glint-kit/src/shortcuts/commands.rs
+msgid "Open archive with its app"
+msgstr "用其应用打开压缩包"
+
+#: crates/glint-kit/src/shortcuts/commands.rs
 #: crates/glint-views/src/components/command_bar/menus.rs
 #: crates/glint-views/src/components/menus/item/rows.rs
 #: crates/glint-views/src/components/palette/commands/groups.rs
@@ -15879,6 +15887,12 @@ msgstr "在新标签页中打开 {n} 个文件夹"
 msgid "Open {n} folders in new tabs"
 msgstr "在新标签页中打开 {n} 个文件夹"
 
+#. a row of an archive's menu: it is shown as if it were a folder.
+#: crates/glint-views/src/components/menus/item/rows.rs
+#: crates/glint-views/src/components/preview/archive.rs
+msgid "Open like a folder"
+msgstr "像文件夹一样打开"
+
 #: crates/glint-views/src/components/menus/item/rows.rs
 msgid "Open with {editor}"
 msgstr "用 {editor} 打开"
@@ -16805,10 +16819,6 @@ msgstr "你允许后，“{name}”会在此打开。"
 #: crates/glint-views/src/components/plugin_pages.rs
 msgid "Can't show this page"
 msgstr "无法显示此页面"
-
-#: crates/glint-views/src/components/preview/archive.rs
-msgid "Open like a folder"
-msgstr "像文件夹一样打开"
 
 #: crates/glint-views/src/components/preview/archive.rs
 msgid "{size} as a {format} file"
@@ -19858,6 +19868,26 @@ msgstr "关闭后，按 {0} 会立即删除，且无法恢复。在回收站中�
 #: crates/glint-views/src/components/settings/files.rs
 msgid "Deleting"
 msgstr "删除"
+
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Double-clicking an archive"
+msgstr "双击压缩包时"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid ""
+"Enter does the same. The other way is on its right-click menu, and both can "
+"have keys of their own in Keyboard shortcuts"
+msgstr "Enter 键也一样。另一种方式在右键菜单中，两者都可以在“键盘快捷键”中设置自己的按键"
+
+#. what a double-click on an archive does.
+#: crates/glint-views/src/components/settings/files.rs
+msgid "Opens it like a folder"
+msgstr "像文件夹一样打开"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid "Opens it with its app"
+msgstr "用其应用打开"
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs

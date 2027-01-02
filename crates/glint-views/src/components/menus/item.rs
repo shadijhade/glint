@@ -263,18 +263,24 @@ impl<'a> Facts<'a> {
 
     /// The one item is a folder or an archive, which open in place.
     fn browses(&self) -> bool {
-        self.one.is_some_and(|e| e.dir || is_archive_file(e))
+        self.one.is_some_and(|e| e.dir || self.opens_as_folder(e))
+    }
+
+    /// Whether `e` is an archive that opens like a folder, and not with its app.
+    fn opens_as_folder(&self, e: &FileEntry) -> bool {
+        is_archive_file(e) && !self.c.archives.in_their_app
     }
 
     /// The app Windows opens the one item in, when Open hands it to an app and the probe has returned the app's
-    /// name. Glint opens folders and archives itself and mounts disk images, a program runs, a shortcut opens its
-    /// target (whose app isn't known), and a file in an archive or a closed folder isn't opened where it is.
+    /// name. Glint opens folders itself, and archives unless Settings say otherwise, and mounts disk images, a program runs,
+    /// a shortcut opens its target (whose app isn't known), and a file in an archive or a closed folder isn't opened where
+    /// it is.
     fn opens_in(&self) -> Option<&str> {
         self.one
             .filter(|e| {
                 !e.dir
                     && on_disk(e)
-                    && !is_archive_file(e)
+                    && !self.opens_as_folder(e)
                     && !is_disk_image(e)
                     && !is_program(&e.name)
                     && !matches!(e.ext(), "lnk" | "url")

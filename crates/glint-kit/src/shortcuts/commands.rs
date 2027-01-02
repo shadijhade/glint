@@ -167,6 +167,16 @@ pub static COMMANDS: &[Command] = &[
     command(Group::Going, || Box::new(actions::Refresh), english!("Refresh")),
     // Files
     command(Group::Files, || Box::new(actions::OpenItem), english!("Open")),
+    command(
+        Group::Files,
+        || Box::new(actions::OpenArchive),
+        english!("Open archive in Glint"),
+    ),
+    command(
+        Group::Files,
+        || Box::new(actions::OpenArchiveWithApp),
+        english!("Open archive with its app"),
+    ),
     command(Group::Files, || Box::new(actions::QuickLook), english!("Quick Look")),
     command(Group::Files, || Box::new(actions::Cut), english!("Cut")),
     command(Group::Files, || Box::new(actions::Copy), english!("Copy")),

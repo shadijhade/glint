@@ -244,6 +244,25 @@ fn an_archive_has_extract_here_right_after_open_and_its_app_after_that() {
     assert_eq!(&rows[..3], ["Open", "Open extracted folder", "Extract here"]);
 }
 
+/// [#233](https://github.com/shadijhade/glint/issues/233)
+#[test]
+fn where_its_app_opens_an_archive_glint_is_the_other_way() {
+    let _guard = english();
+    let mut c = ctx();
+    c.archives.in_their_app = true;
+    c.probed = Some(Probed {
+        opens_with: Some("7-Zip".into()),
+        ..Probed::default()
+    });
+    let menu = item_menu(&[text("pack.zip")], &c);
+    let rows = top(&menu);
+    assert_eq!(
+        &rows[..4],
+        ["Open in 7-Zip", "Extract here", "Open like a folder", "Quick Look"]
+    );
+    assert!(find(&menu, "Open with its app").is_none(), "Open does that");
+}
+
 /// The row that runs Open, whatever its label.
 fn open_row(nodes: &[Node]) -> &Entry {
     nodes

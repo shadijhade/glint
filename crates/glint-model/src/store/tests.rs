@@ -527,6 +527,11 @@ fn files_stay_beside_their_archive_until_it_was_chosen_otherwise() {
     state.settings.archives.in_other_pane = true;
     let json = persisted_json(&state).unwrap();
     assert!(json.contains(r#""archivesInOtherPane":true"#), "{json}");
+    assert!(!json.contains("archivesInTheirApp"), "they open like folders: {json}");
+    assert_eq!(load_persisted(&json), state);
+    state.settings.archives.in_their_app = true;
+    let json = persisted_json(&state).unwrap();
+    assert!(json.contains(r#""archivesInTheirApp":true"#), "{json}");
     assert_eq!(load_persisted(&json), state);
 }
 

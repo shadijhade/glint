@@ -3435,6 +3435,14 @@ msgid "Up one folder"
 msgstr "Bir klasör yukarı"
 
 #: crates/glint-kit/src/shortcuts/commands.rs
+msgid "Open archive in Glint"
+msgstr "Arşivi Glint'te aç"
+
+#: crates/glint-kit/src/shortcuts/commands.rs
+msgid "Open archive with its app"
+msgstr "Arşivi uygulamasıyla aç"
+
+#: crates/glint-kit/src/shortcuts/commands.rs
 #: crates/glint-views/src/components/command_bar/menus.rs
 #: crates/glint-views/src/components/menus/item/rows.rs
 #: crates/glint-views/src/components/palette/commands/groups.rs
@@ -16330,6 +16338,12 @@ msgstr "{n} klasörü yeni sekmede aç"
 msgid "Open {n} folders in new tabs"
 msgstr "{n} klasörü yeni sekmelerde aç"
 
+#. a row of an archive's menu: it is shown as if it were a folder.
+#: crates/glint-views/src/components/menus/item/rows.rs
+#: crates/glint-views/src/components/preview/archive.rs
+msgid "Open like a folder"
+msgstr "Klasör gibi aç"
+
 #: crates/glint-views/src/components/menus/item/rows.rs
 msgid "Open with {editor}"
 msgstr "{editor} ile aç"
@@ -17274,10 +17288,6 @@ msgstr "İzin verdiğinizde “{name}” burada açılır."
 #: crates/glint-views/src/components/plugin_pages.rs
 msgid "Can't show this page"
 msgstr "Bu sayfa gösterilemiyor"
-
-#: crates/glint-views/src/components/preview/archive.rs
-msgid "Open like a folder"
-msgstr "Klasör gibi aç"
 
 #: crates/glint-views/src/components/preview/archive.rs
 msgid "{size} as a {format} file"
@@ -20516,6 +20526,28 @@ msgstr ""
 #: crates/glint-views/src/components/settings/files.rs
 msgid "Deleting"
 msgstr "Silme"
+
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Double-clicking an archive"
+msgstr "Bir arşive çift tıklamak"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid ""
+"Enter does the same. The other way is on its right-click menu, and both can "
+"have keys of their own in Keyboard shortcuts"
+msgstr ""
+"Enter da aynısını yapar. Diğer yol sağ tıklama menüsündedir ve ikisine de "
+"Klavye kısayolları'nda kendi tuşları verilebilir"
+
+#. what a double-click on an archive does.
+#: crates/glint-views/src/components/settings/files.rs
+msgid "Opens it like a folder"
+msgstr "Klasör gibi açar"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid "Opens it with its app"
+msgstr "Uygulamasıyla açar"
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs

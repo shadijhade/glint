@@ -3499,6 +3499,14 @@ msgid "Up one folder"
 msgstr "Subir una carpeta"
 
 #: crates/glint-kit/src/shortcuts/commands.rs
+msgid "Open archive in Glint"
+msgstr "Abrir archivo comprimido en Glint"
+
+#: crates/glint-kit/src/shortcuts/commands.rs
+msgid "Open archive with its app"
+msgstr "Abrir archivo comprimido con su aplicación"
+
+#: crates/glint-kit/src/shortcuts/commands.rs
 #: crates/glint-views/src/components/command_bar/menus.rs
 #: crates/glint-views/src/components/menus/item/rows.rs
 #: crates/glint-views/src/components/palette/commands/groups.rs
@@ -16420,6 +16428,12 @@ msgstr "Abrir {n} carpeta en una pestaña nueva"
 msgid "Open {n} folders in new tabs"
 msgstr "Abrir {n} carpetas en pestañas nuevas"
 
+#. a row of an archive's menu: it is shown as if it were a folder.
+#: crates/glint-views/src/components/menus/item/rows.rs
+#: crates/glint-views/src/components/preview/archive.rs
+msgid "Open like a folder"
+msgstr "Abrir como carpeta"
+
 #: crates/glint-views/src/components/menus/item/rows.rs
 msgid "Open with {editor}"
 msgstr "Abrir con {editor}"
@@ -17364,10 +17378,6 @@ msgstr "“{name}” se abrirá aquí cuando lo permitas."
 #: crates/glint-views/src/components/plugin_pages.rs
 msgid "Can't show this page"
 msgstr "No se puede mostrar esta página"
-
-#: crates/glint-views/src/components/preview/archive.rs
-msgid "Open like a folder"
-msgstr "Abrir como carpeta"
 
 #: crates/glint-views/src/components/preview/archive.rs
 msgid "{size} as a {format} file"
@@ -20614,6 +20624,28 @@ msgstr ""
 #: crates/glint-views/src/components/settings/files.rs
 msgid "Deleting"
 msgstr "Eliminar"
+
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Double-clicking an archive"
+msgstr "Hacer doble clic en un archivo comprimido"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid ""
+"Enter does the same. The other way is on its right-click menu, and both can "
+"have keys of their own in Keyboard shortcuts"
+msgstr ""
+"Entrar hace lo mismo. La otra forma está en su menú contextual, y ambas "
+"pueden tener teclas propias en Atajos de teclado"
+
+#. what a double-click on an archive does.
+#: crates/glint-views/src/components/settings/files.rs
+msgid "Opens it like a folder"
+msgstr "Lo abre como una carpeta"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid "Opens it with its app"
+msgstr "Lo abre con su aplicación"
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs

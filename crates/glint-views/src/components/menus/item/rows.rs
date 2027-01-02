@@ -212,7 +212,8 @@ impl Facts<'_> {
         .node()
     }
 
-    /// What an archive file offers: its extracted folder, extracting it here, and opening it with its app.
+    /// What an archive file offers: its extracted folder, extracting it here, and opening it the other way: with its app, or
+    /// in Glint where Open hands it to that.
     fn archive_rows(&self, m: &mut Parts) {
         let Facts {
             c,
@@ -250,7 +251,10 @@ impl Facts<'_> {
                 .node(),
             );
         }
-        if let Some(e) = archive_file.filter(|_| !closed) {
+        let Some(e) = archive_file.filter(|_| !closed) else {
+            return;
+        };
+        if self.opens_as_folder(e) {
             m.row(
                 Row::ItsApp,
                 Entry::ask(
@@ -261,6 +265,20 @@ impl Facts<'_> {
                         extract_first: archived.is_some(),
                     },
                 )
+                .key_of(&actions::OpenArchiveWithApp)
+                .node(),
+            );
+        } else {
+            // It has the place of the row for the app, as the other way that there is.
+            m.row(
+                Row::ItsApp,
+                Entry::task(
+                    // For translators: a row of an archive's menu: it is shown as if it were a folder.
+                    t!("Open like a folder"),
+                    IconName::FileArchive,
+                    Task::Navigate(Location::from_path(&e.path)),
+                )
+                .key_of(&actions::OpenArchive)
                 .node(),
             );
         }
@@ -740,6 +758,7 @@ impl Facts<'_> {
         let ArchiveSettings {
             deletes_originals,
             in_other_pane,
+            ..
         } = self.c.archives;
         let toggle = |label: SharedString, switch: Switch, on: bool| {
             let mut entry = Entry::new(label, IconName::Check, Run::Toggle(switch)).checked(on);

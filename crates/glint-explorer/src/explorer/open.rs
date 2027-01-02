@@ -12,12 +12,13 @@ use super::source::Resolved;
 use super::types::{ExplorerEvent, Handoff, LoadState, NavOptions, NoAccess, Notice, TabId};
 use crate::aware;
 use crate::platform::launch;
+use crate::state::settings;
 use glint_core::access::Access;
 use glint_core::fsx;
 use glint_model::aware::Clip;
 use glint_model::cut::after_prefix;
 use glint_model::entries::{
-    FileEntry, RawEntry, attr, is_archive_file, is_closed, is_off_disk, is_recycled, with_details,
+    FileEntry, RawEntry, attr, is_archive_file, is_browsable, is_closed, is_off_disk, is_recycled, with_details,
 };
 use glint_model::location::{Location, Place};
 use glint_model::paths::{Keeper, device_name, into_text, is_gallery, is_recent, is_recycle_bin, is_shadow_path};
@@ -140,9 +141,9 @@ impl Explorer {
         self.open_entry(&file, cx)
     }
 
-    /// Enter or double-click on a row. A folder or an archive opens as a folder; a file opens with its app. The Recycle
-    /// Bin's items are looked at, not opened; items listed from the index in a closed folder can't be opened. Resolves
-    /// whether something opened.
+    /// Enter or double-click on a row. A folder opens, and so does an archive unless Settings say that its app opens it; a
+    /// file opens with its app. The Recycle Bin's items are looked at, not opened; items listed from the index in a closed
+    /// folder can't be opened. Resolves whether something opened.
     ///
     /// A previous version of a file, a disk image and a file in an archive or on a phone are [`Handoff`]s: the parts
     /// that own those (previous versions, mounting, archive extraction) act on the event.
@@ -168,10 +169,34 @@ impl Explorer {
         if self.choosing().is_some() && !entry.dir {
             return Self::choose(vec![entry.clone()], cx);
         }
-        // An archive opens like a folder.
-        if entry.dir || is_archive_file(entry) {
+        // An archive opens like a folder, for whoever doesn't have its app open it.
+        if entry.dir || (is_archive_file(entry) && !settings(cx).archives.in_their_app) {
             return self.navigate_task(Location::from_path(entry.path.clone()), NavOptions::default(), cx);
         }
+        self.open_in_its_app(entry, cx)
+    }
+
+    /// Opens the one selected archive, whatever a double-click does with one: like a folder, or with the app that Windows has
+    /// for it when `in_its_app` (issue #233). A document that is an archive by another name opens like a folder too. Nothing
+    /// happens for any other selection, nor in the Recycle Bin.
+    pub fn open_archive(&mut self, in_its_app: bool, cx: &mut Context<Self>) {
+        let Some(tab) = self.active_tab() else { return };
+        let chosen = tab.rows.chosen(&tab.selection);
+        let [entry] = chosen.as_slice() else { return };
+        let is_one = is_archive_file(entry) || is_browsable(entry);
+        if !is_one || is_recycled(entry) || is_closed(entry) {
+            return;
+        }
+        let entry = (*entry).clone();
+        if in_its_app && self.choosing().is_none() {
+            self.open_in_its_app(&entry, cx).detach();
+        } else {
+            self.navigate(Location::from_path(entry.path), NavOptions::default(), cx);
+        }
+    }
+
+    /// Opens the file `entry` with its app, or hands it to the part that has to make a file of it first.
+    fn open_in_its_app(&mut self, entry: &FileEntry, cx: &mut Context<Self>) -> Task<bool> {
         // A previous version opens as a read-only copy: apps can't open it where it is. A shadow copy is told
         // by the path's text.
         if is_shadow_path(&into_text(entry.path.as_path())) {

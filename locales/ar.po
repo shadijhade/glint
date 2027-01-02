@@ -3576,6 +3576,14 @@ msgid "Up one folder"
 msgstr "لأعلى بمجلد واحد"
 
 #: crates/glint-kit/src/shortcuts/commands.rs
+msgid "Open archive in Glint"
+msgstr "فتح الأرشيف في Glint"
+
+#: crates/glint-kit/src/shortcuts/commands.rs
+msgid "Open archive with its app"
+msgstr "فتح الأرشيف بتطبيقه"
+
+#: crates/glint-kit/src/shortcuts/commands.rs
 #: crates/glint-views/src/components/command_bar/menus.rs
 #: crates/glint-views/src/components/menus/item/rows.rs
 #: crates/glint-views/src/components/palette/commands/groups.rs
@@ -16830,6 +16838,12 @@ msgctxt "many"
 msgid "Open {n} folders in new tabs"
 msgstr "فتح {n} من المجلدات في علامات تبويب جديدة"
 
+#. a row of an archive's menu: it is shown as if it were a folder.
+#: crates/glint-views/src/components/menus/item/rows.rs
+#: crates/glint-views/src/components/preview/archive.rs
+msgid "Open like a folder"
+msgstr "فتح كمجلد"
+
 #: crates/glint-views/src/components/menus/item/rows.rs
 msgid "Open with {editor}"
 msgstr "فتح باستخدام {editor}"
@@ -17952,10 +17966,6 @@ msgstr "يُفتح «{name}» هنا بمجرد أن تسمح به."
 #: crates/glint-views/src/components/plugin_pages.rs
 msgid "Can't show this page"
 msgstr "يتعذر عرض هذه الصفحة"
-
-#: crates/glint-views/src/components/preview/archive.rs
-msgid "Open like a folder"
-msgstr "فتح كمجلد"
 
 #: crates/glint-views/src/components/preview/archive.rs
 msgid "{size} as a {format} file"
@@ -21372,6 +21382,28 @@ msgstr ""
 #: crates/glint-views/src/components/settings/files.rs
 msgid "Deleting"
 msgstr "الحذف"
+
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Double-clicking an archive"
+msgstr "النقر المزدوج على أرشيف"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid ""
+"Enter does the same. The other way is on its right-click menu, and both can "
+"have keys of their own in Keyboard shortcuts"
+msgstr ""
+"ومفتاح Enter يفعل الشيء نفسه. الطريقة الأخرى في قائمة النقر بالزر الأيمن، "
+"ويمكن أن يكون لكل منهما مفتاح خاص في اختصارات لوحة المفاتيح"
+
+#. what a double-click on an archive does.
+#: crates/glint-views/src/components/settings/files.rs
+msgid "Opens it like a folder"
+msgstr "يفتحه كمجلد"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid "Opens it with its app"
+msgstr "يفتحه بتطبيقه"
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs

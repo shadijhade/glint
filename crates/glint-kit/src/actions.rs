@@ -83,6 +83,9 @@ mod commands {
             CleanUp,
             // The file list
             OpenItem,
+            // An archive, whatever Enter does with one
+            OpenArchive,
+            OpenArchiveWithApp,
             QuickLook,
             Rename,
             BatchRename,
