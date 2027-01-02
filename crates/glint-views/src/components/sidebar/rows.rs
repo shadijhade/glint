@@ -456,21 +456,38 @@ impl Row {
 
 /// Which sections are tiles, two places to a line. In a list each place has a line, and opens its folders there.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[expect(clippy::struct_excessive_bools, reason = "each section is laid out by itself")]
 pub(super) struct Tiled {
     /// `settings.sidebar.sidebar_tiles`.
     pub quick_access: bool,
     /// `settings.pinned.tiles`.
     pub pinned: bool,
+    /// `settings.drive_tiles.this_pc`.
+    pub this_pc: bool,
+    /// `settings.drive_tiles.network`.
+    pub network: bool,
 }
 
 impl Tiled {
-    /// Whether the pinned place `p` is a tile, with the ones in `quick_pins` in Quick access.
-    pub(super) fn has_pin(self, p: &Location, quick_pins: &BTreeSet<String>) -> bool {
-        match SidebarSection::of_pin(p, quick_pins) {
+    /// Whether what is in `section` is tiles.
+    pub(super) const fn has(self, section: SidebarSection) -> bool {
+        match section {
             SidebarSection::QuickAccess => self.quick_access,
             SidebarSection::Pinned => self.pinned,
+            SidebarSection::ThisPc => self.this_pc,
+            SidebarSection::Network => self.network,
             _ => false,
         }
+    }
+
+    /// Whether the pinned place `p` is a tile, with the ones in `quick_pins` in Quick access.
+    pub(super) fn has_pin(self, p: &Location, quick_pins: &BTreeSet<String>) -> bool {
+        self.has(SidebarSection::of_pin(p, quick_pins))
+    }
+
+    /// Whether drive `d` is a tile.
+    pub(super) const fn has_drive(self, d: &Drive) -> bool {
+        self.has(section_of(d.kind))
     }
 }
 
@@ -920,16 +937,18 @@ fn push_pin(rows: &mut Vec<Row>, i: &Inputs, p: &Location, tile: bool) {
     }
 }
 
-/// This PC: its title opens it; the drives in it; the cloud drives; the Recycle Bin.
+/// This PC: its title opens it; the drives in it; the cloud drives; the Recycle Bin. As tiles they are two to a line and have
+/// no tree, as in Quick access.
 fn push_this_pc(rows: &mut Vec<Row>, i: &Inputs) {
     let folded = i.is_folded(SidebarSection::ThisPc);
+    let tile = i.tiles.this_pc;
     rows.push(Row::Heading {
         section: SidebarSection::ThisPc,
         link: Some(Location::default()),
         active: i.location.is_this_pc(),
         first: false,
         folded: Some(folded),
-        tiles: None,
+        tiles: Some(tile),
     });
     if folded {
         return;
@@ -951,8 +970,8 @@ fn push_this_pc(rows: &mut Vec<Row>, i: &Inputs) {
             capacity: None,
             eject: None,
             added: None,
-            gutter: i.folder_tree,
-            tile: false,
+            gutter: i.folder_tree && !tile,
+            tile,
         }));
     }
 }
@@ -972,7 +991,7 @@ fn about_bin(bin: Option<Held>) -> SharedString {
 }
 
 /// The section a drive is in: its own where it is another computer's or a Linux system's.
-fn section_of(kind: DriveKind) -> SidebarSection {
+const fn section_of(kind: DriveKind) -> SidebarSection {
     match kind {
         DriveKind::Network => SidebarSection::Network,
         DriveKind::Wsl => SidebarSection::Linux,
@@ -986,8 +1005,9 @@ fn section_of(kind: DriveKind) -> SidebarSection {
     }
 }
 
-/// A drive, with the folders open in its tree.
+/// A drive, as a tile where its section is tiles, or with the folders open in its tree.
 fn push_drive(rows: &mut Vec<Row>, i: &Inputs, d: &Drive) {
+    let tile = i.tiles.has_drive(d);
     // glint-core names a drive's root as text.
     let place = Location::parse(&d.path);
     let name = drive_name(d);
@@ -1000,7 +1020,7 @@ fn push_drive(rows: &mut Vec<Row>, i: &Inputs, d: &Drive) {
         free
     };
     let eject = is_ejectable(d.kind).then(|| eject_name(d, i.drives));
-    let tree = if d.kind == DriveKind::Wsl {
+    let tree = if tile || d.kind == DriveKind::Wsl {
         None
     } else {
         i.tree_of(&place)
@@ -1015,21 +1035,22 @@ fn push_drive(rows: &mut Vec<Row>, i: &Inputs, d: &Drive) {
         capacity: (d.total != 0).then_some((d.total, d.free)),
         eject,
         added: None,
-        gutter: i.folder_tree,
-        tile: false,
+        gutter: i.folder_tree && !tile,
+        tile,
     }));
     if tree.is_some() {
         push_kids(rows, i, &place, 0);
     }
 }
 
-/// A cloud drive's folder, with the folders open in its tree.
+/// A cloud drive's folder, as a tile where the drives are, or with the folders open in its tree.
 fn push_cloud(rows: &mut Vec<Row>, i: &Inputs, cloud: &CloudDrive) {
     let place = Location::from_path(&cloud.path);
     if !i.shows(&SidebarPart::Drive(place.text().into_owned())) {
         return;
     }
-    let tree = i.tree_of(&place);
+    let tile = i.tiles.this_pc;
+    let tree = if tile { None } else { i.tree_of(&place) };
     rows.push(Row::Place(Place {
         glyph: Glyph::Cloud,
         label: Label::Plain(cloud.name.clone().into()),
@@ -1041,8 +1062,8 @@ fn push_cloud(rows: &mut Vec<Row>, i: &Inputs, cloud: &CloudDrive) {
         capacity: None,
         eject: None,
         added: None,
-        gutter: i.folder_tree,
-        tile: false,
+        gutter: i.folder_tree && !tile,
+        tile,
     }));
     if tree.is_some() {
         push_kids(rows, i, &place, 0);
@@ -1063,8 +1084,15 @@ fn push_network(rows: &mut Vec<Row>, i: &Inputs) {
     if endpoints.is_empty() && drives.is_empty() && pins.is_empty() && files.is_empty() {
         return;
     }
-    let folded = i.is_folded(SidebarSection::Network);
-    rows.push(heading(SidebarSection::Network, Some(folded)));
+    let (folded, tile) = (i.is_folded(SidebarSection::Network), i.tiles.network);
+    rows.push(Row::Heading {
+        section: SidebarSection::Network,
+        link: None,
+        active: false,
+        first: false,
+        folded: Some(folded),
+        tiles: Some(tile),
+    });
     if folded {
         return;
     }
@@ -1072,7 +1100,7 @@ fn push_network(rows: &mut Vec<Row>, i: &Inputs) {
         push_drive(rows, i, d);
     }
     for (r, place) in i.remotes.iter().zip(&endpoints) {
-        let tree = i.tree_of(place);
+        let tree = if tile { None } else { i.tree_of(place) };
         rows.push(Row::Place(Place {
             glyph: Glyph::Drive(DriveKind::Network),
             label: Label::Plain(r.name.clone().into()),
@@ -1084,17 +1112,17 @@ fn push_network(rows: &mut Vec<Row>, i: &Inputs) {
             capacity: None,
             eject: None,
             added: Some(Added::Connection(r.id.clone())),
-            gutter: i.folder_tree,
-            tile: false,
+            gutter: i.folder_tree && !tile,
+            tile,
         }));
         if tree.is_some() {
             push_kids(rows, i, place, 0);
         }
     }
     for p in pins {
-        push_pin(rows, i, p, false);
+        push_pin(rows, i, p, tile);
     }
-    push_files(rows, i, &files, false);
+    push_files(rows, i, &files, tile);
 }
 
 /// The Linux systems (WSL).
@@ -2510,6 +2538,41 @@ mod tests {
         assert!(matches!(&rows[0], Row::Heading { tiles: Some(false), .. }));
     }
 
+    /// [#219](https://github.com/shadijhade/glint/issues/219)
+    #[test]
+    fn the_drives_are_tiles_and_what_is_on_the_network_too_each_by_itself() {
+        let mut world = World::new();
+        world.drives.push(drive("Z:\\", "Media", DriveKind::Network, 1000, 100));
+        world.pinned.push(r"\\nas\media".to_string());
+        let tiled = |rows: &[Row]| -> Vec<String> {
+            let place = |row: &Row| match row {
+                Row::Place(p) if p.tile => {
+                    assert!(p.tree.is_none() && !p.gutter, "a tile has no tree");
+                    Some(p.location.text().into_owned())
+                }
+                _ => None,
+            };
+            rows.iter().filter_map(place).collect()
+        };
+        assert_eq!(tiled(&world.rows("", true)), Vec::<String>::new());
+        world.tiles.this_pc = true;
+        let rows = world.rows("", true);
+        assert_eq!(tiled(&rows), ["C:\\", "E:\\", RECYCLE_BIN]);
+        // Two to a line, and a drive still says how full it is.
+        assert!(
+            lines(&rows)
+                .iter()
+                .any(|line| matches!(line, Line::Pair(a, Some(b)) if b - a == 1))
+        );
+        assert!(
+            rows.iter()
+                .any(|row| matches!(row, Row::Place(p) if p.tile && p.capacity.is_some()))
+        );
+        world.tiles.this_pc = false;
+        world.tiles.network = true;
+        assert_eq!(tiled(&world.rows("", true)), ["Z:\\", r"\\nas\media"]);
+    }
+
     #[test]
     fn the_pins_are_tiles_apart_from_quick_access_and_a_share_stays_a_row() {
         let mut world = World::new();
@@ -2531,9 +2594,9 @@ mod tests {
             [
                 (SidebarSection::QuickAccess, Some(false)),
                 (SidebarSection::Pinned, Some(true)),
-                (SidebarSection::ThisPc, None),
+                (SidebarSection::ThisPc, Some(false)),
             ],
-            "the two titles have a switch each"
+            "each title has a switch"
         );
         let pins: Vec<&Place> = rows
             .iter()

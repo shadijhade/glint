@@ -387,9 +387,57 @@ impl SettingsView {
         widgets::section("renaming", t!("Renaming"), None, rows, t)
     }
 
+    /// The sections of the sidebar whose places can be tiles.
+    fn sidebar_tiles(s: &Settings, t: &theme::Tokens) -> [AnyElement; 4] {
+        [
+            widgets::switch_row(
+                "sidebar-tiles",
+                t!("Quick access as tiles"),
+                Some(t!(
+                    "Two places to a line in the sidebar. Off, one to a line, each opening its folders with its arrow"
+                )),
+                s.sidebar.sidebar_tiles,
+                s.rail.opens_on_hover,
+                |on, _, cx| state::update(cx, |s| s.sidebar.sidebar_tiles = on),
+                t,
+            )
+            .into_any_element(),
+            widgets::switch_row(
+                "pinned-tiles",
+                t!("Pinned as tiles"),
+                None,
+                s.pinned.tiles,
+                s.rail.opens_on_hover,
+                |on, _, cx| state::update(cx, |s| s.pinned.tiles = on),
+                t,
+            )
+            .into_any_element(),
+            widgets::switch_row(
+                "this-pc-tiles",
+                t!("Drives as tiles"),
+                None,
+                s.drive_tiles.this_pc,
+                s.rail.opens_on_hover,
+                |on, _, cx| state::update(cx, |s| s.drive_tiles.this_pc = on),
+                t,
+            )
+            .into_any_element(),
+            widgets::switch_row(
+                "network-tiles",
+                t!("Network as tiles"),
+                None,
+                s.drive_tiles.network,
+                s.rail.opens_on_hover,
+                |on, _, cx| state::update(cx, |s| s.drive_tiles.network = on),
+                t,
+            )
+            .into_any_element(),
+        ]
+    }
+
     /// The sidebar's places, folders and tiles.
     pub(super) fn sidebar(s: &Settings, t: &theme::Tokens) -> AnyElement {
-        let rows = vec![
+        let mut rows = vec![
             Self::edit_sidebar(t),
             Self::explorers_pins(t),
             Self::flag(
@@ -436,28 +484,9 @@ impl SettingsView {
                 t,
             )
             .into_any_element(),
-            widgets::switch_row(
-                "sidebar-tiles",
-                t!("Quick access as tiles"),
-                Some(t!(
-                    "Two places to a line in the sidebar. Off, one to a line, each opening its folders with its arrow"
-                )),
-                s.sidebar.sidebar_tiles,
-                s.rail.opens_on_hover,
-                |on, _, cx| state::update(cx, |s| s.sidebar.sidebar_tiles = on),
-                t,
-            )
-            .into_any_element(),
-            widgets::switch_row(
-                "pinned-tiles",
-                t!("Pinned as tiles"),
-                None,
-                s.pinned.tiles,
-                s.rail.opens_on_hover,
-                |on, _, cx| state::update(cx, |s| s.pinned.tiles = on),
-                t,
-            )
-            .into_any_element(),
+        ];
+        rows.extend(Self::sidebar_tiles(s, t));
+        rows.extend([
             widgets::switch_row(
                 "sidebar-compact-footer",
                 t!("Compact sidebar footer"),
@@ -480,7 +509,7 @@ impl SettingsView {
                 |s, v| s.clouds.in_sidebar = v,
                 t,
             ),
-        ];
+        ]);
         widgets::section("sidebar", t!("Sidebar"), None, rows, t)
     }
 

@@ -20965,6 +20965,34 @@ msgstr "إعادة التسمية"
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs
+msgid "Quick access as tiles"
+msgstr "الوصول السريع كمربعات"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid ""
+"Two places to a line in the sidebar. Off, one to a line, each opening its "
+"folders with its arrow"
+msgstr ""
+"مكانان في كل سطر في الشريط الجانبي. عند إيقافه، مكان واحد في كل سطر، ويتوسع "
+"كل منها بسهمه لإظهار مجلداته"
+
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Pinned as tiles"
+msgstr "المثبّتة كمربعات"
+
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Drives as tiles"
+msgstr "محركات الأقراص كمربعات"
+
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Network as tiles"
+msgstr "الشبكة كمربعات"
+
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
 #: crates/glint-views/src/components/sidebar/interact.rs
 msgid "Expand the sidebar on hover"
 msgstr "توسيع الشريط الجانبي عند تمرير المؤشر فوقه"
@@ -21015,24 +21043,6 @@ msgid ""
 msgstr ""
 "يتوسع محرك الأقراص وصولًا إليه أثناء التنقل، مثل خيار «توسيع لفتح المجلد» في "
 "مستكشف الملفات"
-
-#: crates/glint-views/src/components/settings/files.rs
-#: crates/glint-views/src/components/settings/pages.rs
-msgid "Quick access as tiles"
-msgstr "الوصول السريع كمربعات"
-
-#: crates/glint-views/src/components/settings/files.rs
-msgid ""
-"Two places to a line in the sidebar. Off, one to a line, each opening its "
-"folders with its arrow"
-msgstr ""
-"مكانان في كل سطر في الشريط الجانبي. عند إيقافه، مكان واحد في كل سطر، ويتوسع "
-"كل منها بسهمه لإظهار مجلداته"
-
-#: crates/glint-views/src/components/settings/files.rs
-#: crates/glint-views/src/components/settings/pages.rs
-msgid "Pinned as tiles"
-msgstr "المثبّتة كمربعات"
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs
@@ -24092,20 +24102,36 @@ msgid "How much of the picture the file list and the preview cover"
 msgstr "مقدار ما تغطيه قائمة الملفات والمعاينة من الصورة"
 
 #: crates/glint-views/src/components/sidebar/draw.rs
-msgid "Show Quick access as a list"
-msgstr "إظهار الوصول السريع كقائمة"
-
-#: crates/glint-views/src/components/sidebar/draw.rs
-msgid "Show Quick access as tiles"
-msgstr "إظهار الوصول السريع كمربعات"
-
-#: crates/glint-views/src/components/sidebar/draw.rs
 msgid "Show Pinned as a list"
 msgstr "إظهار المثبّتة كقائمة"
 
 #: crates/glint-views/src/components/sidebar/draw.rs
 msgid "Show Pinned as tiles"
 msgstr "إظهار المثبّتة كمربعات"
+
+#: crates/glint-views/src/components/sidebar/draw.rs
+msgid "Show the drives as a list"
+msgstr "إظهار محركات الأقراص كقائمة"
+
+#: crates/glint-views/src/components/sidebar/draw.rs
+msgid "Show the drives as tiles"
+msgstr "إظهار محركات الأقراص كمربعات"
+
+#: crates/glint-views/src/components/sidebar/draw.rs
+msgid "Show Network as a list"
+msgstr "إظهار الشبكة كقائمة"
+
+#: crates/glint-views/src/components/sidebar/draw.rs
+msgid "Show Network as tiles"
+msgstr "إظهار الشبكة كمربعات"
+
+#: crates/glint-views/src/components/sidebar/draw.rs
+msgid "Show Quick access as a list"
+msgstr "إظهار الوصول السريع كقائمة"
+
+#: crates/glint-views/src/components/sidebar/draw.rs
+msgid "Show Quick access as tiles"
+msgstr "إظهار الوصول السريع كمربعات"
 
 #: crates/glint-views/src/components/sidebar/draw.rs
 msgid "Open in Glint"

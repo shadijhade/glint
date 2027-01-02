@@ -20025,6 +20025,34 @@ msgstr "Đổi tên"
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs
+msgid "Quick access as tiles"
+msgstr "Truy nhập nhanh dạng ô"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid ""
+"Two places to a line in the sidebar. Off, one to a line, each opening its "
+"folders with its arrow"
+msgstr ""
+"Hai vị trí trên mỗi dòng trong thanh bên. Khi tắt, mỗi dòng một vị trí, và "
+"mũi tên mở các thư mục của nó"
+
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Pinned as tiles"
+msgstr "Đã ghim dạng ô"
+
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Drives as tiles"
+msgstr "Ổ đĩa dạng ô"
+
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Network as tiles"
+msgstr "Mạng dạng ô"
+
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
 #: crates/glint-views/src/components/sidebar/interact.rs
 msgid "Expand the sidebar on hover"
 msgstr "Mở rộng thanh bên khi rê chuột"
@@ -20076,24 +20104,6 @@ msgid ""
 msgstr ""
 "Ổ đĩa của nó mở dần đến thư mục đó khi bạn đi tiếp, như tùy chọn Mở rộng đến "
 "thư mục đang mở của File Explorer"
-
-#: crates/glint-views/src/components/settings/files.rs
-#: crates/glint-views/src/components/settings/pages.rs
-msgid "Quick access as tiles"
-msgstr "Truy nhập nhanh dạng ô"
-
-#: crates/glint-views/src/components/settings/files.rs
-msgid ""
-"Two places to a line in the sidebar. Off, one to a line, each opening its "
-"folders with its arrow"
-msgstr ""
-"Hai vị trí trên mỗi dòng trong thanh bên. Khi tắt, mỗi dòng một vị trí, và "
-"mũi tên mở các thư mục của nó"
-
-#: crates/glint-views/src/components/settings/files.rs
-#: crates/glint-views/src/components/settings/pages.rs
-msgid "Pinned as tiles"
-msgstr "Đã ghim dạng ô"
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs
@@ -22935,20 +22945,36 @@ msgid "How much of the picture the file list and the preview cover"
 msgstr "Danh sách tệp và bản xem trước che ảnh đến mức nào"
 
 #: crates/glint-views/src/components/sidebar/draw.rs
-msgid "Show Quick access as a list"
-msgstr "Hiện Truy nhập nhanh dạng danh sách"
-
-#: crates/glint-views/src/components/sidebar/draw.rs
-msgid "Show Quick access as tiles"
-msgstr "Hiện Truy nhập nhanh dạng ô"
-
-#: crates/glint-views/src/components/sidebar/draw.rs
 msgid "Show Pinned as a list"
 msgstr "Hiện Đã ghim dạng danh sách"
 
 #: crates/glint-views/src/components/sidebar/draw.rs
 msgid "Show Pinned as tiles"
 msgstr "Hiện Đã ghim dạng ô"
+
+#: crates/glint-views/src/components/sidebar/draw.rs
+msgid "Show the drives as a list"
+msgstr "Hiện ổ đĩa dạng danh sách"
+
+#: crates/glint-views/src/components/sidebar/draw.rs
+msgid "Show the drives as tiles"
+msgstr "Hiện ổ đĩa dạng ô"
+
+#: crates/glint-views/src/components/sidebar/draw.rs
+msgid "Show Network as a list"
+msgstr "Hiện Mạng dạng danh sách"
+
+#: crates/glint-views/src/components/sidebar/draw.rs
+msgid "Show Network as tiles"
+msgstr "Hiện Mạng dạng ô"
+
+#: crates/glint-views/src/components/sidebar/draw.rs
+msgid "Show Quick access as a list"
+msgstr "Hiện Truy nhập nhanh dạng danh sách"
+
+#: crates/glint-views/src/components/sidebar/draw.rs
+msgid "Show Quick access as tiles"
+msgstr "Hiện Truy nhập nhanh dạng ô"
 
 #: crates/glint-views/src/components/sidebar/draw.rs
 msgid "Open in Glint"

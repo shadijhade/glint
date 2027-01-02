@@ -20129,6 +20129,34 @@ msgstr "Renomeação"
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs
+msgid "Quick access as tiles"
+msgstr "Acesso rápido em blocos"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid ""
+"Two places to a line in the sidebar. Off, one to a line, each opening its "
+"folders with its arrow"
+msgstr ""
+"Dois locais por linha na barra lateral. Se desativado, cada local ocupa uma "
+"linha e tem uma seta para ver as subpastas"
+
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Pinned as tiles"
+msgstr "Fixados em blocos"
+
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Drives as tiles"
+msgstr "Unidades em blocos"
+
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Network as tiles"
+msgstr "Rede em blocos"
+
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
 #: crates/glint-views/src/components/sidebar/interact.rs
 msgid "Expand the sidebar on hover"
 msgstr "Expandir a barra lateral ao passar o mouse"
@@ -20180,24 +20208,6 @@ msgid ""
 msgstr ""
 "Acompanha a navegação como a opção Expandir até a pasta aberta do Explorador "
 "de Arquivos"
-
-#: crates/glint-views/src/components/settings/files.rs
-#: crates/glint-views/src/components/settings/pages.rs
-msgid "Quick access as tiles"
-msgstr "Acesso rápido em blocos"
-
-#: crates/glint-views/src/components/settings/files.rs
-msgid ""
-"Two places to a line in the sidebar. Off, one to a line, each opening its "
-"folders with its arrow"
-msgstr ""
-"Dois locais por linha na barra lateral. Se desativado, cada local ocupa uma "
-"linha e tem uma seta para ver as subpastas"
-
-#: crates/glint-views/src/components/settings/files.rs
-#: crates/glint-views/src/components/settings/pages.rs
-msgid "Pinned as tiles"
-msgstr "Fixados em blocos"
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs
@@ -23063,20 +23073,36 @@ msgstr ""
 "Controla quanto da imagem fica coberto pela lista de arquivos e pela prévia"
 
 #: crates/glint-views/src/components/sidebar/draw.rs
-msgid "Show Quick access as a list"
-msgstr "Mostrar Acesso rápido em lista"
-
-#: crates/glint-views/src/components/sidebar/draw.rs
-msgid "Show Quick access as tiles"
-msgstr "Mostrar Acesso rápido em blocos"
-
-#: crates/glint-views/src/components/sidebar/draw.rs
 msgid "Show Pinned as a list"
 msgstr "Mostrar Fixados em lista"
 
 #: crates/glint-views/src/components/sidebar/draw.rs
 msgid "Show Pinned as tiles"
 msgstr "Mostrar Fixados em blocos"
+
+#: crates/glint-views/src/components/sidebar/draw.rs
+msgid "Show the drives as a list"
+msgstr "Mostrar as unidades em lista"
+
+#: crates/glint-views/src/components/sidebar/draw.rs
+msgid "Show the drives as tiles"
+msgstr "Mostrar as unidades em blocos"
+
+#: crates/glint-views/src/components/sidebar/draw.rs
+msgid "Show Network as a list"
+msgstr "Mostrar Rede em lista"
+
+#: crates/glint-views/src/components/sidebar/draw.rs
+msgid "Show Network as tiles"
+msgstr "Mostrar Rede em blocos"
+
+#: crates/glint-views/src/components/sidebar/draw.rs
+msgid "Show Quick access as a list"
+msgstr "Mostrar Acesso rápido em lista"
+
+#: crates/glint-views/src/components/sidebar/draw.rs
+msgid "Show Quick access as tiles"
+msgstr "Mostrar Acesso rápido em blocos"
 
 #: crates/glint-views/src/components/sidebar/draw.rs
 msgid "Open in Glint"

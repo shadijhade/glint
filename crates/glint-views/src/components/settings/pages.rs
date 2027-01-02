@@ -1182,6 +1182,16 @@ pub const SEARCH: &[Entry] = &[
     ),
     entry(
         Page::Files,
+        glint_model::english!("Drives as tiles"),
+        "sidebar this pc disks tiles grid list compact recycle bin",
+    ),
+    entry(
+        Page::Files,
+        glint_model::english!("Network as tiles"),
+        "sidebar shares nas network drives tiles grid list compact",
+    ),
+    entry(
+        Page::Files,
         glint_model::english!("Compact sidebar footer"),
         "sidebar footer foot plugins themes settings icons compact row",
     ),

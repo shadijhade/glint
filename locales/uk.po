@@ -20722,6 +20722,34 @@ msgstr "Перейменування"
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs
+msgid "Quick access as tiles"
+msgstr "Швидкий доступ плитками"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid ""
+"Two places to a line in the sidebar. Off, one to a line, each opening its "
+"folders with its arrow"
+msgstr ""
+"По два місця в рядку на бічній панелі. Якщо вимкнено — по одному, і кожне "
+"розгортає свої папки стрілкою"
+
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Pinned as tiles"
+msgstr "Закріплене плитками"
+
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Drives as tiles"
+msgstr "Диски плитками"
+
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Network as tiles"
+msgstr "Мережа плитками"
+
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
 #: crates/glint-views/src/components/sidebar/interact.rs
 msgid "Expand the sidebar on hover"
 msgstr "Розгортати бічну панель при наведенні курсору"
@@ -20773,24 +20801,6 @@ msgid ""
 msgstr ""
 "Її диск розгортається до неї, поки ви переходите папками, як «Розгорнути до "
 "відкритої папки» у Файловому провіднику"
-
-#: crates/glint-views/src/components/settings/files.rs
-#: crates/glint-views/src/components/settings/pages.rs
-msgid "Quick access as tiles"
-msgstr "Швидкий доступ плитками"
-
-#: crates/glint-views/src/components/settings/files.rs
-msgid ""
-"Two places to a line in the sidebar. Off, one to a line, each opening its "
-"folders with its arrow"
-msgstr ""
-"По два місця в рядку на бічній панелі. Якщо вимкнено — по одному, і кожне "
-"розгортає свої папки стрілкою"
-
-#: crates/glint-views/src/components/settings/files.rs
-#: crates/glint-views/src/components/settings/pages.rs
-msgid "Pinned as tiles"
-msgstr "Закріплене плитками"
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs
@@ -23784,20 +23794,36 @@ msgid "How much of the picture the file list and the preview cover"
 msgstr "Наскільки список файлів і панель перегляду закривають зображення"
 
 #: crates/glint-views/src/components/sidebar/draw.rs
-msgid "Show Quick access as a list"
-msgstr "Показати «Швидкий доступ» у вигляді списку"
-
-#: crates/glint-views/src/components/sidebar/draw.rs
-msgid "Show Quick access as tiles"
-msgstr "Показати «Швидкий доступ» у вигляді плиток"
-
-#: crates/glint-views/src/components/sidebar/draw.rs
 msgid "Show Pinned as a list"
 msgstr "Показати «Закріплені» у вигляді списку"
 
 #: crates/glint-views/src/components/sidebar/draw.rs
 msgid "Show Pinned as tiles"
 msgstr "Показати «Закріплені» у вигляді плиток"
+
+#: crates/glint-views/src/components/sidebar/draw.rs
+msgid "Show the drives as a list"
+msgstr "Показати диски у вигляді списку"
+
+#: crates/glint-views/src/components/sidebar/draw.rs
+msgid "Show the drives as tiles"
+msgstr "Показати диски у вигляді плиток"
+
+#: crates/glint-views/src/components/sidebar/draw.rs
+msgid "Show Network as a list"
+msgstr "Показати «Мережу» у вигляді списку"
+
+#: crates/glint-views/src/components/sidebar/draw.rs
+msgid "Show Network as tiles"
+msgstr "Показати «Мережу» у вигляді плиток"
+
+#: crates/glint-views/src/components/sidebar/draw.rs
+msgid "Show Quick access as a list"
+msgstr "Показати «Швидкий доступ» у вигляді списку"
+
+#: crates/glint-views/src/components/sidebar/draw.rs
+msgid "Show Quick access as tiles"
+msgstr "Показати «Швидкий доступ» у вигляді плиток"
 
 #: crates/glint-views/src/components/sidebar/draw.rs
 msgid "Open in Glint"

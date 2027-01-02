@@ -20489,6 +20489,34 @@ msgstr "Zmiana nazwy"
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs
+msgid "Quick access as tiles"
+msgstr "Szybki dostęp jako kafelki"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid ""
+"Two places to a line in the sidebar. Off, one to a line, each opening its "
+"folders with its arrow"
+msgstr ""
+"Dwa miejsca w wierszu na pasku bocznym. Gdy wyłączone — po jednym w wierszu, "
+"z rozwijaniem podfolderów strzałką"
+
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Pinned as tiles"
+msgstr "Przypięte jako kafelki"
+
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Drives as tiles"
+msgstr "Dyski jako kafelki"
+
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Network as tiles"
+msgstr "Sieć jako kafelki"
+
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
 #: crates/glint-views/src/components/sidebar/interact.rs
 msgid "Expand the sidebar on hover"
 msgstr "Rozwijaj pasek boczny po najechaniu kursorem"
@@ -20540,24 +20568,6 @@ msgid ""
 msgstr ""
 "Dysk rozwija się automatycznie podczas nawigacji, podobnie jak opcja „Rozwiń "
 "do otwartego folderu” w Eksploratorze plików"
-
-#: crates/glint-views/src/components/settings/files.rs
-#: crates/glint-views/src/components/settings/pages.rs
-msgid "Quick access as tiles"
-msgstr "Szybki dostęp jako kafelki"
-
-#: crates/glint-views/src/components/settings/files.rs
-msgid ""
-"Two places to a line in the sidebar. Off, one to a line, each opening its "
-"folders with its arrow"
-msgstr ""
-"Dwa miejsca w wierszu na pasku bocznym. Gdy wyłączone — po jednym w wierszu, "
-"z rozwijaniem podfolderów strzałką"
-
-#: crates/glint-views/src/components/settings/files.rs
-#: crates/glint-views/src/components/settings/pages.rs
-msgid "Pinned as tiles"
-msgstr "Przypięte jako kafelki"
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs
@@ -23487,20 +23497,36 @@ msgid "How much of the picture the file list and the preview cover"
 msgstr "Jak bardzo lista plików i podgląd zakrywają obraz"
 
 #: crates/glint-views/src/components/sidebar/draw.rs
-msgid "Show Quick access as a list"
-msgstr "Pokaż Szybki dostęp jako listę"
-
-#: crates/glint-views/src/components/sidebar/draw.rs
-msgid "Show Quick access as tiles"
-msgstr "Pokaż Szybki dostęp jako kafelki"
-
-#: crates/glint-views/src/components/sidebar/draw.rs
 msgid "Show Pinned as a list"
 msgstr "Pokaż Przypięte jako listę"
 
 #: crates/glint-views/src/components/sidebar/draw.rs
 msgid "Show Pinned as tiles"
 msgstr "Pokaż Przypięte jako kafelki"
+
+#: crates/glint-views/src/components/sidebar/draw.rs
+msgid "Show the drives as a list"
+msgstr "Pokaż dyski jako listę"
+
+#: crates/glint-views/src/components/sidebar/draw.rs
+msgid "Show the drives as tiles"
+msgstr "Pokaż dyski jako kafelki"
+
+#: crates/glint-views/src/components/sidebar/draw.rs
+msgid "Show Network as a list"
+msgstr "Pokaż Sieć jako listę"
+
+#: crates/glint-views/src/components/sidebar/draw.rs
+msgid "Show Network as tiles"
+msgstr "Pokaż Sieć jako kafelki"
+
+#: crates/glint-views/src/components/sidebar/draw.rs
+msgid "Show Quick access as a list"
+msgstr "Pokaż Szybki dostęp jako listę"
+
+#: crates/glint-views/src/components/sidebar/draw.rs
+msgid "Show Quick access as tiles"
+msgstr "Pokaż Szybki dostęp jako kafelki"
 
 #: crates/glint-views/src/components/sidebar/draw.rs
 msgid "Open in Glint"

@@ -20199,6 +20199,34 @@ msgstr "Cambio de nombre"
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs
+msgid "Quick access as tiles"
+msgstr "Acceso rápido como mosaicos"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid ""
+"Two places to a line in the sidebar. Off, one to a line, each opening its "
+"folders with its arrow"
+msgstr ""
+"Dos ubicaciones por línea en la barra lateral. Desactivado, una por línea, "
+"cada una desplegando sus carpetas con su flecha"
+
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Pinned as tiles"
+msgstr "Ancladas como mosaicos"
+
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Drives as tiles"
+msgstr "Unidades como mosaicos"
+
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Network as tiles"
+msgstr "Red como mosaicos"
+
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
 #: crates/glint-views/src/components/sidebar/interact.rs
 msgid "Expand the sidebar on hover"
 msgstr "Desplegar la barra lateral al pasar el puntero"
@@ -20250,24 +20278,6 @@ msgid ""
 msgstr ""
 "Su unidad se despliega hasta ella a medida que navegas, como Expandir a la "
 "carpeta abierta del Explorador de archivos"
-
-#: crates/glint-views/src/components/settings/files.rs
-#: crates/glint-views/src/components/settings/pages.rs
-msgid "Quick access as tiles"
-msgstr "Acceso rápido como mosaicos"
-
-#: crates/glint-views/src/components/settings/files.rs
-msgid ""
-"Two places to a line in the sidebar. Off, one to a line, each opening its "
-"folders with its arrow"
-msgstr ""
-"Dos ubicaciones por línea en la barra lateral. Desactivado, una por línea, "
-"cada una desplegando sus carpetas con su flecha"
-
-#: crates/glint-views/src/components/settings/files.rs
-#: crates/glint-views/src/components/settings/pages.rs
-msgid "Pinned as tiles"
-msgstr "Ancladas como mosaicos"
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs
@@ -23143,20 +23153,36 @@ msgid "How much of the picture the file list and the preview cover"
 msgstr "Cuánto de la imagen cubren la lista de archivos y la vista previa"
 
 #: crates/glint-views/src/components/sidebar/draw.rs
-msgid "Show Quick access as a list"
-msgstr "Mostrar Acceso rápido como lista"
-
-#: crates/glint-views/src/components/sidebar/draw.rs
-msgid "Show Quick access as tiles"
-msgstr "Mostrar Acceso rápido como mosaicos"
-
-#: crates/glint-views/src/components/sidebar/draw.rs
 msgid "Show Pinned as a list"
 msgstr "Mostrar Ancladas como lista"
 
 #: crates/glint-views/src/components/sidebar/draw.rs
 msgid "Show Pinned as tiles"
 msgstr "Mostrar Ancladas como mosaicos"
+
+#: crates/glint-views/src/components/sidebar/draw.rs
+msgid "Show the drives as a list"
+msgstr "Mostrar las unidades como lista"
+
+#: crates/glint-views/src/components/sidebar/draw.rs
+msgid "Show the drives as tiles"
+msgstr "Mostrar las unidades como mosaicos"
+
+#: crates/glint-views/src/components/sidebar/draw.rs
+msgid "Show Network as a list"
+msgstr "Mostrar Red como lista"
+
+#: crates/glint-views/src/components/sidebar/draw.rs
+msgid "Show Network as tiles"
+msgstr "Mostrar Red como mosaicos"
+
+#: crates/glint-views/src/components/sidebar/draw.rs
+msgid "Show Quick access as a list"
+msgstr "Mostrar Acceso rápido como lista"
+
+#: crates/glint-views/src/components/sidebar/draw.rs
+msgid "Show Quick access as tiles"
+msgstr "Mostrar Acceso rápido como mosaicos"
 
 #: crates/glint-views/src/components/sidebar/draw.rs
 msgid "Open in Glint"

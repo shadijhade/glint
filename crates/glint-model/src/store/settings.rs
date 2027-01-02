@@ -442,6 +442,8 @@ pub struct Settings {
     pub windows_icons: WindowsIcons,
     /// The sidebar's pinned folders.
     pub pinned: PinnedSettings,
+    /// How the sidebar's drives are laid out.
+    pub drive_tiles: DriveTileSettings,
     /// Copying and deleting.
     pub file_ops: FileOpSettings,
     /// Deleting for good.
@@ -906,6 +908,16 @@ pub struct PinnedSettings {
     pub tiles: bool,
 }
 
+/// Which of the sidebar's sections of drives are tiles, two to a line, as [`SidebarSettings::sidebar_tiles`] says of Quick
+/// access. Neither is by default.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct DriveTileSettings {
+    /// Whether what is under This PC is: the drives and the Recycle Bin.
+    pub this_pc: bool,
+    /// Whether what is under Network is: the drives, the shares and the folders on other computers.
+    pub network: bool,
+}
+
 /// Copying, moving and deleting without the queue.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct TransferSettings {
@@ -1165,6 +1177,7 @@ impl Default for Settings {
             title_bar: TitleBarSettings::default(),
             windows_icons: WindowsIcons::default(),
             pinned: PinnedSettings::default(),
+            drive_tiles: DriveTileSettings::default(),
             transfers: TransferSettings::default(),
             file_ops: FileOpSettings {
                 copy_queue: false,
@@ -1284,6 +1297,8 @@ impl Settings {
             self.windows_icons.on,
             is_chosen(&self.windows_icons.types),
             self.pinned.tiles,
+            self.drive_tiles.this_pc,
+            self.drive_tiles.network,
             is_chosen(&self.custom_commands),
             is_chosen(&self.menu_rows),
             is_chosen(&self.shortcuts),
@@ -1502,6 +1517,8 @@ impl Serialize for Settings {
         write_chosen(&mut out, "windowsIcons", &self.windows_icons.on)?;
         write_chosen(&mut out, "windowsIconTypes", &self.windows_icons.types)?;
         write_chosen(&mut out, "pinnedTiles", &self.pinned.tiles)?;
+        write_chosen(&mut out, "thisPcTiles", &self.drive_tiles.this_pc)?;
+        write_chosen(&mut out, "networkTiles", &self.drive_tiles.network)?;
         out.serialize_field("quickRenames", &self.quick_renames)?;
         out.serialize_field("quickFolders", &self.quick_folders)?;
         out.serialize_field("windowsPreviewers", &self.preview.windows_previewers)?;
@@ -1709,6 +1726,8 @@ lenient_deserialize!(Settings {
     "windowsIcons" => windows_icons.on,
     "windowsIconTypes" => windows_icons.types,
     "pinnedTiles" => pinned.tiles,
+    "thisPcTiles" => drive_tiles.this_pc,
+    "networkTiles" => drive_tiles.network,
     "quickRenames" => quick_renames,
     "quickFolders" => quick_folders,
     "windowsPreviewers" => preview.windows_previewers,

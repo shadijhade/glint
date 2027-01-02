@@ -2963,6 +2963,28 @@ fn the_switch_at_pinneds_title_turns_the_list_into_tiles_and_back(cx: &mut TestA
     assert_eq!(w.expanded("Work"), Some(false));
 }
 
+/// Issue #219.
+#[gpui_kit::test]
+fn the_switch_at_this_pcs_title_turns_the_drives_into_tiles_and_back(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    testing::set_rtl(false);
+    let mut w = world(cx);
+    w.frame();
+    let places = ["p:C:\\", "p:shell:RecycleBinFolder"];
+    let rows = places.map(|key| w.drawn("place", key).size.width);
+    w.click("Show the drives as tiles");
+    w.cx.run_until_parked();
+    let tiles = places.map(|key| w.drawn("place", key).size.width);
+    for (row, tile) in rows.into_iter().zip(tiles) {
+        assert!(tile < row * 0.6, "{tile} of {row}");
+    }
+    let settings = w.cx.update(|_, cx| state::settings(cx).clone());
+    assert!(settings.drive_tiles.this_pc && !settings.drive_tiles.network && !settings.pinned.tiles);
+    w.click("Show the drives as a list");
+    w.cx.run_until_parked();
+    assert!(!w.cx.update(|_, cx| state::settings(cx).drive_tiles.this_pc));
+}
+
 #[gpui_kit::test]
 fn a_section_folds_to_its_title_from_the_pointer_and_from_the_keyboard_and_stays_so(cx: &mut TestAppContext) {
     let _guard = testing::lock();

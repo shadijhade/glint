@@ -238,7 +238,7 @@ impl Sidebar {
     }
 
     /// A section's title on a line of its own: the title, and at the line's end what the section has to switch
-    /// (Quick access and Pinned: tiles or a list).
+    /// (tiles or a list, for the sections of places).
     fn draw_heading(ix: usize, row: &Row, t: &Tokens, look: Look, cx: &mut Context<Self>) -> AnyElement {
         let Look {
             focused,
@@ -260,11 +260,15 @@ impl Sidebar {
         let tiles = tiles.filter(|_| slim.is_none());
         let switch = tiles.filter(|_| *folded != Some(true)).map(|on| {
             let section = *section;
-            let (id, name) = match (section == SidebarSection::Pinned, on) {
-                (false, true) => ("quick-access-view", t!("Show Quick access as a list")),
-                (false, false) => ("quick-access-view", t!("Show Quick access as tiles")),
-                (true, true) => ("pinned-view", t!("Show Pinned as a list")),
-                (true, false) => ("pinned-view", t!("Show Pinned as tiles")),
+            let (id, name) = match (section, on) {
+                (SidebarSection::Pinned, true) => ("pinned-view", t!("Show Pinned as a list")),
+                (SidebarSection::Pinned, false) => ("pinned-view", t!("Show Pinned as tiles")),
+                (SidebarSection::ThisPc, true) => ("this-pc-view", t!("Show the drives as a list")),
+                (SidebarSection::ThisPc, false) => ("this-pc-view", t!("Show the drives as tiles")),
+                (SidebarSection::Network, true) => ("network-view", t!("Show Network as a list")),
+                (SidebarSection::Network, false) => ("network-view", t!("Show Network as tiles")),
+                (_, true) => ("quick-access-view", t!("Show Quick access as a list")),
+                (_, false) => ("quick-access-view", t!("Show Quick access as tiles")),
             };
             let (hover, pressed, strong) = (t.accent, t.pressed, t.foreground);
             div()
@@ -621,12 +625,12 @@ impl Sidebar {
         let line = row_start().items_center().gap(space(2.));
         let line = match (&p.glyph, p.capacity, self.bin.held) {
             // A drive says how much room it has left at the end of its line, where the rail is wide enough for its
-            // name too (one that can be ejected keeps that end for its button).
-            (Glyph::Drive(_), Some((_, free)), _) if self.frame.roomy && p.eject.is_none() => line
+            // name too (one that can be ejected keeps that end for its button). A tile is too narrow for it.
+            (Glyph::Drive(_), Some((_, free)), _) if self.frame.roomy && p.eject.is_none() && !p.tile => line
                 .child(name)
                 .child(quiet.flex_none().child(t!("{size} free", size = format_size(free)))),
             // Where the whole name leaves too little room for all of the size, that isn't there.
-            (Glyph::RecycleBin, _, Some(held)) if held.bytes > 0 => {
+            (Glyph::RecycleBin, _, Some(held)) if held.bytes > 0 && !p.tile => {
                 let size = ltr_unit(format_size(held.bytes));
                 let size = Shortened::new(size, |_, _, _| Some(SharedString::default()));
                 line.child(name.flex_auto().flex_shrink_0().max_w_full())

@@ -680,12 +680,17 @@ impl Sidebar {
                     .filter(|k| !now.tiles.quick_access && !SidebarPart::Known(k.id).is_hidden(&now.hidden))
                     .map(|k| into_text(&k.path))
                     .chain(now.pinned.iter().filter(|p| !is_tile(p)).map(|p| p.text().into_owned()))
-                    .chain(now.drives.iter().map(|d| d.path.clone()))
+                    .chain(
+                        now.drives
+                            .iter()
+                            .filter(|d| !now.tiles.has_drive(d))
+                            .map(|d| d.path.clone()),
+                    )
                     .chain(
                         self.shown_clouds(now)
                             .iter()
                             .map(|c| into_text(&c.path))
-                            .filter(|c| !now.hidden.contains(c)),
+                            .filter(|c| !now.tiles.this_pc && !now.hidden.contains(c)),
                     )
                     .collect();
                 self.reveal_in_tree(&now.location.text(), &roots, cx);
@@ -818,6 +823,8 @@ impl Sidebar {
         Tiled {
             quick_access: settings.sidebar.sidebar_tiles,
             pinned: settings.pinned.tiles,
+            this_pc: settings.drive_tiles.this_pc,
+            network: settings.drive_tiles.network,
         }
     }
 
@@ -1028,13 +1035,14 @@ impl Sidebar {
         });
     }
 
-    /// Quick access or Pinned as tiles, or as a list whose places open their folders.
+    /// What is in `section` as tiles, or as a list whose places open their folders.
     fn toggle_tiles(section: SidebarSection, cx: &mut Context<Self>) {
         state::update(cx, |s| {
-            let tiles = if section == SidebarSection::Pinned {
-                &mut s.pinned.tiles
-            } else {
-                &mut s.sidebar.sidebar_tiles
+            let tiles = match section {
+                SidebarSection::Pinned => &mut s.pinned.tiles,
+                SidebarSection::ThisPc => &mut s.drive_tiles.this_pc,
+                SidebarSection::Network => &mut s.drive_tiles.network,
+                _ => &mut s.sidebar.sidebar_tiles,
             };
             *tiles = !*tiles;
         });

@@ -37,8 +37,8 @@ pub use session::{
 };
 pub use settings::{
     Accent, AppSettings, ArchiveSettings, Backdrop, CleanupSettings, CloudSettings, Column, ColumnWidths,
-    CompareSettings, DragSettings, FileOpSettings, FolderSettings, FontSize, ForGoodSettings, GridSettings,
-    HiddenSettings, InstantSettings, InterfaceSize, ListSettings, MarkSettings, NamingSettings, NewTabAt,
+    CompareSettings, DragSettings, DriveTileSettings, FileOpSettings, FolderSettings, FontSize, ForGoodSettings,
+    GridSettings, HiddenSettings, InstantSettings, InterfaceSize, ListSettings, MarkSettings, NamingSettings, NewTabAt,
     PanesSettings, PinnedSettings, PreviewPlace, PreviewSettings, PropertiesSettings, QuickLookSettings, RailSettings,
     RecentSettings, RightClickSettings, Settings, SidebarSettings, StartFolder, StartupSettings, StatusDates,
     StatusSettings, StripSettings, TabSettings, TextSearchSettings, TextSettings, TextWeight, Theme, ThisPcSettings,

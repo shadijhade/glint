@@ -20100,6 +20100,34 @@ msgstr "Yeniden adlandırma"
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs
+msgid "Quick access as tiles"
+msgstr "Hızlı erişimi döşeme olarak göster"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid ""
+"Two places to a line in the sidebar. Off, one to a line, each opening its "
+"folders with its arrow"
+msgstr ""
+"Her satırda iki konum gösterir. Kapalıyken her satırda tek konum yer alır ve "
+"okla alt klasörler açılır."
+
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Pinned as tiles"
+msgstr "Sabitlenenleri döşeme olarak göster"
+
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Drives as tiles"
+msgstr "Sürücüleri döşeme olarak göster"
+
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Network as tiles"
+msgstr "Ağı döşeme olarak göster"
+
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
 #: crates/glint-views/src/components/sidebar/interact.rs
 msgid "Expand the sidebar on hover"
 msgstr "Üzerine gelindiğinde kenar çubuğunu genişlet"
@@ -20151,24 +20179,6 @@ msgid ""
 msgstr ""
 "Siz klasörler arasında gezinirken kenar çubuğundaki klasör ağacı açık "
 "klasöre kadar genişler"
-
-#: crates/glint-views/src/components/settings/files.rs
-#: crates/glint-views/src/components/settings/pages.rs
-msgid "Quick access as tiles"
-msgstr "Hızlı erişimi döşeme olarak göster"
-
-#: crates/glint-views/src/components/settings/files.rs
-msgid ""
-"Two places to a line in the sidebar. Off, one to a line, each opening its "
-"folders with its arrow"
-msgstr ""
-"Her satırda iki konum gösterir. Kapalıyken her satırda tek konum yer alır ve "
-"okla alt klasörler açılır."
-
-#: crates/glint-views/src/components/settings/files.rs
-#: crates/glint-views/src/components/settings/pages.rs
-msgid "Pinned as tiles"
-msgstr "Sabitlenenleri döşeme olarak göster"
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs
@@ -23033,20 +23043,36 @@ msgid "How much of the picture the file list and the preview cover"
 msgstr "Dosya listesinin ve önizlemenin resmi ne kadar örttüğü"
 
 #: crates/glint-views/src/components/sidebar/draw.rs
-msgid "Show Quick access as a list"
-msgstr "Hızlı erişimi liste olarak göster"
-
-#: crates/glint-views/src/components/sidebar/draw.rs
-msgid "Show Quick access as tiles"
-msgstr "Hızlı erişimi döşeme olarak göster"
-
-#: crates/glint-views/src/components/sidebar/draw.rs
 msgid "Show Pinned as a list"
 msgstr "Sabitlenenleri liste olarak göster"
 
 #: crates/glint-views/src/components/sidebar/draw.rs
 msgid "Show Pinned as tiles"
 msgstr "Sabitlenenleri döşeme olarak göster"
+
+#: crates/glint-views/src/components/sidebar/draw.rs
+msgid "Show the drives as a list"
+msgstr "Sürücüleri liste olarak göster"
+
+#: crates/glint-views/src/components/sidebar/draw.rs
+msgid "Show the drives as tiles"
+msgstr "Sürücüleri döşeme olarak göster"
+
+#: crates/glint-views/src/components/sidebar/draw.rs
+msgid "Show Network as a list"
+msgstr "Ağı liste olarak göster"
+
+#: crates/glint-views/src/components/sidebar/draw.rs
+msgid "Show Network as tiles"
+msgstr "Ağı döşeme olarak göster"
+
+#: crates/glint-views/src/components/sidebar/draw.rs
+msgid "Show Quick access as a list"
+msgstr "Hızlı erişimi liste olarak göster"
+
+#: crates/glint-views/src/components/sidebar/draw.rs
+msgid "Show Quick access as tiles"
+msgstr "Hızlı erişimi döşeme olarak göster"
 
 #: crates/glint-views/src/components/sidebar/draw.rs
 msgid "Open in Glint"
