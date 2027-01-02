@@ -146,14 +146,13 @@ pub fn duration(seconds: f64, digits: usize) -> String {
     let parts = 10_f64.powi(i32::try_from(digits).unwrap_or(0));
     let rounded = js::round(seconds * parts);
     let whole = (rounded / parts).floor();
-    let (hours, minutes) = ((whole / 3600.0).floor(), (whole / 60.0).floor() % 60.0);
-    let mut written = String::new();
-    let _ = if hours > 0.0 {
-        write!(written, "{hours}:{minutes:0>2}")
+    let (hours, minutes) = ((whole / 3600.0).floor(), js::text((whole / 60.0).floor() % 60.0));
+    let mut written = if hours > 0.0 {
+        format!("{}:{minutes:0>2}", js::text(hours))
     } else {
-        write!(written, "{minutes}")
+        minutes
     };
-    let _ = write!(written, ":{:0>2}", whole % 60.0);
+    let _ = write!(written, ":{:0>2}", js::text(whole % 60.0));
     if digits > 0 {
         let _ = write!(written, "{}{:0>digits$}", app().decimal, rounded % parts);
     }
@@ -243,6 +242,7 @@ pub fn list<V: Into<Value>>(things: impl IntoIterator<Item = V>) -> String {
         "pt" => (", ", " e ".to_owned()),
         "ru" => (", ", " и ".to_owned()),
         "tr" => (", ", " ve ".to_owned()),
+        "uk" => (", ", " і ".to_owned()),
         "vi" => (", ", " và ".to_owned()),
         // Of two things there is no comma before the "and".
         _ => (", ", if rest.is_empty() { " and " } else { ", and " }.to_owned()),
@@ -379,6 +379,7 @@ mod tests {
             ("pt-BR", "A e B", "A, B, C e D"),
             ("ru", "A и B", "A, B, C и D"),
             ("tr", "A ve B", "A, B, C ve D"),
+            ("uk", "A і B", "A, B, C і D"),
             ("vi", "A và B", "A, B, C và D"),
             ("zh-CN", "A和B", "A、B、C和D"),
         ] {

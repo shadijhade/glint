@@ -64,10 +64,9 @@ impl std::fmt::Debug for Collator {
 }
 
 impl Collator {
-    /// The order of people who speak `language` ("en", "pt-BR"), in which the digits in a name are read as a number: "a2"
-    /// comes before "a10". `None` when Windows doesn't have it.
+    /// The order of people who speak `language` ("en", "pt-BR"). `None` when Windows doesn't have it.
     #[must_use]
-    pub fn numeric(language: &str) -> Option<Self> {
+    pub fn of(language: &str) -> Option<Self> {
         let functions = FUNCTIONS.as_ref()?;
         let language = CString::new(language.replace('-', "_")).ok()?;
         let mut status = 0;
@@ -77,10 +76,16 @@ impl Collator {
             collator: NonNull::new(collator)?,
             functions,
         };
-        for what in [UCOL_NUMERIC_COLLATION, UCOL_NORMALIZATION_MODE] {
-            this.set(what, UCOL_ON, &mut status);
-        }
+        this.set(UCOL_NORMALIZATION_MODE, UCOL_ON, &mut status);
         // Above 0 is a fault, and below it a warning: that there is nothing special about the language, say.
+        (status <= 0).then_some(this)
+    }
+
+    /// The same where the digits in a name are read as a number: "a2" comes before "a10".
+    #[must_use]
+    pub fn numeric(language: &str) -> Option<Self> {
+        let (this, mut status) = (Self::of(language)?, 0);
+        this.set(UCOL_NUMERIC_COLLATION, UCOL_ON, &mut status);
         (status <= 0).then_some(this)
     }
 
@@ -123,7 +128,7 @@ impl Collator {
 
 impl Drop for Collator {
     fn drop(&mut self) {
-        // SAFETY: the collator was opened by `numeric` and is closed once, here.
+        // SAFETY: the collator was opened by `of` and is closed once, here.
         unsafe { (self.functions.close)(self.collator.as_ptr()) };
     }
 }
@@ -147,6 +152,8 @@ mod tests {
             in_order("en", &names),
             ["", "_x", "1", "a 2", "a2", "a10", "b.txt", "B.txt", "e", "é", "f", "Z"]
         );
+        let order = Collator::of("en").unwrap();
+        assert!(order.key("a10") < order.key("a2") && order.key("a2") < order.key("b"));
         // One is as long as it likes.
         let long = "a".repeat(5_000);
         assert_eq!(in_order("en", &["b", &long]), [long.as_str(), "b"]);

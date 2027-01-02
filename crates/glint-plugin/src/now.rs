@@ -103,6 +103,14 @@ pub fn call() -> Option<Rc<Call>> {
 #[derive(Clone)]
 pub struct Together(Weak<RefCell<Vec<run::Later<()>>>>);
 
+impl Together {
+    /// Whether that call is still being answered.
+    #[must_use]
+    pub fn goes_on(&self) -> bool {
+        self.0.strong_count() > 0
+    }
+}
+
 impl PartialEq for Together {
     fn eq(&self, other: &Self) -> bool {
         Weak::ptr_eq(&self.0, &other.0)

@@ -6,6 +6,7 @@ use super::{
 };
 use crate::fault::Done;
 use crate::files::Item;
+use crate::js;
 use crate::picture::Seen;
 use crate::sides;
 use serde_json::{Map, Value as Json, json};
@@ -65,12 +66,8 @@ pub fn plain(text: &str) -> Block {
 /// A text as code: as many backticks stand around it as none of its lines has.
 #[must_use]
 pub fn code(text: &str, language: &str) -> Block {
-    let cut = if text.len() > MOST_CODE {
-        let mut end = MOST_CODE;
-        while !text.is_char_boundary(end) {
-            end -= 1;
-        }
-        let (whole, _) = text.split_at(end);
+    let cut = if js::length(text) > MOST_CODE {
+        let whole = js::first(text, MOST_CODE + 1);
         let (lines, _) = whole.rsplit_once('\n').unwrap_or((whole, ""));
         format!("{lines}\n…")
     } else {
@@ -149,6 +146,16 @@ where
     Button {
         label: label.into(),
         press: Some(Rc::new(move |filled| Box::pin(press(filled)))),
+        more: Map::new(),
+    }
+}
+
+/// A button that closes the page.
+#[must_use]
+pub fn close(label: impl Into<String>) -> Button {
+    Button {
+        label: label.into(),
+        press: None,
         more: Map::new(),
     }
 }
