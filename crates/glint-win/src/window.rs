@@ -1494,6 +1494,8 @@ mod tests {
     #[ignore = "a test above runs it in a process on a desktop that nobody sees"]
     fn a_window_is_next_to_the_one_that_it_is_put_above_or_under() {
         let (window, other) = (Hidden::new(), Hidden::new());
+        // Windows puts nothing above all others for a program that isn't in front, so there is one that stays above both.
+        let _first = Hidden::new();
         // Others have windows on this desktop too, such as the console of this process, and can come in between the two. They
         // say then that they aren't neighbors.
         let stand = |[high, low]: [Hwnd; 2]| {
