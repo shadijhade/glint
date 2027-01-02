@@ -27,6 +27,10 @@ mod tests;
 const RESTS: Duration = Duration::from_secs(2);
 const TIMES: u32 = 4;
 
+/// A mark for this name, which no file can have, says that the code hasn't looked at all of the folder yet and has more marks
+/// the next time (`glint_plugin::serve::MORE`).
+const MORE: &str = "*";
+
 /// How many answers are kept about folders that aren't in sight.
 const MOST_ANSWERS: usize = 24;
 
@@ -238,14 +242,21 @@ impl Answer {
     }
 
     /// Takes what the code said `now`, or why it said nothing, which it was asked for when it `began`. Tells whether the
-    /// marks are others now.
+    /// marks are others now. Where there are [`MORE`] to come it is asked again, and at once for as long as each answer has
+    /// more than the last.
     fn takes(&mut self, answered: Result<Marks, Error>, began: Instant, now: Instant) -> bool {
         self.waits = None;
         self.rests_until = now + RESTS.max(now.saturating_duration_since(began) * TIMES);
         // Without an answer the old marks could be wrong.
         let marks = answered.ok().flatten();
         self.has_failed = marks.is_none();
-        let marks = marks.unwrap_or_default();
+        let mut marks = marks.unwrap_or_default();
+        if marks.remove(MORE).is_some() {
+            self.is_old = true;
+            if marks.len() > self.marks.len() {
+                self.rests_until = now;
+            }
+        }
         let is_other = *self.marks != marks;
         if is_other {
             self.marks = Arc::new(marks);

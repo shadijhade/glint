@@ -215,6 +215,28 @@ fn a_folder_that_changes_is_asked_about_every_two_seconds(cx: &mut TestAppContex
     assert!(!world.is_asked());
 }
 
+/// Bug: of hundreds of videos only the first had a badge. A plugin gives what it has, and goes on
+/// ([#234](https://github.com/shadijhade/glint/issues/234)).
+#[gpui_kit::test]
+fn code_with_more_to_come_is_asked_again_at_once_for_as_long_as_more_comes(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let world = git(cx);
+    let some = |names: &[&str]| {
+        let marked = names.iter().map(|name| ((*name).to_owned(), mark("720p")));
+        Ok(Some(marked.collect()))
+    };
+    world.call().gives(some(&["a.txt", MORE]), cx);
+    assert_eq!(world.stands(r"C:\x", cx), ["720p"], "what there is stands there");
+    world.call().gives(some(&["a.txt", "b.txt", MORE]), cx);
+    // No more has come: it rests, as after any other answer.
+    world.call().gives(some(&["a.txt", "b.txt", MORE]), cx);
+    assert!(!world.is_asked());
+    passes(RESTS, cx);
+    world.call().gives(some(&["a.txt", "b.txt"]), cx);
+    passes(RESTS * 10, cx);
+    assert!(!world.is_asked(), "that was all");
+}
+
 #[gpui_kit::test]
 fn code_that_takes_long_rests_long(cx: &mut TestAppContext) {
     let _guard = testing::lock();

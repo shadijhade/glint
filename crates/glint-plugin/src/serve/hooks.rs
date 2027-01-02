@@ -159,7 +159,8 @@ impl Searches {
 /// The marks of what is in the folder in `params`.
 pub(super) async fn marked(marks: Marks, params: &Json) -> Done<Answered> {
     let folder = Item::read(params.get("folder").unwrap_or(&Json::Null));
-    let marks = marks(folder).await?.into_iter();
+    let asks_again = params.get("asksAgain").and_then(Json::as_bool).unwrap_or(false);
+    let marks = marks((folder, asks_again)).await?.into_iter();
     let marks = marks.map(|(name, mark)| (name, mark.written()));
     Ok(Answered::of(Json::Object(marks.collect())))
 }

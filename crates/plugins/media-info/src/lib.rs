@@ -45,7 +45,7 @@ pub fn plugin() -> Plugin {
     let plugin = Plugin::default()
         .speaks(words::LANGUAGES)
         .preview("info", preview::preview)
-        .marks("badges", marks::marks)
+        .marks_in_parts("badges", marks::marks)
         .command("inspect", inspect::show)
         .command("compare", comparison::show)
         .command("compat", check::show)

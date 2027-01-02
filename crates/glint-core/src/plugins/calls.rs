@@ -182,7 +182,8 @@ pub async fn marks(
             targets.clone(),
             agreed.clone(),
             find,
-            |(name, _), items| json!({ "name": name, "folder": items.first() }),
+            // Whoever shows them asks for the rest of them where there are more to come.
+            |(name, _), items| json!({ "name": name, "folder": items.first(), "asksAgain": true }),
         );
         let Some(((_, functions), mut call)) = asked.await? else {
             return Ok(None);

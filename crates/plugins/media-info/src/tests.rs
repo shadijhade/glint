@@ -4,7 +4,7 @@
 
 use crate::media::inspect::inspect;
 use crate::media::types::Wanted;
-use crate::{plugin, reports, words};
+use crate::{marks, plugin, reports, words};
 use glint_plugin::js;
 use glint_plugin::page::ui;
 use glint_plugin::serve::{Plugin, Stay};
@@ -102,6 +102,47 @@ fn every_kind_of_media_is_read_as_the_script_reads_it() {
         }
     }
     assert!(wrong.is_empty(), "{} are wrong:\n{}", wrong.len(), wrong.join("\n"));
+}
+
+/// Glint's issue 234: of the videos in a large folder only the first sixty had a badge.
+#[test]
+fn every_video_has_its_badge_and_a_large_folder_gives_them_in_parts() {
+    let is_video = |medium: &&Medium| std::path::Path::new(&medium.name).extension() == Some("mp4".as_ref());
+    let video = ALL.iter().find(is_video).expect("a video").bytes.as_slice();
+    let add = |window: &Window, name: &str| {
+        let path = format!("C:\\Videos\\{name}");
+        window.around.files.borrow_mut().add(&path, File::of_bytes(video));
+    };
+    let whole = Window::open(plugin(), &may(), json!({}));
+    for number in 0..200 {
+        add(&whole, &format!("{number:03}.mp4"));
+    }
+    // All of them, and the folder.
+    assert_eq!(whole.marks("badges", "C:\\Videos").expect("marks").len(), 201);
+
+    // Without any time there is one more in each answer, and nothing to come after the last.
+    let hurried = Plugin::default()
+        .speaks(words::LANGUAGES)
+        .marks_in_parts("badges", |folder, asks_again| {
+            marks::marks_within(folder, asks_again, 0.0)
+        });
+    let window = Window::open(hurried, &may(), json!({}));
+    for number in 0..3 {
+        add(&window, &format!("part {number}.mp4"));
+    }
+    let names = |marks: serde_json::Map<String, Json>| marks.keys().cloned().collect::<Vec<String>>().join(" ");
+    let parts: Vec<String> = (0..4)
+        .map(|_| names(window.marks_so_far("badges", "C:\\Videos").expect("marks")))
+        .collect();
+    assert_eq!(
+        parts,
+        [
+            "part 0.mp4 . *",
+            "part 0.mp4 part 1.mp4 . *",
+            "part 0.mp4 part 1.mp4 part 2.mp4 .",
+            "part 0.mp4 part 1.mp4 part 2.mp4 .",
+        ]
+    );
 }
 
 #[test]

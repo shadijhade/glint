@@ -246,13 +246,25 @@ impl<L: Looks> Window<L> {
         serde_json::from_value(answer.expect("a column never fails")).expect("a list for each file")
     }
 
-    /// The marks of what is in the folder at `path`, by the names there, each as the plugin has written it.
+    /// The marks of what is in the folder at `path`, by the names there, each as the plugin has written it, for a Glint that
+    /// doesn't ask for the rest.
     ///
     /// # Errors
     ///
     /// Why there are none.
     pub fn marks(&self, name: &str, path: &str) -> Result<Map<String, Json>, Failure> {
         let answer = self.shown("marks", &[path], |items| json!({ "name": name, "folder": items[0] }))?;
+        Ok(answer.as_object().cloned().unwrap_or_default())
+    }
+
+    /// The same for one that does.
+    ///
+    /// # Errors
+    ///
+    /// Why there are none.
+    pub fn marks_so_far(&self, name: &str, path: &str) -> Result<Map<String, Json>, Failure> {
+        let params = |items: Vec<Json>| json!({ "name": name, "folder": items[0], "asksAgain": true });
+        let answer = self.shown("marks", &[path], params)?;
         Ok(answer.as_object().cloned().unwrap_or_default())
     }
 

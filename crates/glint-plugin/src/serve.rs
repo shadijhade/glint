@@ -76,8 +76,12 @@ pub type Shows = Rc<dyn Fn(Stay) -> Going<Done<Option<View>>>>;
 /// A function that Glint asks for something about `T`, which comes to an `A`.
 type Asks<T, A> = Rc<dyn Fn(T) -> Going<Done<A>>>;
 
-/// What marks the items in a folder, by their names there.
-type Marks = Asks<Item, Vec<(String, Mark)>>;
+/// What marks the items in a folder, by their names there. It is told whether Glint asks for the rest of them ([`MORE`]).
+type Marks = Asks<(Item, bool), Vec<(String, Mark)>>;
+
+/// A mark for this name, which no file can have, says that there are more marks to come than the answer has. Glint shows those
+/// and asks again at once, for as long as each answer has more than the last.
+pub const MORE: &str = "*";
 
 /// What draws the picture that stands for an item, in so many pixels.
 type Draws = Asks<(Item, u32), Option<Picture>>;
@@ -146,7 +150,20 @@ impl Plugin {
     where
         F: Future<Output = Done<Vec<(String, Mark)>>> + 'static,
     {
-        self.marks.insert(name, Rc::new(move |folder| Box::pin(marks(folder))));
+        let marks: Marks = Rc::new(move |(folder, _)| Box::pin(marks(folder)));
+        self.marks.insert(name, marks);
+        self
+    }
+
+    /// With `marks` for what is in a folder where that can take longer than somebody wants to wait for the first of them. It
+    /// is also told whether Glint asks for the rest when one of its answers has a mark for [`MORE`], as it does from 1.4 on.
+    #[must_use]
+    pub fn marks_in_parts<F>(mut self, name: &'static str, marks: impl Fn(Item, bool) -> F + 'static) -> Self
+    where
+        F: Future<Output = Done<Vec<(String, Mark)>>> + 'static,
+    {
+        let marks: Marks = Rc::new(move |(folder, asks_again)| Box::pin(marks(folder, asks_again)));
+        self.marks.insert(name, marks);
         self
     }
 
