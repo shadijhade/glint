@@ -775,14 +775,7 @@ impl AddressBar {
             .child(isolate(crumb.name.clone()));
         let button = Self::with_menu(button, PathPart::Below(i), crumb.location.clone(), cx);
         // The folder shown, before the nearest, has an arrow of its own.
-        let arrow = (i > 0).then(|| {
-            let ahead = if i18n::is_rtl() {
-                IconName::ChevronLeft
-            } else {
-                IconName::ChevronRight
-            };
-            icon(ahead).size_3p5().text_color(t.muted_foreground).opacity(0.6)
-        });
+        let arrow = (i > 0).then(|| super::between_folders(space(3.5), Some(t.muted_foreground.opacity(0.6)), cx));
         row_start().flex_none().items_center().children(arrow).child(button)
     }
 

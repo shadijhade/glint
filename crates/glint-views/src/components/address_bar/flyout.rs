@@ -518,6 +518,8 @@ impl AddressBar {
         t: &theme::Tokens,
         cx: &mut Context<Self>,
     ) -> impl IntoElement + use<> {
+        /// What the button is called to the arrow in it.
+        const ARROW: &str = "address-arrow";
         let Chevron {
             id,
             label,
@@ -537,12 +539,21 @@ impl AddressBar {
                 .and_then(|crumb| Self::crumb_peek(crumb, Some(t!("Subfolders of {name}", name = crumb.name)))),
             _ => None,
         };
+        // Nothing is seen between folders on pills or tags until the pointer is there: it still opens the menu.
+        let folders = self.seen.crumbs.len();
+        let before_folder = match at {
+            At::Roots => folders > 0,
+            At::Crumb(i) => i + 1 < folders,
+            _ => false,
+        };
+        let hides = !open && before_folder && super::are_on_tags(cx);
         div()
             .relative()
             .flex_none()
             .child(
                 div()
                     .id(id)
+                    .group(ARROW)
                     .role(Role::Button)
                     .aria_label(label.clone())
                     .aria_expanded(open)
@@ -574,7 +585,13 @@ impl AddressBar {
                         this.peek.update(cx, PeekHost::hide);
                         this.open_flyout(at, Items::Of(folder.clone()), active_child.clone(), window, cx);
                     }))
-                    .child(super::between_folders(space(3.5), None, cx)),
+                    .child(
+                        div()
+                            .when(hides, |arrow| {
+                                arrow.opacity(0.).group_hover(ARROW, |arrow| arrow.opacity(1.))
+                            })
+                            .child(super::between_folders(space(3.5), None, cx)),
+                    ),
             )
             .children(menu)
     }

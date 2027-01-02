@@ -603,7 +603,10 @@ fn address(brush: &mut Brush<'_>, field: Area, look: &Look, t: &Tokens) {
     brush.sign(IconName::Monitor, (x, middle), 16., t.muted_foreground);
     for (text, words) in drive.into_iter().chain([(name, open)]) {
         x += 24.;
-        between_folders(brush, (x, middle), t.muted_foreground.opacity(0.8));
+        // Nothing stands before a folder on a pill or on a tag.
+        if matches!(theme::crumb_style(brush.cx), CrumbStyle::Chevrons | CrumbStyle::Slashes) {
+            between_folders(brush, (x, middle), t.muted_foreground.opacity(0.8));
+        }
         x += 14.;
         let words = words.within((part - x - 30.).max(24.));
         let wide = brush.measured(text.clone(), &words);

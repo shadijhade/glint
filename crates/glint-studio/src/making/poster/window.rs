@@ -2,7 +2,7 @@
 //! words are bars.
 
 use super::buttons::buttons_at;
-use super::carved::{between_folders, gap_of, joins_tabs, under_a_folder};
+use super::carved::{before_folder, gap_of, joins_tabs, under_a_folder};
 use super::cut::{Cut, Line, boxed, cut_of, is_plain, way_round};
 use super::files::{bar_fill_of, files_of, toolbar_of};
 use super::folders::toned;
@@ -293,7 +293,7 @@ fn address_of(look: &Look, start: f64, end: f64, y: f64, ink: &str) -> String {
             [boxed(look, "Controls", room, round, &paint), frame.unwrap_or_default()].concat()
         }
     };
-    let more = |x: f64| between_folders(look, x, y, ink, sign(Sign::More, x, y, 12.0, ink, 0.5, THICK));
+    let more = |x: f64| before_folder(look, x, y, ink, sign(Sign::More, x, y, 12.0, ink, 0.5, THICK));
     let under = |x: f64, wide: f64| {
         let room = Room {
             x,

@@ -49,7 +49,9 @@ pub fn filled(color: Hsla, cx: &App) -> Div {
 fn lit(share: f32) -> usize {
     let all = f32::from(BLOCKS);
     let lit = if share > 0. {
-        (share.min(1.) * all).ceil().max(1.)
+        // A drive that is nearly full has a dark one left.
+        let most = if share < 1. { all - 1. } else { all };
+        (share * all).ceil().clamp(1., most)
     } else {
         0.
     };
@@ -116,7 +118,7 @@ mod tests {
         assert_eq!(lit(0.), 0, "nothing is nothing");
         assert_eq!(lit(0.001), 1, "a drive with one file on it is not empty");
         assert_eq!((lit(0.5), lit(0.51)), (all / 2, all / 2 + 1));
-        assert_eq!((lit(0.99), lit(1.)), (all, all));
+        assert_eq!((lit(0.94), lit(0.999), lit(1.)), (all - 1, all - 1, all));
         // What no drive says: more than all of it, less than nothing, and no number at all.
         assert_eq!((lit(7.), lit(-1.), lit(f32::NAN)), (all, 0, 0));
     }

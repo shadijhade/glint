@@ -339,6 +339,8 @@ impl Seen {
 
 /// What stands between two folders of a path, `across` wide: an arrow along the path, or the stroke that a theme has
 /// there. In `color`, or in the color of what it is in.
+///
+/// Before a folder that stands on a pill or on a tag there is nothing to see: [`are_on_tags`].
 pub(crate) fn between_folders(across: Rems, color: Option<Hsla>, cx: &App) -> AnyElement {
     if theme::crumb_style(cx) == glint_model::style::CrumbStyle::Slashes {
         return div()
@@ -360,6 +362,13 @@ pub(crate) fn between_folders(across: Rems, color: Option<Hsla>, cx: &App) -> An
         .flex_none()
         .when_some(color, Styled::text_color)
         .into_any_element()
+}
+
+/// Whether each folder of the address stands on a pill or on a tag of its own, so that they are told apart without
+/// anything between them.
+fn are_on_tags(cx: &App) -> bool {
+    use glint_model::style::CrumbStyle;
+    matches!(theme::crumb_style(cx), CrumbStyle::Pills | CrumbStyle::Ribbons)
 }
 
 /// "This PC" at the start of the crumbs, with its chevron.

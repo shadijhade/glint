@@ -72,7 +72,18 @@ pub fn line_at_tab(room: Room, is_across: bool, color: &str) -> String {
 
 // ---------------------------------------------------------------------------------------------- The address
 
-/// What stands between two folders of an address, with its middle at (x, y): the `usual` arrow, or a stroke.
+/// What stands before a folder of an address, with its middle at (x, y): the `usual` arrow, a stroke, or nothing where
+/// each folder stands on a pill or on a tag.
+#[must_use]
+pub fn before_folder(look: &Look, x: f64, y: f64, ink: &str, usual: String) -> String {
+    match look.chosen("crumbStyle") {
+        "pills" | "ribbons" => String::new(),
+        _ => between_folders(look, x, y, ink, usual),
+    }
+}
+
+/// What stands between two folders of an address, and after the last, with its middle at (x, y): the `usual` arrow, or a
+/// stroke.
 #[must_use]
 pub fn between_folders(look: &Look, x: f64, y: f64, ink: &str, usual: String) -> String {
     if look.chosen("crumbStyle") != "slashes" {
@@ -127,7 +138,9 @@ pub fn meter(look: &Look, room: Room, share: f64, [filled_with, empty]: [&str; 2
     match look.chosen("meterStyle") {
         "segmented" => {
             let each = (wide + BETWEEN) / nearest_f64(BLOCKS);
-            let lit = saturating_usize((share * nearest_f64(BLOCKS)).ceil().max(1.0));
+            // All of them only where it is full.
+            let most = if share < 1.0 { BLOCKS - 1 } else { BLOCKS };
+            let lit = saturating_usize((share * nearest_f64(BLOCKS)).ceil()).clamp(1, most);
             let blocks = (0..BLOCKS).map(|nth| {
                 let paint = if nth < lit { filled_with } else { empty };
                 part(x + nearest_f64(nth) * each, y, each - BETWEEN, high, 1.0, paint)
@@ -285,7 +298,7 @@ mod tests {
         assert!(are_all_different(tabs));
         let crumbs = each("crumbStyle", |look| {
             [
-                between_folders(look, 4.0, 5.0, "#102030", "an arrow".to_owned()),
+                before_folder(look, 4.0, 5.0, "#102030", "an arrow".to_owned()),
                 under_a_folder(look, ROOM, ""),
             ]
             .concat()
@@ -312,7 +325,7 @@ mod tests {
         let bar = Room { high: 4.0, ..ROOM };
         let look = look("meterStyle", "segmented");
         let lit = |share: f64| meter(&look, bar, share, ["lit", "dark"]).matches("lit").count();
-        assert_eq!([lit(0.01), lit(0.5), lit(0.99), lit(1.0)], [1, 6, 12, 12]);
+        assert_eq!([lit(0.01), lit(0.5), lit(0.99), lit(1.0)], [1, 6, 11, 12]);
     }
 
     #[test]

@@ -13,7 +13,7 @@ use super::shapes::{LIES, fill_with, line_at};
 use super::sheet::{Joined, Row, TAB, outline, tab_round, tabs_in};
 use super::stickers::{Spot, motif_at, motif_of, wide_of_motif};
 use super::tones::{Tone, has_bar, seen_in};
-use crate::making::poster::carved::{between_folders, has_rail_card, joins_tabs, under_a_folder};
+use crate::making::poster::carved::{before_folder, between_folders, has_rail_card, joins_tabs, under_a_folder};
 use crate::making::poster::cut::{Tab, boxed, sheet_way};
 use crate::making::poster::look::{
     ANY, Room, disc, filled, has_rows, is_bar_in_rows, is_on_cards, laid, lined, n, painted, path, rect, round_of,
@@ -194,12 +194,9 @@ fn steps_in(frame: &Frame, tone: &Tone, mut x: f64, middle: f64) -> (String, f64
     let look = &frame.look;
     let [_, medium, _] = weights_of(look);
     let mut drawn = sign_at(frame, "monitor", x, middle, &tone.quiet);
-    let more = |x: f64| {
-        let usual = sized_sign_at(frame, "chevron-right", [x + 24.0, middle], &tone.quiet, 12.0, 0.8);
-        between_folders(look, x + 24.0, middle, &tone.quiet, usual)
-    };
+    let arrow = |x: f64| sized_sign_at(frame, "chevron-right", [x + 24.0, middle], &tone.quiet, 12.0, 0.8);
     for (text, color, weight) in [("Drive (D:)", &tone.quiet, None), ("Studio", &tone.text, Some(medium))] {
-        drawn += &more(x);
+        drawn += &before_folder(look, x + 24.0, middle, &tone.quiet, arrow(x));
         x += 38.0;
         let words = Words {
             weight,
@@ -216,7 +213,7 @@ fn steps_in(frame: &Frame, tone: &Tone, mut x: f64, middle: f64) -> (String, f64
         drawn += &write_at(frame, text, x, middle, words);
         x += wide - 6.0;
     }
-    drawn += &more(x);
+    drawn += &between_folders(look, x + 24.0, middle, &tone.quiet, arrow(x));
     (drawn, x)
 }
 
