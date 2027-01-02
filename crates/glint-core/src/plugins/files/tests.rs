@@ -870,6 +870,30 @@ fn a_program_writes_a_file_that_the_code_begins() {
     assert_eq!(world.names(""), before);
 }
 
+/// Windows ends a program only a moment after Glint has asked for that, and its files are held until then.
+#[test]
+fn what_a_program_holds_still_goes_once_it_lets_go() {
+    /// Lets others read and write the file, and not remove it: `FILE_SHARE_READ | FILE_SHARE_WRITE`.
+    const SHARED_BUT_TO_STAY: u32 = 0x3;
+    let world = World::new("held-by-program", &[BESIDE]);
+    world.choose(1, &["d.txt"]);
+    let before = world.names("");
+    let (number, path) = world.files.create(&world.at("half.mp4"), false, BY_PROGRAM).unwrap();
+    let mut options = fs::OpenOptions::new();
+    let held = options.write(true).share_mode(SHARED_BUT_TO_STAY).open(&path).unwrap();
+    world.files.drop(number);
+    assert!(Path::new(&path).exists());
+    drop(held);
+    // Nobody says when it is gone.
+    for _ in 0..800 {
+        if !Path::new(&path).exists() {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
+    assert_eq!(world.names(""), before);
+}
+
 #[test]
 fn a_program_runs_in_any_folder_that_is_there() {
     let world = World::new("run-in", &[]);

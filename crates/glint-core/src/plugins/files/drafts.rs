@@ -2,8 +2,9 @@
 
 use super::kinds::is_run;
 use super::paths::verbatim;
-use crate::fsx::{self, NewItem, numbered, patiently, swap_in, temp_beside};
+use crate::fsx::{self, NewItem, held_open, numbered, patiently, swap_in, temp_beside};
 use crate::host::previews;
+use crate::threads::spawn_or_note;
 use crate::xray::mark_downloaded;
 use glint_model::paths::into_text;
 use glint_win::files::{move_no_replace, replace};
@@ -12,7 +13,8 @@ use std::io::{self, Write as _};
 use std::os::windows::fs::OpenOptionsExt as _;
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard, PoisonError};
-use std::time::{Duration, SystemTime};
+use std::thread;
+use std::time::{Duration, Instant, SystemTime};
 use windows::Win32::Storage::FileSystem::FILE_FLAG_OPEN_REPARSE_POINT;
 
 /// How many names are tried for a file before there is said to be none.
@@ -161,11 +163,39 @@ impl Draft {
 impl Drop for Draft {
     fn drop(&mut self) {
         let state = std::mem::replace(&mut *self.state(), State::Over);
-        if !matches!(state, State::Over) {
-            drop(state);
-            fsx::tidy(fs::remove_file(&self.temp));
+        match state {
+            State::Over => {}
+            State::Open(file) => {
+                drop(file);
+                fsx::tidy(fs::remove_file(&self.temp));
+            }
+            State::ByProgram => remove_once_let_go(std::mem::take(&mut self.temp)),
         }
     }
+}
+
+/// How long Glint waits for a program that it has ended to let go of its file.
+const LETS_GO: Duration = Duration::from_secs(10);
+
+/// Removes what a program has written so far to `temp`. One that Glint has just ended, as the person stopped it, can hold
+/// that for a moment still, and nothing else would ever remove it.
+fn remove_once_let_go(temp: PathBuf) {
+    let removed = fs::remove_file(&temp);
+    if !removed.as_ref().is_err_and(held_open) {
+        fsx::tidy(removed);
+        return;
+    }
+    spawn_or_note("plugin-draft", move || {
+        let begins = Instant::now();
+        loop {
+            thread::sleep(Duration::from_millis(50));
+            let removed = fs::remove_file(&temp);
+            if !removed.as_ref().is_err_and(held_open) || begins.elapsed() > LETS_GO {
+                fsx::tidy(removed);
+                break;
+            }
+        }
+    });
 }
 
 /// The moment `ms` milliseconds after the start of 1970, or before it. `None` when Windows has no date for that.
