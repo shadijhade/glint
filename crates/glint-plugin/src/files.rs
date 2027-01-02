@@ -931,12 +931,17 @@ impl Writing {
         if let Some(modified) = modified {
             params.insert("modified".into(), json!(modified.trunc()));
         }
-        let begun = ask("fs.create", Json::Object(params)).await?.answer;
-        Ok(Self {
+        // Somebody can stop the function just now. Glint begins the file all the same, and has to hear that nothing comes of it:
+        // it would keep it beside the others until the page is closed.
+        let begun = to_its_end(async move { ask("fs.create", Json::Object(params)).await });
+        let begun = begun.await?.answer;
+        let writing = Self {
             file: begun.get("file").cloned(),
             path: begun.get("path").and_then(Json::as_str).unwrap_or_default().to_owned(),
             gathered: Vec::new(),
-        })
+        };
+        now::check()?;
+        Ok(writing)
     }
 
     async fn with(mut self, data: &[u8]) -> Done<Item> {
@@ -1198,6 +1203,49 @@ pub fn size_of(bytes: &[u8]) -> f64 {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::fault::Stop;
+    use crate::now::{Call, connect, within};
+    use crate::talk::Talk;
+    use crate::wire::{Message, Said};
+    use std::cell::RefCell;
+    use std::rc::Rc;
+
+    #[test]
+    fn nothing_is_left_of_a_file_that_glint_begins_just_as_somebody_stops() {
+        run::stand_still(0.0);
+        let sent = Rc::new(RefCell::new(Vec::new()));
+        let goes = Rc::clone(&sent);
+        let talk = Talk::new(move |message: Message| goes.borrow_mut().push(message.said));
+        connect(Rc::clone(&talk));
+        let stop = Stop::new();
+        let call = Call {
+            signal: Some(stop.clone()),
+            ..Call::default()
+        };
+        let end = Rc::new(RefCell::new(None));
+        let sets = Rc::clone(&end);
+        run::spawn(within(call, async move {
+            let written = Place::new("C:\\a", "new.jpg").write(b"all of it", false).await;
+            *sets.borrow_mut() = Some(written.map(|item| item.path));
+        }));
+        run::until_idle();
+        stop.stop();
+        run::until_idle();
+        let begun = json!({"file": 7, "path": "C:\\a\\~glint.tmp"});
+        let answer = Said::Answer {
+            id: 1,
+            answer: Ok(begun),
+        };
+        talk.hear(Message::with_bytes(answer, Arc::from([])));
+        run::until_idle();
+        let asked = Vec::from_iter(sent.borrow().iter().filter_map(|said| match said {
+            Said::Call { method, params, .. } => Some((method.clone(), params["file"].clone())),
+            _ => None,
+        }));
+        let wanted = [("fs.create", Json::Null), ("fs.drop", json!(7))];
+        assert_eq!(asked, wanted.map(|(method, file)| (method.to_owned(), file)));
+        assert_eq!(*end.borrow(), Some(Err(Fault::Stopped)));
+    }
 
     #[test]
     fn an_item_has_a_stem_and_a_type_unless_it_is_a_folder_or_begins_with_a_dot() {
