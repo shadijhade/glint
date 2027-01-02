@@ -3839,6 +3839,7 @@ msgstr "إضافة ما هو مثبّت في مستكشف الملفات"
 #: crates/glint-views/src/components/menus/folder.rs
 #: crates/glint-views/src/components/miniature/files.rs
 #: crates/glint-views/src/components/palette/commands/groups.rs
+#: crates/glint-views/src/components/settings/appearance.rs
 msgid "Date modified"
 msgstr "تاريخ التعديل"
 
@@ -20152,6 +20153,20 @@ msgstr ""
 "وتبقى ظاهرة في تفاصيل المجلد التي تفتحها نقرة هناك"
 
 #: crates/glint-views/src/components/settings/appearance.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Hide the buttons in the status bar"
+msgstr "إخفاء الأزرار في شريط الحالة"
+
+#. X-Ray, Rename, Zip and Copy paths are the words on those buttons.
+#: crates/glint-views/src/components/settings/appearance.rs
+msgid ""
+"X-Ray for one selected file, and Rename, Zip and Copy paths for several. The "
+"right-click menu has them too"
+msgstr ""
+"«X-Ray» لملف واحد محدد، و«إعادة تسمية» و«ضغط» و«نسخ المسارات» لعدة ملفات. "
+"وهي موجودة في القائمة المختصرة أيضًا"
+
+#: crates/glint-views/src/components/settings/appearance.rs
 msgid "More room for the files"
 msgstr "مساحة أكبر للملفات"
 
@@ -20186,6 +20201,10 @@ msgstr "في شريط الحالة"
 #: crates/glint-views/src/components/status_bar/mod.rs
 msgid "Status bar"
 msgstr "شريط الحالة"
+
+#: crates/glint-views/src/components/settings/appearance.rs
+msgid "Date created"
+msgstr "تاريخ الإنشاء"
 
 #: crates/glint-views/src/components/settings/appearance.rs
 msgid "System"

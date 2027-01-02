@@ -3676,6 +3676,7 @@ msgstr "Thêm các mục ghim của File Explorer"
 #: crates/glint-views/src/components/menus/folder.rs
 #: crates/glint-views/src/components/miniature/files.rs
 #: crates/glint-views/src/components/palette/commands/groups.rs
+#: crates/glint-views/src/components/settings/appearance.rs
 msgid "Date modified"
 msgstr "Ngày sửa đổi"
 
@@ -19193,6 +19194,20 @@ msgstr ""
 "Chi tiết của thư mục, mở bằng cách bấm vào đó, vẫn hiện chúng"
 
 #: crates/glint-views/src/components/settings/appearance.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Hide the buttons in the status bar"
+msgstr "Ẩn các nút trên thanh trạng thái"
+
+#. X-Ray, Rename, Zip and Copy paths are the words on those buttons.
+#: crates/glint-views/src/components/settings/appearance.rs
+msgid ""
+"X-Ray for one selected file, and Rename, Zip and Copy paths for several. The "
+"right-click menu has them too"
+msgstr ""
+"“Soi” cho một tệp đã chọn; “Đổi tên”, “Nén zip” và “Sao chép các đường dẫn” "
+"cho nhiều tệp. Menu chuột phải cũng có các lệnh này"
+
+#: crates/glint-views/src/components/settings/appearance.rs
 msgid "More room for the files"
 msgstr "Thêm chỗ cho các tệp"
 
@@ -19230,6 +19245,10 @@ msgstr "Trong thanh trạng thái"
 #: crates/glint-views/src/components/status_bar/mod.rs
 msgid "Status bar"
 msgstr "Thanh trạng thái"
+
+#: crates/glint-views/src/components/settings/appearance.rs
+msgid "Date created"
+msgstr "Ngày tạo"
 
 #: crates/glint-views/src/components/settings/appearance.rs
 msgid "System"

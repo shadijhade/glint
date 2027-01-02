@@ -3813,6 +3813,7 @@ msgstr "Dodaj przypięte z Eksploratora plików"
 #: crates/glint-views/src/components/menus/folder.rs
 #: crates/glint-views/src/components/miniature/files.rs
 #: crates/glint-views/src/components/palette/commands/groups.rs
+#: crates/glint-views/src/components/settings/appearance.rs
 msgid "Date modified"
 msgstr "Data modyfikacji"
 
@@ -19650,6 +19651,20 @@ msgstr ""
 "stanu. Szczegóły folderu, które otwiera tam kliknięcie, nadal je pokazują"
 
 #: crates/glint-views/src/components/settings/appearance.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Hide the buttons in the status bar"
+msgstr "Ukryj przyciski na pasku stanu"
+
+#. X-Ray, Rename, Zip and Copy paths are the words on those buttons.
+#: crates/glint-views/src/components/settings/appearance.rs
+msgid ""
+"X-Ray for one selected file, and Rename, Zip and Copy paths for several. The "
+"right-click menu has them too"
+msgstr ""
+"„X-Ray” dla jednego zaznaczonego pliku oraz „Zmień nazwę”, „Spakuj” i "
+"„Kopiuj ścieżki” dla kilku. Są też w menu kontekstowym"
+
+#: crates/glint-views/src/components/settings/appearance.rs
 msgid "More room for the files"
 msgstr "Więcej miejsca na pliki"
 
@@ -19688,6 +19703,10 @@ msgstr "Na pasku stanu"
 #: crates/glint-views/src/components/status_bar/mod.rs
 msgid "Status bar"
 msgstr "Pasek stanu"
+
+#: crates/glint-views/src/components/settings/appearance.rs
+msgid "Date created"
+msgstr "Data utworzenia"
 
 #: crates/glint-views/src/components/settings/appearance.rs
 msgid "System"

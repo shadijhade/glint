@@ -24,7 +24,7 @@ use glint_model::format::{Dated, dated, format_size, now_ms};
 use glint_model::i18n::{Language, speaking};
 use glint_model::location::Location;
 use glint_model::since::ChangedSince;
-use glint_model::store::AppState;
+use glint_model::store::{AppState, StatusDates};
 use gpui_kit::test::{TestQueryExt as _, TestWindowExt as _};
 use gpui_kit::{Entity, TestAppContext, VisualTestContext};
 use std::cell::{Cell, RefCell};
@@ -408,14 +408,20 @@ fn the_dates_of_one_selected_item_are_said_and_of_several_or_a_deleted_one_none_
         created: Some(made),
         ..Probed::default()
     };
-    let say = |selected: &[FileEntry], probed: Option<&Probed>| {
-        let said = dates(selected, probed);
+    let say_of = |selected: &[FileEntry], probed: Option<&Probed>, created, modified| {
+        let said = dates(selected, probed, StatusDates { created, modified });
         assert!(said.iter().all(|fact| fact.worth == Worth::Date));
         said.into_iter().map(|fact| fact.said.to_string()).collect::<Vec<_>>()
     };
+    let say = |selected: &[FileEntry], probed: Option<&Probed>| say_of(selected, probed, true, true);
     let date = |ms| format_date(ms, None, i18n::language());
     let modified = format!("Modified {}", date(changed));
     let created = format!("Created {}", date(made));
+    // Each of them for itself.
+    let only = std::slice::from_ref(&one);
+    assert_eq!(say_of(only, Some(&probed), true, false), [created.as_str()]);
+    assert_eq!(say_of(only, Some(&probed), false, true), [modified.as_str()]);
+    assert_eq!(say_of(only, Some(&probed), false, false), [""; 0]);
     assert_eq!(
         say(std::slice::from_ref(&one), Some(&probed)),
         [created, modified.clone()]
@@ -956,6 +962,14 @@ fn a_selected_folders_inside_is_said_in_the_dock_once_it_is_known_and_again_when
     assert!(has(&mut win, &done), "{done}");
 }
 
+/// Both dates, or none of them.
+fn both(on: bool) -> StatusDates {
+    StatusDates {
+        created: on,
+        modified: on,
+    }
+}
+
 /// Issue #187: the dates are in the bar once Settings say so.
 #[gpui_kit::test]
 fn the_dates_of_what_is_selected_are_in_the_bar_only_once_they_are_chosen(cx: &mut TestAppContext) {
@@ -976,7 +990,7 @@ fn the_dates_of_what_is_selected_are_in_the_bar_only_once_they_are_chosen(cx: &m
     assert!(has(&mut win, counts));
     let choose = |win: &mut Win, on| {
         win.visual
-            .update(|_, cx| crate::state::update(cx, |s| s.status.dates = on));
+            .update(|_, cx| crate::state::update(cx, |s| s.status.dates = both(on)));
         win.visual.run_until_parked();
     };
     choose(&mut win, true);
@@ -1236,7 +1250,7 @@ fn beside_the_island_the_words_and_the_button_after_them_have_the_room_together(
     let mut win = window(cx);
     go(&mut win, "C:\\a");
     win.visual
-        .update(|_, cx| crate::state::update(cx, |settings| settings.status.dates = true));
+        .update(|_, cx| crate::state::update(cx, |settings| settings.status.dates = both(true)));
     with_explorer(&mut win, |e, cx| e.select_only(Some(Path::new("C:\\a\\one.txt")), cx));
     win.visual.run_until_parked();
     let (mut most, mut seen) = (px(0.), false);

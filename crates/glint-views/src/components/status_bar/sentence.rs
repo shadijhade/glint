@@ -15,6 +15,7 @@ use glint_model::aware::{CopiedHash, Media, Probed, Verdict, verdict};
 use glint_model::entries::{FileEntry, is_link, is_recycled};
 use glint_model::format::{format_date, format_dimensions, format_frame_rate, plural};
 use glint_model::num::{nearest_f64, usize_from_u64};
+use glint_model::store::StatusDates;
 use glint_model::text::shortened;
 use std::borrow::Borrow;
 
@@ -99,17 +100,18 @@ pub fn deep_with<P: Borrow<Probed>>(
     }
 }
 
-/// When the only item that is selected was made and when it was changed, as far as that is known. In the Recycle Bin an
-/// item's date is when it was deleted.
+/// When the only item that is selected was made and when it was changed, whichever of them `say` has and is known. In the
+/// Recycle Bin an item's date is when it was deleted.
 #[must_use]
-pub fn dates(selected: &[FileEntry], probed: Option<&Probed>) -> Vec<Fact> {
+pub fn dates(selected: &[FileEntry], probed: Option<&Probed>, say: StatusDates) -> Vec<Fact> {
     let [only] = selected else { return Vec::new() };
     if is_recycled(only) {
         return Vec::new();
     }
     let when = |at: i64| (at > 0).then(|| format_date(at, None, i18n::language()));
-    let created = probed.and_then(|probed| probed.created).and_then(when);
-    let modified = when(only.modified);
+    let created = probed.and_then(|probed| probed.created).filter(|_| say.created);
+    let created = created.and_then(when);
+    let modified = when(only.modified).filter(|_| say.modified);
     let said = [
         created.map(|when| t!("Created {when}", when = when)),
         modified.map(|when| t!("Modified {when}", when = when)),

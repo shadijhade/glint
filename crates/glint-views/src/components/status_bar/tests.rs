@@ -968,6 +968,27 @@ fn rename_and_zip_are_offered_for_several_selected_items_only(cx: &mut TestAppCo
     assert_eq!(role_of(&mut setup.visual, "Zip"), Some(Role::Button));
 }
 
+/// [#208](https://github.com/shadijhade/glint/issues/208)
+#[gpui_kit::test]
+fn the_buttons_for_what_is_selected_are_gone_once_they_are_hidden(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut setup = setup(cx, index(IndexState::Off, vec![]), Ok(index(IndexState::On, vec![])));
+    setup.visual.simulate_resize(size(px(1600.), px(600.)));
+    go(&mut setup, "C:\\a");
+    let shown = |setup: &mut Setup, names: &[&str]| {
+        select_names(setup, names);
+        ["X-Ray", "Rename", "Zip", "Copy paths"].map(|button| has(&mut setup.visual, button))
+    };
+    let (one, two) = (["notes.md"], ["notes.md", "file2.txt"]);
+    assert_eq!(shown(&mut setup, &one), [true, false, false, false]);
+    assert_eq!(shown(&mut setup, &two), [false, true, true, true]);
+    setup
+        .visual
+        .update(|_, cx| state::update(cx, |s| s.status.hide_buttons = true));
+    assert_eq!(shown(&mut setup, &one), [false; 4]);
+    assert_eq!(shown(&mut setup, &two), [false; 4]);
+}
+
 #[gpui_kit::test]
 fn no_selection_button_shows_in_an_archive_or_on_a_phone(cx: &mut TestAppContext) {
     let _guard = testing::lock();

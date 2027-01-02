@@ -14,7 +14,7 @@ use crate::components::keyed::keyed;
 use crate::components::shortened::{FactLine, width_at};
 use crate::components::viz;
 use crate::kit::prelude::*;
-use crate::{actions, explorer, i18n, t, theme};
+use crate::{actions, explorer, i18n, state, t, theme};
 use glint_model::format::{format_count, now_ms};
 
 impl StatusBar {
@@ -26,10 +26,9 @@ impl StatusBar {
         };
         let aware = aware.read(cx);
         let mut deep = sentence::deep_with(&self.selected, &|entry| aware.probed(entry), aware.copied());
-        if crate::state::settings(cx).status.dates {
-            let probed = self.selected.first().and_then(|entry| aware.probed(entry));
-            deep.facts.extend(sentence::dates(&self.selected, probed));
-        }
+        let probed = self.selected.first().and_then(|entry| aware.probed(entry));
+        let dates = state::settings(cx).status.dates;
+        deep.facts.extend(sentence::dates(&self.selected, probed, dates));
         deep
     }
 
@@ -121,7 +120,8 @@ impl StatusBar {
         };
         // An archive's items, a remote's, a phone's, a closed folder's and the Recycle Bin's aren't files to look into
         // or rename here.
-        let writable = s.rights.writable && !s.this_pc;
+        let has_buttons = !state::settings(cx).status.hide_buttons && !s.this_pc;
+        let writable = has_buttons && s.rights.writable;
         let xray = (writable && s.selected == 1 && s.selected_files == 1 && wide.reaches(Room::Medium)).then(|| {
             Self::tinted(
                 "status-bar-xray",
@@ -158,7 +158,7 @@ impl StatusBar {
             )
             .on_click(cx.listener(|this, _, window, cx| this.zip(window, cx)))
         });
-        let copy = (!s.this_pc && s.selected > 1 && wide.reaches(Room::ExtraLarge) && !wide.docked)
+        let copy = (has_buttons && s.selected > 1 && wide.reaches(Room::ExtraLarge) && !wide.docked)
             .then(|| Self::copy_paths_button(t, cx));
         row_start()
             .flex_none()

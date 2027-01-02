@@ -3528,6 +3528,7 @@ msgstr "添加文件资源管理器中固定的文件夹"
 #: crates/glint-views/src/components/menus/folder.rs
 #: crates/glint-views/src/components/miniature/files.rs
 #: crates/glint-views/src/components/palette/commands/groups.rs
+#: crates/glint-views/src/components/settings/appearance.rs
 msgid "Date modified"
 msgstr "修改日期"
 
@@ -18737,6 +18738,18 @@ msgid ""
 msgstr "状态栏末尾显示的文件夹、缩略图和搜索用时。单击该处打开的文件夹详情中仍会显示这些用时"
 
 #: crates/glint-views/src/components/settings/appearance.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Hide the buttons in the status bar"
+msgstr "隐藏状态栏中的按钮"
+
+#. X-Ray, Rename, Zip and Copy paths are the words on those buttons.
+#: crates/glint-views/src/components/settings/appearance.rs
+msgid ""
+"X-Ray for one selected file, and Rename, Zip and Copy paths for several. The "
+"right-click menu has them too"
+msgstr "选中一个文件时的“X-Ray”，以及选中多个文件时的“重命名”“压缩”和“复制路径”。右键菜单中也有这些命令"
+
+#: crates/glint-views/src/components/settings/appearance.rs
 msgid "More room for the files"
 msgstr "给文件更多空间"
 
@@ -18771,6 +18784,10 @@ msgstr "状态栏中"
 #: crates/glint-views/src/components/status_bar/mod.rs
 msgid "Status bar"
 msgstr "状态栏"
+
+#: crates/glint-views/src/components/settings/appearance.rs
+msgid "Date created"
+msgstr "创建日期"
 
 #: crates/glint-views/src/components/settings/appearance.rs
 msgid "System"

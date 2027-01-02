@@ -256,7 +256,7 @@ fn identical_copies_are_looked_for_only_when_one_item_is_looked_at(cx: &mut Test
 
 /// Issue #187: when a file was made is read only for a status bar that says it, and of what is selected as that is chosen.
 #[gpui_kit::test]
-fn when_an_item_was_made_is_asked_only_once_the_dates_are_chosen(cx: &mut TestAppContext) {
+fn when_an_item_was_made_is_asked_only_once_that_date_is_chosen(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let fake = Fake::new();
     let world = world(cx, &fake, &folders_disk(), "C:\\x");
@@ -267,7 +267,11 @@ fn when_an_item_was_made_is_asked_only_once_the_dates_are_chosen(cx: &mut TestAp
         calls[call].paths.iter().cloned().zip(wants).collect()
     };
     assert_eq!(asks_of(0), [("C:\\x\\a.bin".to_owned(), false)]);
-    cx.update(|cx| crate::state::update(cx, |settings| settings.status.dates = true));
+    // When it was changed is known from its folder.
+    cx.update(|cx| crate::state::update(cx, |settings| settings.status.dates.modified = true));
+    cx.run_until_parked();
+    assert_eq!(fake.asked(), 1);
+    cx.update(|cx| crate::state::update(cx, |settings| settings.status.dates.created = true));
     cx.run_until_parked();
     assert_eq!(fake.asked(), 2);
     assert_eq!(asks_of(1), [("C:\\x\\a.bin".to_owned(), true)]);

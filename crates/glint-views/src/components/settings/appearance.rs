@@ -9,7 +9,7 @@ use crate::components::style::{keep, knobs::Section};
 use crate::kit::prelude::*;
 use crate::theme;
 use crate::{actions, state, t};
-use glint_model::store::{Accent, Backdrop, HiddenSettings, InterfaceSize, Settings, Theme};
+use glint_model::store::{Accent, Backdrop, HiddenSettings, InterfaceSize, Settings, StatusDates, Theme};
 
 impl SettingsView {
     /// The theme and its colors, how large all of it is, and the language it speaks.
@@ -155,6 +155,17 @@ impl SettingsView {
                 |s, v| s.status.hide_times = v,
                 t,
             ),
+            Self::flag(
+                "hide-status-buttons",
+                t!("Hide the buttons in the status bar"),
+                // For translators: X-Ray, Rename, Zip and Copy paths are the words on those buttons.
+                Some(t!(
+                    "X-Ray for one selected file, and Rename, Zip and Copy paths for several. The right-click menu has them too"
+                )),
+                s.status.hide_buttons,
+                |s, v| s.status.hide_buttons = v,
+                t,
+            ),
         ];
         widgets::section("hidden-parts", t!("More room for the files"), None, rows, t)
     }
@@ -162,14 +173,12 @@ impl SettingsView {
     /// What the bar under the files says.
     pub(super) fn status_bar(s: &Settings, t: &theme::Tokens, cx: &App) -> AnyElement {
         let rows = vec![
-            Self::flag(
-                "status-dates",
+            setting_row(
                 t!("Dates of the selected item"),
                 Some(t!(
                     "When it was created and modified, after its size. They are left out where there is no room for them"
                 )),
-                s.status.dates,
-                |s, v| s.status.dates = v,
+                Self::status_dates(s.status.dates),
                 t,
             ),
             Self::choice(
@@ -189,6 +198,26 @@ impl SettingsView {
             ),
         ];
         widgets::section("status-bar", t!("Status bar"), None, rows, t)
+    }
+
+    /// The dates that the bar can say, each on or off.
+    fn status_dates(dates: StatusDates) -> Vec<AnyElement> {
+        let date = |slot: &str, name: SharedString, is_said: bool, says: fn(&mut StatusDates) -> &mut bool| {
+            let sign = if is_said { IconName::Check } else { IconName::Plus };
+            widgets::button(slot, name, Some(sign))
+                .selected(is_said)
+                .toggled(is_said)
+                .on_click(move |_, _, cx| state::update(cx, |s| *says(&mut s.status.dates) = !is_said))
+                .into_any_element()
+        };
+        vec![
+            date("status-created", t!("Date created"), dates.created, |dates| {
+                &mut dates.created
+            }),
+            date("status-modified", t!("Date modified"), dates.modified, |dates| {
+                &mut dates.modified
+            }),
+        ]
     }
 }
 

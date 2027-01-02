@@ -528,21 +528,41 @@ fn a_new_tab_opens_behind_and_the_bar_says_the_times_until_that_was_chosen() {
     assert!(
         !json.contains("newTabsInFront")
             && !json.contains("hideTimes")
+            && !json.contains("hideStatusButtons")
             && !json.contains("statusDates")
             && !json.contains("noticesInStatusBar"),
         "{json}"
     );
     state.settings.tabs.new_in_front = true;
-    state.settings.status.hide_times = true;
-    state.settings.status.dates = true;
-    state.settings.status.notices = true;
+    state.settings.status = StatusSettings {
+        hide_times: true,
+        hide_buttons: true,
+        dates: StatusDates {
+            created: true,
+            modified: true,
+        },
+        notices: true,
+    };
     let json = persisted_json(&state).unwrap();
     assert!(json.contains(r#""newTabsInFront":true"#), "{json}");
-    assert!(
-        json.contains(r#""hideTimes":true,"statusDates":true,"noticesInStatusBar":true"#),
-        "{json}"
-    );
+    let kept = r#""hideTimes":true,"hideStatusButtons":true,"statusDates":true,"noticesInStatusBar":true"#;
+    assert!(json.contains(kept), "{json}");
     assert_eq!(load_persisted(&json), state);
+}
+
+/// [#209](https://github.com/shadijhade/glint/issues/209)
+#[test]
+fn a_date_that_the_bar_says_alone_is_kept_by_its_name() {
+    let mut state = AppState::default();
+    for (created, modified, kept) in [
+        (true, false, r#""statusDates":"created""#),
+        (false, true, r#""statusDates":"modified""#),
+    ] {
+        state.settings.status.dates = StatusDates { created, modified };
+        let json = persisted_json(&state).unwrap();
+        assert!(json.contains(kept), "{json}");
+        assert_eq!(load_persisted(&json), state);
+    }
 }
 
 #[test]

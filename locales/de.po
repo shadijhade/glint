@@ -3807,6 +3807,7 @@ msgstr "Angeheftetes aus dem Datei-Explorer hinzufügen"
 #: crates/glint-views/src/components/menus/folder.rs
 #: crates/glint-views/src/components/miniature/files.rs
 #: crates/glint-views/src/components/palette/commands/groups.rs
+#: crates/glint-views/src/components/settings/appearance.rs
 msgid "Date modified"
 msgstr "Änderungsdatum"
 
@@ -19450,6 +19451,20 @@ msgstr ""
 "weiterhin"
 
 #: crates/glint-views/src/components/settings/appearance.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Hide the buttons in the status bar"
+msgstr "Schaltflächen in der Statusleiste ausblenden"
+
+#. X-Ray, Rename, Zip and Copy paths are the words on those buttons.
+#: crates/glint-views/src/components/settings/appearance.rs
+msgid ""
+"X-Ray for one selected file, and Rename, Zip and Copy paths for several. The "
+"right-click menu has them too"
+msgstr ""
+"„X-Ray“ für eine ausgewählte Datei sowie „Umbenennen“, „Zippen“ und „Pfade "
+"kopieren“ für mehrere. Im Kontextmenü stehen sie auch"
+
+#: crates/glint-views/src/components/settings/appearance.rs
 msgid "More room for the files"
 msgstr "Mehr Platz für die Dateien"
 
@@ -19488,6 +19503,10 @@ msgstr "In der Statusleiste"
 #: crates/glint-views/src/components/status_bar/mod.rs
 msgid "Status bar"
 msgstr "Statusleiste"
+
+#: crates/glint-views/src/components/settings/appearance.rs
+msgid "Date created"
+msgstr "Erstellungsdatum"
 
 #: crates/glint-views/src/components/settings/appearance.rs
 msgid "System"

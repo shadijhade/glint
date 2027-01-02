@@ -3523,6 +3523,7 @@ msgstr ""
 #: crates/glint-views/src/components/menus/folder.rs
 #: crates/glint-views/src/components/miniature/files.rs
 #: crates/glint-views/src/components/palette/commands/groups.rs
+#: crates/glint-views/src/components/settings/appearance.rs
 msgid "Date modified"
 msgstr ""
 
@@ -18716,6 +18717,18 @@ msgid ""
 msgstr ""
 
 #: crates/glint-views/src/components/settings/appearance.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Hide the buttons in the status bar"
+msgstr ""
+
+#. X-Ray, Rename, Zip and Copy paths are the words on those buttons.
+#: crates/glint-views/src/components/settings/appearance.rs
+msgid ""
+"X-Ray for one selected file, and Rename, Zip and Copy paths for several. The "
+"right-click menu has them too"
+msgstr ""
+
+#: crates/glint-views/src/components/settings/appearance.rs
 msgid "More room for the files"
 msgstr ""
 
@@ -18749,6 +18762,10 @@ msgstr ""
 #: crates/glint-views/src/components/settings/appearance.rs
 #: crates/glint-views/src/components/status_bar/mod.rs
 msgid "Status bar"
+msgstr ""
+
+#: crates/glint-views/src/components/settings/appearance.rs
+msgid "Date created"
 msgstr ""
 
 #: crates/glint-views/src/components/settings/appearance.rs

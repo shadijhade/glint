@@ -787,10 +787,59 @@ pub struct HiddenSettings {
 pub struct StatusSettings {
     /// Whether it leaves out how long things took, off by default.
     pub hide_times: bool,
-    /// Whether it says when the one selected item was made and changed, off by default.
-    pub dates: bool,
+    /// Whether it leaves out the buttons for what is selected, off by default.
+    pub hide_buttons: bool,
+    /// The dates of the one selected item that it says.
+    pub dates: StatusDates,
     /// Whether the notices are on it and not over the files, off by default.
     pub notices: bool,
+}
+
+/// The dates of the one selected item that the bar under the files says, none by default.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(from = "SavedDates", into = "SavedDates")]
+pub struct StatusDates {
+    /// Whether it says when the item was made.
+    pub created: bool,
+    /// Whether it says when the item was changed.
+    pub modified: bool,
+}
+
+/// [`StatusDates`] as the file has them. Up to 1.3 they were one switch, whose answer still stands for both.
+#[derive(Serialize, Deserialize)]
+#[serde(untagged)]
+enum SavedDates {
+    Both(bool),
+    Only(OneDate),
+}
+
+/// The one date that is said, without the other.
+#[derive(Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+enum OneDate {
+    Created,
+    Modified,
+}
+
+impl From<SavedDates> for StatusDates {
+    fn from(saved: SavedDates) -> Self {
+        let (created, modified) = match saved {
+            SavedDates::Both(on) => (on, on),
+            SavedDates::Only(OneDate::Created) => (true, false),
+            SavedDates::Only(OneDate::Modified) => (false, true),
+        };
+        Self { created, modified }
+    }
+}
+
+impl From<StatusDates> for SavedDates {
+    fn from(dates: StatusDates) -> Self {
+        match (dates.created, dates.modified) {
+            (true, false) => Self::Only(OneDate::Created),
+            (false, true) => Self::Only(OneDate::Modified),
+            (on, _) => Self::Both(on),
+        }
+    }
 }
 
 /// What the title bar has besides the address or the tabs.
@@ -1210,7 +1259,8 @@ impl Settings {
             self.hides.column_heads,
             self.hides.toolbar,
             self.status.hide_times,
-            self.status.dates,
+            self.status.hide_buttons,
+            is_chosen(&self.status.dates),
             self.status.notices,
             self.title_bar.mode_switch,
             self.title_bar.one_row,
@@ -1421,6 +1471,7 @@ impl Serialize for Settings {
         write_chosen(&mut out, "hideColumnHeads", &self.hides.column_heads)?;
         write_chosen(&mut out, "hideToolbar", &self.hides.toolbar)?;
         write_chosen(&mut out, "hideTimes", &self.status.hide_times)?;
+        write_chosen(&mut out, "hideStatusButtons", &self.status.hide_buttons)?;
         write_chosen(&mut out, "statusDates", &self.status.dates)?;
         write_chosen(&mut out, "noticesInStatusBar", &self.status.notices)?;
         write_chosen(&mut out, "modeSwitch", &self.title_bar.mode_switch)?;
@@ -1624,6 +1675,7 @@ lenient_deserialize!(Settings {
     "hideColumnHeads" => hides.column_heads,
     "hideToolbar" => hides.toolbar,
     "hideTimes" => status.hide_times,
+    "hideStatusButtons" => status.hide_buttons,
     "statusDates" => status.dates,
     "noticesInStatusBar" => status.notices,
     "modeSwitch" => title_bar.mode_switch,

@@ -113,7 +113,7 @@ pub struct Aware {
     clip_reading: Option<Task<()>>,
     pulses: Pulses,
     /// Whether the status bar says when the selected item was made: that is asked only then.
-    says_dates: bool,
+    says_created: bool,
     /// The wait before the selection is looked at; replaced by the next change of selection.
     settle: Option<Task<()>>,
     /// The wait that tells the views "changing now" is over; replaced by the next change.
@@ -216,7 +216,7 @@ impl Aware {
             clip_seen: None,
             clip_reading: None,
             pulses: Pulses::default(),
-            says_dates: Self::wants_dates(cx),
+            says_created: Self::wants_created(cx),
             settle: None,
             changing_ends: None,
             noticed_at: None,
@@ -226,14 +226,14 @@ impl Aware {
         }
     }
 
-    fn wants_dates(cx: &App) -> bool {
-        try_settings(cx).is_some_and(|settings| settings.status.dates)
+    fn wants_created(cx: &App) -> bool {
+        try_settings(cx).is_some_and(|settings| settings.status.dates.created)
     }
 
     /// The selection is looked at once more when more is to be said of it.
     fn on_settings(&mut self, cx: &mut Context<Self>) {
-        let before = std::mem::replace(&mut self.says_dates, Self::wants_dates(cx));
-        if self.says_dates && !before {
+        let before = std::mem::replace(&mut self.says_created, Self::wants_created(cx));
+        if self.says_created && !before {
             let selection = Self::selection(cx);
             self.look_ahead(&selection, cx);
         }
@@ -485,7 +485,7 @@ impl Aware {
             // looked for only when there is one item to say them about (a selected or hovered file), never for
             // each of a selection of two hundred.
             want = want.set(Kind::Twins, want.has(Kind::Twins) && one);
-            want = want.set(Kind::Created, want.has(Kind::Created) && one && self.says_dates);
+            want = want.set(Kind::Created, want.has(Kind::Created) && one && self.says_created);
             if lane == Lane::Now {
                 // What the quiet lane was asked and hasn't answered yet is wanted now: asked again here, it
                 // goes first. A run for now that is going on about the item has it all already.

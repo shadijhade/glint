@@ -98,15 +98,30 @@ fn the_times_can_be_hidden_beside_the_parts(cx: &mut TestAppContext) {
     assert!(settings(&mut visual).status.hide_times);
 }
 
-/// Issue #187.
+/// Issues #187 and #209.
 #[gpui_kit::test]
-fn the_status_bar_says_dates_once_that_is_chosen(cx: &mut TestAppContext) {
+fn the_status_bar_says_each_date_once_that_is_chosen(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let (mut visual, _) = open_settings(cx, &Arc::new(Fake::new()), None);
     go_to(&mut visual, "status-bar");
-    assert!(!settings(&mut visual).status.dates);
-    click(&mut visual, "settings-switch-status-dates");
-    assert!(settings(&mut visual).status.dates);
+    let mut dates_after = |date: &'static str| {
+        click(&mut visual, date);
+        let dates = settings(&mut visual).status.dates;
+        (dates.created, dates.modified)
+    };
+    assert_eq!(dates_after("settings-button-status-modified"), (false, true));
+    assert_eq!(dates_after("settings-button-status-created"), (true, true));
+    assert_eq!(dates_after("settings-button-status-modified"), (true, false));
+}
+
+/// Issue #208.
+#[gpui_kit::test]
+fn the_status_bars_buttons_can_be_hidden(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (mut visual, _) = open_settings(cx, &Arc::new(Fake::new()), None);
+    go_to(&mut visual, "hidden-parts");
+    click(&mut visual, "settings-switch-hide-status-buttons");
+    assert!(settings(&mut visual).status.hide_buttons);
 }
 
 /// Issue #193.
