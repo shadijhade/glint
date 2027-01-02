@@ -32,10 +32,16 @@ impl ThemesPanel {
         Self { door, _drawn: drawn }
     }
 
-    /// The window as it looks now, in small, for the page that says where its parts are.
-    pub(super) fn small(&self, cx: &mut App) -> Div {
+    /// The window as it looks now, in small and so `wide`, for the page that says where its parts are.
+    pub(super) fn small(&self, wide: Length, cx: &mut App) -> impl IntoElement + use<> {
         let small = self.door.update(cx, Door::small);
-        div().w(rems(28.)).max_w_full().aspect_ratio(1. / SHAPE).child(small)
+        div()
+            .id("settings-picture")
+            .test_support()
+            .w(wide)
+            .max_w_full()
+            .aspect_ratio(1. / SHAPE)
+            .child(small)
     }
 
     /// A button that opens the gallery.

@@ -2,12 +2,12 @@
 //! their own: Find files by name, Quick search, Search inside files, Text search skips, Quick renames and folders, and
 //! History. Each control reads `state::settings` and writes through `state::update`.
 
-use super::SettingsView;
 use super::appearance::hidden_by;
 use super::labels;
 use super::pages::Page;
 use super::shortcut;
 use super::widgets::{self, Named, named, setting_row};
+use super::{SettingsView, kept_picture};
 use crate::components::keyed::keyed;
 use crate::components::style::{knobs::Section, rows::Knobs};
 use crate::explorer::{Explorer, try_explorer};
@@ -324,11 +324,11 @@ impl SettingsView {
             let knobs = self.knobs.entry(section.slot);
             let knobs = knobs.or_insert_with(|| cx.new(|cx| Knobs::new(section, false, window, cx)));
             let knobs = knobs.clone();
-            return Some(if section.slot == "layout" {
+            return Some(if section.slot == "layout" && kept_picture(window, cx).is_none() {
                 // The whole window in small, over what says where its parts are.
                 col()
                     .gap(space(5.))
-                    .child(self.in_small(cx))
+                    .child(self.in_small(rems(28.).into(), cx))
                     .child(knobs)
                     .into_any_element()
             } else {
@@ -400,9 +400,9 @@ impl SettingsView {
         })
     }
 
-    /// The window as it looks now, in small.
-    fn in_small(&self, cx: &mut App) -> Div {
-        let small = self.themes.clone().update(cx, |themes, cx| themes.small(cx));
+    /// The window as it looks now, in small and so `wide`.
+    pub(super) fn in_small(&self, wide: Length, cx: &mut App) -> Div {
+        let small = self.themes.clone().update(cx, |themes, cx| themes.small(wide, cx));
         row_start().w_full().justify_center().child(small)
     }
 

@@ -69,6 +69,7 @@ pub use backend::{Backend, CoreBackend, Fetch, Fut, IndexInfo};
 pub use pages::Page;
 pub(crate) use widgets::side_names;
 
+use crate::components::miniature::SHAPE;
 use crate::components::style::rows::Knobs;
 use crate::kit::prelude::*;
 use crate::notices::OFFER_FOR;
@@ -692,6 +693,23 @@ impl SettingsView {
     }
 }
 
+/// How high Settings are: as high as the window leaves room for, and 48 rem at the most.
+fn height(window: &Window, cx: &App) -> Pixels {
+    (window.viewport_size().height * 0.88).min(theme::rem_size(cx) * 48.)
+}
+
+/// How wide the picture of the window is that stays over the page *Layout* while that scrolls, so that each change is seen
+/// in it ([#206](https://github.com/shadijhade/glint/issues/206)). None where Settings are too low for both: it is a part of
+/// the page there.
+fn kept_picture(window: &Window, cx: &App) -> Option<Pixels> {
+    /// How low Settings can be for it, in rem.
+    const LOWEST: f32 = 30.;
+    /// How much of their height it has.
+    const HIGH: f32 = 0.3;
+    let height = height(window, cx);
+    (height >= theme::rem_size(cx) * LOWEST).then(|| height * (HIGH / SHAPE))
+}
+
 impl SettingsView {
     /// The sections of the page on screen, each arriving with it, and the order they are in.
     fn page_body(&mut self, window: &mut Window, t: &theme::Tokens, cx: &mut Context<Self>) -> Vec<AnyElement> {
@@ -766,15 +784,15 @@ impl SettingsView {
 impl Render for SettingsView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let t = theme::tokens(cx).clone();
-        let viewport = window.viewport_size();
-        // min(88vh, 48rem).
-        let height = (viewport.height * 0.88).min(theme::rem_size(cx) * 48.);
-        let narrow = viewport.width < theme::rem_size(cx) * 48.;
+        let height = height(window, cx);
+        let narrow = window.viewport_size().width < theme::rem_size(cx) * 48.;
         let query = self.search.read(cx).value().trim().to_string();
         let found = (!query.is_empty()).then(|| pages::find(&query));
 
         self.dim_mark(window, cx);
         widgets::on_page(found.is_none().then(|| self.page.name()));
+        let picture = kept_picture(window, cx).filter(|_| found.is_none() && self.page == Page::Layout);
+        let picture = picture.map(|wide| self.in_small(wide.into(), cx));
         let body = match &found {
             None => self.page_body(window, &t, cx),
             Some(found) => {
@@ -823,7 +841,7 @@ impl Render for SettingsView {
                     .flex_1()
                     .min_w_0()
                     .h_full()
-                    .child(self.page_header(found.map(|found| found.len()), narrow, &t))
+                    .child(self.page_header(found.map(|found| found.len()), narrow, picture, &t))
                     .child(self.page_scroll(body, cx)),
             )
     }

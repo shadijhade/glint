@@ -253,12 +253,14 @@ impl SettingsView {
             .into_any_element()
     }
 
-    /// The top of the page: its name and what it is for, or how the search went. It stays while the page scrolls under it,
-    /// since the dialog's close button is over its end. In a `narrow` window it has the search box.
+    /// The top of the page: its name and what it is for, or how the search went, and a `picture` under that where the page
+    /// has one. It stays while the page scrolls under it, since the dialog's close button is over its end. In a `narrow`
+    /// window it has the search box.
     pub(super) fn page_header(
         &self,
         found: Option<usize>,
         narrow: bool,
+        picture: Option<Div>,
         t: &theme::Tokens,
     ) -> impl IntoElement + use<> {
         let page = self.page;
@@ -271,19 +273,16 @@ impl SettingsView {
             ),
         };
         let scrolled = self.scroll.offset().y < px(-1.);
-        col()
+        let words = col()
             .id("settings-page-header")
             .role(Role::Heading)
             .aria_label(title.clone())
             .aria_description(about.clone())
             .test_support()
-            .flex_none()
             .gap(space(3.))
             .px(space(8.))
             .pt(space(6.))
             .pb(space(4.))
-            .border_b_1()
-            .border_color(if scrolled { t.border } else { transparent_black() })
             .child(
                 col()
                     // Clear of the close button.
@@ -305,7 +304,13 @@ impl SettingsView {
                     )
                     .child(div().text_color(t.muted_foreground).child(about)),
             )
-            .children(narrow.then(|| self.search_box(t)))
+            .children(narrow.then(|| self.search_box(t)));
+        col()
+            .flex_none()
+            .border_b_1()
+            .border_color(if scrolled { t.border } else { transparent_black() })
+            .child(words)
+            .children(picture.map(|picture| picture.px(space(8.)).pb(space(4.))))
     }
 
     /// What the search found: a row for each, which opens its page.
