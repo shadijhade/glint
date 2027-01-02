@@ -130,11 +130,12 @@ impl Programs {
         })
     }
 
-    /// Lets so many parts come of what the first program says that was begun so and waits. Its end is one of them. Whether
-    /// there is such a program.
-    pub(super) fn let_come(&mut self, command: &str, parts: usize) -> bool {
+    /// Lets so many parts come of what the first program says that was begun so, in this `folder` if one is given, and waits.
+    /// Its end is one of them. Whether there is such a program.
+    pub(super) fn let_come(&mut self, command: &str, folder: Option<&str>, parts: usize) -> bool {
         let mut waiting = self.running.values_mut().filter(|runs| runs.let_come == 0);
-        let found = waiting.find(|runs| runs.command() == command);
+        let is_there = |runs: &Runs| folder.is_none() || runs.started.folder.as_deref() == folder;
+        let found = waiting.find(|runs| is_there(runs) && runs.command() == command);
         found.map(|runs| runs.let_come = parts).is_some()
     }
 

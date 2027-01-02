@@ -171,7 +171,7 @@ pub(super) async fn drawn(draws: Draws, params: &Json) -> Done<Option<Answered>>
     let picture = draws((item, u32::try_from(size).unwrap_or(u32::MAX))).await?;
     Ok(picture.map(|picture| {
         let (answer, bytes) = picture.packed();
-        Answered { answer, bytes }
+        Answered::with_bytes(answer, bytes)
     }))
 }
 

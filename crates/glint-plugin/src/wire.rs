@@ -4,6 +4,8 @@
 //! Glint's side of it is `glint_model::plugins::wire`, which a test here holds against this. It isn't used itself: it brings
 //! all of Glint's sentences and the regex engine along, which is more than most programs are.
 
+use super::files::Item;
+use super::listing;
 use serde_json::{Map, Value as Json, json};
 use std::fmt;
 use std::io::{self, BufRead, Read as _, Write};
@@ -32,6 +34,8 @@ pub struct Message {
     pub said: Said,
     /// The bytes that came with it.
     pub bytes: Arc<[u8]>,
+    /// The files in an answer, where they were read at once. The answer has what there is beside them.
+    pub items: Option<Vec<Item>>,
 }
 
 /// What a message says.
@@ -143,7 +147,11 @@ impl Message {
     /// A message with `bytes`.
     #[must_use]
     pub fn with_bytes(said: Said, bytes: Arc<[u8]>) -> Self {
-        Self { said, bytes }
+        Self {
+            said,
+            bytes,
+            items: None,
+        }
     }
 
     /// The next message of `from`, and `None` at its end.
@@ -152,6 +160,15 @@ impl Message {
     ///
     /// When what comes is none, or too much, or stops in the middle of one: nobody can tell then where the next begins.
     pub fn read(from: &mut impl BufRead) -> io::Result<Option<Self>> {
+        Self::read_with(from, |_| false)
+    }
+
+    /// The same, and the files in the answer to a call that `is_list` knows to ask for some are read at once.
+    ///
+    /// # Errors
+    ///
+    /// As [`Self::read`].
+    pub fn read_with(from: &mut impl BufRead, is_list: impl Fn(u64) -> bool) -> io::Result<Option<Self>> {
         let wrong = |why: String| io::Error::new(io::ErrorKind::InvalidData, why);
         let mut line = Vec::new();
         from.by_ref().take(MOST_LINE as u64 + 1).read_until(b'\n', &mut line)?;
@@ -160,6 +177,12 @@ impl Message {
         }
         if line.pop_if(|last| *last == b'\n').is_none() {
             return Err(io::ErrorKind::UnexpectedEof.into());
+        }
+        if let Some(listing::Listed { id, items, more }) = listing::read(&line, is_list) {
+            return Ok(Some(Self {
+                items: Some(items),
+                ..Self::new(Said::Answer { id, answer: Ok(more) })
+            }));
         }
         let Json::Object(mut line) = serde_json::from_slice(&line)? else {
             return Err(wrong("a line that is no message".into()));

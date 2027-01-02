@@ -49,20 +49,21 @@ fn serve(plugin: Plugin) -> io::Result<()> {
         // The program ends when nobody hears it.
         let _ = rings.send(Comes::Ring);
     });
+    let talk = Talk::new(|message: Message| {
+        // Glint has gone when this fails, and the input ends with it.
+        let _ = message.write(&mut io::stdout().lock());
+    });
+    let lists = talk.lists();
     thread::spawn(move || {
         let mut input = BufReader::with_capacity(1 << 16, io::stdin().lock());
         // Whatever is no message ends the conversation, as nobody can tell where the next one begins.
-        while let Ok(Some(message)) = Message::read(&mut input) {
+        while let Ok(Some(message)) = Message::read_with(&mut input, |id| lists.has(id)) {
             if reads.send(Comes::Message(message)).is_err() {
                 return;
             }
         }
         // Glint has hung up. Whatever goes on is for nobody, also where a thread would go on for long.
         std::process::exit(0);
-    });
-    let talk = Talk::new(|message: Message| {
-        // Glint has gone when this fails, and the input ends with it.
-        let _ = message.write(&mut io::stdout().lock());
     });
     let _served = Served::new(&talk, plugin, Times::default(), |fault| eprintln!("{fault}"));
     loop {

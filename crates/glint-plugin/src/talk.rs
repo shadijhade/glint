@@ -3,15 +3,16 @@
 //! work of its own.
 
 use super::fault::{Done, Fault, Stop};
+use super::files::Item;
 use super::run::{self, Later};
 use super::wire::{Failure, MOST_BYTES, MOST_LINE, Message, Said};
 use serde_json::Value as Json;
 use std::cell::{Cell, RefCell};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::future::Future;
 use std::pin::Pin;
 use std::rc::Rc;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex, PoisonError};
 
 /// What came for something that was asked for.
 #[derive(Debug, Clone, PartialEq, Default)]
@@ -20,16 +21,42 @@ pub struct Answered {
     pub answer: Json,
     /// The bytes that came with it.
     pub bytes: Arc<[u8]>,
+    /// The files in the answer, where they were read at once. `answer` has what there is beside them.
+    pub items: Option<Vec<Item>>,
 }
 
 impl Answered {
     /// An answer without bytes.
     #[must_use]
     pub fn of(answer: Json) -> Self {
+        Self::with_bytes(answer, Arc::from([]))
+    }
+
+    /// An answer with `bytes`.
+    #[must_use]
+    pub fn with_bytes(answer: Json, bytes: Arc<[u8]>) -> Self {
         Self {
             answer,
-            bytes: Arc::from([]),
+            bytes,
+            items: None,
         }
+    }
+}
+
+/// The numbers of the calls that ask for files and have no answer yet. Whoever reads the answers from the pipe knows by them
+/// which to read at once.
+#[derive(Debug, Clone, Default)]
+pub struct Lists(Arc<Mutex<HashSet<u64>>>);
+
+impl Lists {
+    fn with<T>(&self, of: impl FnOnce(&mut HashSet<u64>) -> T) -> T {
+        of(&mut self.0.lock().unwrap_or_else(PoisonError::into_inner))
+    }
+
+    /// Whether the call with this number asks for files.
+    #[must_use]
+    pub fn has(&self, id: u64) -> bool {
+        self.with(|ids| ids.contains(&id))
     }
 }
 
@@ -63,6 +90,7 @@ pub struct Talk {
     last: Cell<u64>,
     /// Who waits for the answers to the calls that have none yet, by their numbers.
     waiting: RefCell<HashMap<u64, Later<Result<Answered, Failure>>>>,
+    lists: Lists,
     /// What stops the calls that are being answered, by their numbers.
     answering: RefCell<HashMap<u64, Stop>>,
     hears: RefCell<Option<Rc<dyn Hears>>>,
@@ -77,6 +105,7 @@ struct Waits<'a> {
 impl Drop for Waits<'_> {
     fn drop(&mut self) {
         self.talk.waiting.borrow_mut().remove(&self.id);
+        self.talk.lists.with(|ids| ids.remove(&self.id));
     }
 }
 
@@ -87,9 +116,16 @@ impl Talk {
             write: RefCell::new(Box::new(write)),
             last: Cell::new(0),
             waiting: RefCell::default(),
+            lists: Lists::default(),
             answering: RefCell::default(),
             hears: RefCell::new(None),
         })
+    }
+
+    /// Which calls ask for files, for whoever reads the answers.
+    #[must_use]
+    pub fn lists(&self) -> Lists {
+        self.lists.clone()
     }
 
     /// From now on `hears` does what the other side asks for.
@@ -103,11 +139,34 @@ impl Talk {
     ///
     /// Why it came to nothing there, or [`Fault::Stopped`].
     pub async fn ask(&self, method: &str, params: Json, bytes: Arc<[u8]>, signal: Option<Stop>) -> Done<Answered> {
+        self.asks(method, params, bytes, signal, false).await
+    }
+
+    /// The same for what has many files in its answer. They can be in [`Answered::items`] then.
+    ///
+    /// # Errors
+    ///
+    /// As [`Self::ask`].
+    pub async fn ask_for_files(&self, method: &str, params: Json, signal: Option<Stop>) -> Done<Answered> {
+        self.asks(method, params, Arc::from([]), signal, true).await
+    }
+
+    async fn asks(
+        &self,
+        method: &str,
+        params: Json,
+        bytes: Arc<[u8]>,
+        signal: Option<Stop>,
+        is_list: bool,
+    ) -> Done<Answered> {
         if let Some(signal) = &signal {
             signal.check()?;
         }
         let id = self.last.get() + 1;
         self.last.set(id);
+        if is_list {
+            self.lists.with(|ids| ids.insert(id));
+        }
         let answered = Later::new();
         self.waiting.borrow_mut().insert(id, answered.clone());
         let _waits = Waits { talk: self, id };
@@ -165,12 +224,12 @@ impl Talk {
 
     /// Takes a message that came from the other side.
     pub fn hear(self: &Rc<Self>, message: Message) {
-        let Message { said, bytes } = message;
+        let Message { said, bytes, items } = message;
         match said.read() {
             Said::Answer { id, answer } => {
                 let waits = self.waiting.borrow().get(&id).cloned();
                 if let Some(waits) = waits {
-                    waits.give(answer.map(|answer| Answered { answer, bytes }));
+                    waits.give(answer.map(|answer| Answered { answer, bytes, items }));
                 }
             }
             Said::Call { id, method, params } => self.answer(id, method, params, bytes),
@@ -215,7 +274,7 @@ impl Talk {
             let said = |answer| Said::Answer { id, answer };
             let sent = match answered {
                 Ok(answered) => {
-                    let Answered { answer, bytes } = answered.unwrap_or_default();
+                    let Answered { answer, bytes, .. } = answered.unwrap_or_default();
                     talk.send(Message::with_bytes(said(Ok(answer)), bytes))
                 }
                 Err(_) if stop.is_stopped() => talk.send(Message::new(said(Err(Failure::Cancelled)))),
@@ -334,10 +393,7 @@ mod tests {
                         run::sleep(10.0).await;
                         asking.stop.check()?;
                         let twice = params.as_i64().unwrap_or(0) * 2;
-                        Ok(Some(Answered {
-                            answer: json!(twice),
-                            bytes: asking.bytes,
-                        }))
+                        Ok(Some(Answered::with_bytes(json!(twice), asking.bytes)))
                     }
                     "done" => Ok(None),
                     "breaks" => panic!("it broke"),

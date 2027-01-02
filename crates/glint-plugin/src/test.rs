@@ -440,7 +440,7 @@ impl Glint {
         true
     }
 
-    fn takes(&self, Message { said, bytes }: Message) {
+    fn takes(&self, Message { said, bytes, .. }: Message) {
         match said.read() {
             Said::Call { id, method, params } => self.asked_for(id, &method, params, &bytes),
             Said::Tell { method, params } if method == "show" => self.shows(&params, bytes),

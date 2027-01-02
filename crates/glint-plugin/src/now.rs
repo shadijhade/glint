@@ -195,6 +195,20 @@ pub async fn ask_with(method: &str, params: Json, bytes: Arc<[u8]>) -> Done<Answ
     talk.ask(method, params, bytes, signal()).await
 }
 
+/// [`ask`] for what has many files in its answer. They can be in [`Answered::items`] then, and not in the answer itself.
+///
+/// # Errors
+///
+/// As [`ask`].
+pub async fn ask_for_files(method: &str, params: Json) -> Done<Answered> {
+    let talk = TALK.with(|talk| talk.borrow().clone());
+    match talk {
+        Some(talk) => talk.ask_for_files(method, params, signal()).await,
+        // It says why there is none.
+        None => ask(method, params).await,
+    }
+}
+
 /// Has Glint begin something that takes a while, and that ends with the call it is for.
 ///
 /// # Errors

@@ -302,10 +302,8 @@ pub async fn used(offered: Option<Rc<Offer>>, params: &Json, signal: &Stop) -> D
             "{length} bytes of pictures for an agent: there can be {MOST_PICTURES}"
         )));
     }
-    Ok(Answered {
-        answer: json!({ "text": text, "pictures": places }),
-        bytes: bytes.into(),
-    })
+    let answer = json!({ "text": text, "pictures": places });
+    Ok(Answered::with_bytes(answer, bytes.into()))
 }
 
 /// Which kind of picture these bytes are.

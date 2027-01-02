@@ -458,6 +458,16 @@ impl Stay {
         self.page.show(None)
     }
 
+    /// The same for news that come many at a time while somebody reads the page: it is drawn anew for them only once in so many
+    /// `milliseconds`. Whether it is now.
+    ///
+    /// # Errors
+    ///
+    /// As [`Self::show`].
+    pub fn renew_once_in(&self, milliseconds: f64) -> Done<bool> {
+        self.page.renews_once_in(milliseconds)
+    }
+
     /// Says how far the function is that runs: `done` of `of`, or only a `text` for what is under way.
     ///
     /// # Errors
@@ -552,6 +562,9 @@ struct Page {
     /// When `progress` last let in what Glint has to say, and for how long a function calculates before it does.
     rested: Cell<f64>,
     calculates: f64,
+    /// How long a page stays as it was drawn, and when it was drawn anew for news that come many at a time.
+    stays: f64,
+    renewed: Cell<Option<f64>>,
     /// Has Glint draw the page, and how far the function is that runs.
     draws: Paced,
     tells: Paced,
@@ -581,6 +594,8 @@ impl Page {
                 tools: Turns::default(),
                 rested: Cell::new(run::now()),
                 calculates: times.calculates,
+                stays: times.stays,
+                renewed: Cell::new(None),
                 draws: Paced::new(times.stays, move || {
                     if let Some(page) = draws.upgrade()
                         && let Err(fault) = page.draw()
@@ -610,6 +625,17 @@ impl Page {
         }
         self.draws.asks();
         Ok(())
+    }
+
+    fn renews_once_in(&self, milliseconds: f64) -> Done<bool> {
+        let now = run::now();
+        // A test sees each state of a page.
+        let is_read = self.stays > 0.0 && self.renewed.get().is_some_and(|last| now - last < milliseconds);
+        if !is_read {
+            self.renewed.set(Some(now));
+            self.show(None)?;
+        }
+        Ok(!is_read)
     }
 
     /// A function has ended, and nobody waits for more of it. What it has done is to be seen, also when it failed.

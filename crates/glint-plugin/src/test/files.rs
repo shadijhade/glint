@@ -548,7 +548,9 @@ impl Files {
                 (json!({ "size": whole.len() }), part(&whole))
             }
             "total" => {
-                self.there(path, Way::Read)?;
+                if let Some(why) = &self.there(path, Way::Read)?.1.fails {
+                    return Err(failed(path, why));
+                }
                 let mut found = vec![path.to_owned()];
                 self.below(path, &[], &mut Vec::new(), &mut found);
                 let files = found.iter().filter_map(|path| self.at(path)?.1.bytes.as_ref());

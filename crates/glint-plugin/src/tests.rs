@@ -7,10 +7,10 @@ use crate::page::{Cell, ui};
 use crate::picture::Picture;
 use crate::plan::{Step, plan};
 use crate::programs::{self, program};
-use crate::run::{both, pause};
-use crate::serve::{Found, Mark, Plugin, Stay};
+use crate::run::{both, pause, sleep};
+use crate::serve::{Found, Mark, Plugin, Stay, Times};
 use crate::store::{self, secret};
-use crate::test::{Around, File, Played, Replied, Started, Talks, Window};
+use crate::test::{Around, File, Glint, Played, Replied, Started, Talks, Window};
 use crate::threads::{Says, apart};
 use serde_json::{Value as Json, json};
 use std::cell::RefCell;
@@ -492,6 +492,31 @@ fn what_is_kept_is_there_again_and_secrets_are_kept_by_themselves() {
     assert_eq!(end, Ok((json!({ "b": 1 }), Some("word".into()), None)));
     assert_eq!(window.kept("a"), json!({ "b": 1 }));
     assert!(window.kept("key").is_null());
+}
+
+#[test]
+fn news_that_come_many_at_a_time_draw_a_page_only_once_in_a_while() {
+    // In a test that sees each state of a page, all of them do.
+    for (is_quick, gold) in [(false, [true, false, false, true, false, false]), (true, [true; 6])] {
+        let drawn = Rc::new(RefCell::new(Vec::new()));
+        let noted = Rc::clone(&drawn);
+        let plugin = Plugin::default().place("news", move |stay| {
+            let noted = Rc::clone(&noted);
+            async move {
+                stay.show(Rc::new(|| ui::page("News", Vec::new())))?;
+                for _ in 0..6 {
+                    noted.borrow_mut().push(stay.renew_once_in(500.0)?);
+                    sleep(200.0).await;
+                }
+                Ok(None)
+            }
+        });
+        let times = if is_quick { Times::at_once() } else { Times::default() };
+        let glint = Glint::start_with(plugin, times, json!({}));
+        glint.begin("place", json!({ "name": "news" }));
+        glint.pass(1_200.0);
+        assert_eq!(*drawn.borrow(), gold);
+    }
 }
 
 #[test]
