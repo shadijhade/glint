@@ -88,12 +88,12 @@ pub enum ToolError {
     /// The tool's output pipe wasn't there. Holds the tool's name.
     #[error("{}", said(english!("{name} has no output"), &[("name", .0.as_str())]))]
     NoOutput(String),
-    /// The tool ended with a failure, and the last lines it printed say why.
+    /// The tool ended with a failure, and what it printed says why.
     #[error("{}", said(english!("{name} stopped: {words}"), &[("name", .name.as_str()), ("words", .words.as_str())]))]
     Said {
         /// The tool's name.
         name: String,
-        /// The last lines it printed, as it printed them.
+        /// One or two of the lines it printed, as it printed them.
         words: String,
     },
     /// The tool ended with a failure code and printed nothing more to say why.
@@ -564,8 +564,8 @@ fn place_results<E: Display>(jobs: &[Job], results: Vec<Made<E>>, output: &Outpu
 }
 
 /// Runs `command` without a console window, in a job that ends it with Glint, until it ends or `stop`
-/// is set ([`ToolError::Cancelled`]). Each line of its standard output goes to `on_line`. A tool that fails says so
-/// with the last two lines it wrote, counting its standard output after its error output.
+/// is set ([`ToolError::Cancelled`]). Each line of its standard output goes to `on_line`. Why a tool failed is said in its
+/// own words (`why_it_failed`).
 ///
 /// # Errors
 ///
@@ -641,15 +641,8 @@ pub fn run_tool(
     }
     let stderr = errors.join().unwrap_or_default();
     if !status.success() {
-        let last: Vec<&str> = stderr
-            .lines()
-            .chain(out.lines())
-            .map(str::trim)
-            .filter(|l| !l.is_empty())
-            .collect();
-        let (_, tail) = last.split_at(last.len().saturating_sub(2));
-        let tail = join(tail, Separator::Dot);
-        return Err(if tail.is_empty() {
+        let words = why_it_failed(&stderr, &out);
+        return Err(if words.is_empty() {
             ToolError::Exit {
                 name: name.to_string(),
                 code: status.code().unwrap_or(-1),
@@ -657,11 +650,24 @@ pub fn run_tool(
         } else {
             ToolError::Said {
                 name: name.to_string(),
-                words: tail,
+                words,
             }
         });
     }
     Ok(())
+}
+
+/// What a tool that failed says of it. Of its error output that is the first line, which says what went wrong, and the last
+/// one, which says how it ended: FFmpeg writes up to ten lines about one fault, and those between only say what followed
+/// from it. A tool without a word there has said it in the last two lines of its standard output.
+fn why_it_failed(errors: &str, output: &str) -> String {
+    let lines = |text| -> Vec<&str> { str::lines(text).map(str::trim).filter(|l| !l.is_empty()).collect() };
+    let (errors, output) = (lines(errors), lines(output));
+    match errors.as_slice() {
+        [first, .., last] => join(&[*first, *last], Separator::Dot),
+        [only] => (*only).to_string(),
+        [] => join(&output[output.len().saturating_sub(2)..], Separator::Dot),
+    }
 }
 
 /// Hides a work folder, which only lasts as long as its action, or a folder's sidecar before it takes its name.
@@ -941,18 +947,18 @@ mod tests {
             .err()
             .unwrap();
         assert!(
-            matches!(&err, ToolError::Said { name, words } if name == "cmd" && words == "oops · first"),
+            matches!(&err, ToolError::Said { name, words } if name == "cmd" && words == "oops"),
             "{err}"
         );
         assert_eq!(lines, ["first "]);
-        // The tool's last two lines are set apart by the catalog's separator, which the pseudo-language brackets.
+        // The tool's two lines are set apart by the catalog's separator, which the pseudo-language brackets.
         let said = glint_model::i18n::speaking(glint_model::i18n::Language::Pseudo, || {
             let mut command = Command::new("cmd");
-            command.args(["/c", "echo first & echo oops 1>&2 & exit 3"]);
+            command.args(["/c", "echo first & echo second & exit 3"]);
             run_tool(command, "cmd", &stop, |_| {}).err().unwrap()
         });
         assert!(
-            matches!(&said, ToolError::Said { words, .. } if words == "[oops · first ·]"),
+            matches!(&said, ToolError::Said { words, .. } if words == "[first · second ·]"),
             "{said:?}"
         );
 
@@ -966,6 +972,30 @@ mod tests {
         let missing = run("glint-no-such-program", &[], false);
         assert!(missing.to_string().starts_with("Couldn't start it: "), "{missing}");
         assert!(matches!(run("cmd", &["/c", "exit"], true), ToolError::Cancelled));
+    }
+
+    /// As FFmpeg 9.1 says it when NVIDIA's encoder is given 10 bits, with the progress it was asked to write.
+    #[test]
+    fn the_reason_ffmpeg_gives_is_said_and_not_what_followed_from_it() {
+        let errors = "\
+[h264_nvenc @ 0000016719e6e040] No capable devices found
+[vost#0:0/h264_nvenc @ 0000016719e79f00] [enc:h264_nvenc @ 0000016719dfa5c0] Error while opening encoder - maybe \
+incorrect parameters such as bit_rate, rate, width or height.
+[vf#0:0 @ 0000016719e6e400] Error sending frames to consumers: Generic error in an external library
+[vf#0:0 @ 0000016719e6e400] Task finished with error: Generic error in an external library
+[vost#0:0/h264_nvenc @ 0000016719e79f00] Terminating thread with error: Invalid argument
+[out#0/mp4 @ 0000016719e13040] Nothing was written into output file, because at least one of its streams received no \
+packets.
+";
+        let progress = "out_time_us=N/A\ndup_frames=0\ndrop_frames=0\nspeed=0.401x\nprogress=end\n";
+        assert_eq!(
+            why_it_failed(errors, progress),
+            "[h264_nvenc @ 0000016719e6e040] No capable devices found · [out#0/mp4 @ 0000016719e13040] Nothing was \
+             written into output file, because at least one of its streams received no packets."
+        );
+        assert_eq!(why_it_failed("Conversion failed!\r\n", progress), "Conversion failed!");
+        assert_eq!(why_it_failed(" \n", "one\ntwo\nthree\n"), "two · three");
+        assert_eq!(why_it_failed("", ""), "");
     }
 
     /// Why an action couldn't start, why a job made nothing and why its tool failed are said in the interface's

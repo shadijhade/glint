@@ -240,7 +240,6 @@ fn h264_encoder() -> Result<String, Error> {
 /// Whether a hardware encoder takes a few frames here (FFmpeg lists them whether the PC has the hardware or not).
 fn test_encoder(name: &str) -> bool {
     let Ok(mut test) = ffmpeg() else { return false };
-    let pixels = if name.ends_with("_qsv") { "nv12" } else { "yuv420p" };
     test.args([
         "-hide_banner",
         "-loglevel",
@@ -250,7 +249,7 @@ fn test_encoder(name: &str) -> bool {
         "-i",
         "color=c=black:s=320x240:r=30:d=0.3",
         "-pix_fmt",
-        pixels,
+        pixels_for(name),
         "-c:v",
         name,
         "-frames:v",
@@ -300,17 +299,25 @@ fn run(command: Command, seconds: f64, stop: &AtomicBool, part: &(dyn Fn(f32) + 
     })
 }
 
+/// The pixels that the H.264 encoder `encoder` is given, whatever the video has: 8 bits for each color. Left to itself FFmpeg
+/// hands on the 10 bits of an iPhone's HDR video, which the encoders of NVIDIA and AMD refuse. Windows has no decoder for such
+/// H.264 either.
+fn pixels_for(encoder: &str) -> &'static str {
+    if encoder.ends_with("_qsv") { "nv12" } else { "yuv420p" }
+}
+
 /// The arguments of the H.264 encoder `encoder`, for a copy that is quick to make and looks as it should.
 fn h264_args(encoder: &str) -> Vec<OsString> {
     let mut args: Vec<OsString> = vec!["-c:v".into(), encoder.into()];
     let rest: &[&str] = match encoder.rsplit('_').next().unwrap_or(encoder) {
-        "libx264" => &["-crf", "23", "-preset", "veryfast", "-pix_fmt", "yuv420p"],
+        "libx264" => &["-crf", "23", "-preset", "veryfast"],
         "nvenc" => &["-rc", "vbr", "-cq", "27", "-b:v", "0", "-preset", "p5"],
-        "qsv" => &["-global_quality", "27", "-pix_fmt", "nv12"],
+        "qsv" => &["-global_quality", "27"],
         "amf" => &["-rc", "cqp", "-qp_i", "26", "-qp_p", "26"],
         _ => &[],
     };
     args.extend(rest.iter().map(OsString::from));
+    args.extend(["-pix_fmt", pixels_for(encoder)].map(OsString::from));
     args
 }
 
@@ -642,6 +649,40 @@ mod tests {
     }
 
     #[test]
+    #[ignore = "needs FFmpeg on the PATH to make a test video"]
+    fn a_video_of_10_bits_gets_a_copy_that_windows_decodes() {
+        let scratch = crate::testing::Scratch::new("media-tools-10-bits");
+        // As an iPhone films in HDR.
+        let video = scratch.path().join(format!("phone {}.mov", std::process::id()));
+        let made = Command::new("ffmpeg")
+            .args([
+                "-y",
+                "-v",
+                "error",
+                "-f",
+                "lavfi",
+                "-i",
+                "testsrc2=duration=1:size=320x180:rate=30",
+            ])
+            .args(["-pix_fmt", "yuv420p10le", "-c:v", "libx265", "-tag:v", "hvc1"])
+            .arg(&video)
+            .status();
+        assert!(made.is_ok_and(|status| status.success()), "FFmpeg made the test video");
+        let copy = playable(&video, &AtomicBool::new(false), &|_| {}).map(PathBuf::from);
+        let seen = copy
+            .as_ref()
+            .ok()
+            .map(|copy| crate::scrub::moment(copy, Some(0.5), || true));
+        // The copy lives in the folder every Glint shares, so it goes before anything is asserted.
+        if let Ok(copy) = &copy {
+            let _ = fs::remove_file(copy);
+        }
+        copy.expect("a copy");
+        let seen = seen.expect("a copy").expect("Windows decodes it").pixels;
+        assert_eq!((seen.width, seen.height), (320, 180));
+    }
+
+    #[test]
     fn reads_what_ffprobe_says() {
         let json = r#"{"streams":[{"codec_type":"video","codec_name":"hevc","width":3840,"height":2160,"avg_frame_rate":"30000/1001"},{"codec_type":"audio","codec_name":"aac","channels":2},{"codec_type":"video","codec_name":"mjpeg","disposition":{"attached_pic":1}}],"format":{"duration":"62.5","format_name":"mov,mp4,m4a,3gp,3g2,mj2","bit_rate":"8000000"}}"#;
         let p = read_probe(json, "mp4");
@@ -673,9 +714,15 @@ mod tests {
             line("libx264"),
             "-c:v libx264 -crf 23 -preset veryfast -pix_fmt yuv420p"
         );
-        assert_eq!(line("h264_nvenc"), "-c:v h264_nvenc -rc vbr -cq 27 -b:v 0 -preset p5");
+        assert_eq!(
+            line("h264_nvenc"),
+            "-c:v h264_nvenc -rc vbr -cq 27 -b:v 0 -preset p5 -pix_fmt yuv420p"
+        );
         assert_eq!(line("h264_qsv"), "-c:v h264_qsv -global_quality 27 -pix_fmt nv12");
-        assert_eq!(line("h264_amf"), "-c:v h264_amf -rc cqp -qp_i 26 -qp_p 26");
+        assert_eq!(
+            line("h264_amf"),
+            "-c:v h264_amf -rc cqp -qp_i 26 -qp_p 26 -pix_fmt yuv420p"
+        );
     }
 
     #[test]
