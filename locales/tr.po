@@ -19276,14 +19276,10 @@ msgstr ""
 msgid "Hide the buttons in the status bar"
 msgstr "Durum çubuğundaki düğmeleri gizle"
 
-#. X-Ray, Rename, Zip and Copy paths are the words on those buttons.
+#. X-Ray is the word on that button.
 #: crates/glint-views/src/components/settings/appearance.rs
-msgid ""
-"X-Ray for one selected file, and Rename, Zip and Copy paths for several. The "
-"right-click menu has them too"
-msgstr ""
-"Seçili tek dosya için “Röntgen”, birden çok dosya için “Yeniden adlandır”, "
-"“ZIP oluştur” ve “Yolları kopyala”. Bunlar sağ tıklama menüsünde de var"
+msgid "X-Ray for one selected file. The right-click menu has it too"
+msgstr "Seçili tek dosya için “Röntgen”. Sağ tıklama menüsünde de var"
 
 #: crates/glint-views/src/components/settings/appearance.rs
 msgid "More room for the files"
@@ -30892,6 +30888,14 @@ msgstr "İzin ver…"
 msgid "The plugin “{name}” needs {engine}, which runs its code."
 msgstr ""
 "“{name}” eklentisi, kodunu çalıştıran {engine} programına ihtiyaç duyuyor."
+
+#~ msgid ""
+#~ "X-Ray for one selected file, and Rename, Zip and Copy paths for several. "
+#~ "The right-click menu has them too"
+#~ msgstr ""
+#~ "Seçili tek dosya için “Röntgen”, birden çok dosya için “Yeniden "
+#~ "adlandır”, “ZIP oluştur” ve “Yolları kopyala”. Bunlar sağ tıklama "
+#~ "menüsünde de var"
 
 #~ msgid "The dark"
 #~ msgstr "Koyu mod"

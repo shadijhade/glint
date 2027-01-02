@@ -19213,14 +19213,10 @@ msgstr ""
 msgid "Hide the buttons in the status bar"
 msgstr "Ẩn các nút trên thanh trạng thái"
 
-#. X-Ray, Rename, Zip and Copy paths are the words on those buttons.
+#. X-Ray is the word on that button.
 #: crates/glint-views/src/components/settings/appearance.rs
-msgid ""
-"X-Ray for one selected file, and Rename, Zip and Copy paths for several. The "
-"right-click menu has them too"
-msgstr ""
-"“Soi” cho một tệp đã chọn; “Đổi tên”, “Nén zip” và “Sao chép các đường dẫn” "
-"cho nhiều tệp. Menu chuột phải cũng có các lệnh này"
+msgid "X-Ray for one selected file. The right-click menu has it too"
+msgstr "“Soi” cho một tệp đã chọn. Menu chuột phải cũng có lệnh này"
 
 #: crates/glint-views/src/components/settings/appearance.rs
 msgid "More room for the files"
@@ -30768,6 +30764,13 @@ msgstr "Cho phép…"
 #: crates/glint-views/src/plugins/showing.rs
 msgid "The plugin “{name}” needs {engine}, which runs its code."
 msgstr "Plugin “{name}” cần {engine} để chạy mã của nó."
+
+#~ msgid ""
+#~ "X-Ray for one selected file, and Rename, Zip and Copy paths for several. "
+#~ "The right-click menu has them too"
+#~ msgstr ""
+#~ "“Soi” cho một tệp đã chọn; “Đổi tên”, “Nén zip” và “Sao chép các đường "
+#~ "dẫn” cho nhiều tệp. Menu chuột phải cũng có các lệnh này"
 
 #~ msgid ""
 #~ "Drag them in the window. The dots size them and turn them, and the arrow "

@@ -19341,14 +19341,10 @@ msgstr ""
 msgid "Hide the buttons in the status bar"
 msgstr "הסתר את הלחצנים בשורת המצב"
 
-#. X-Ray, Rename, Zip and Copy paths are the words on those buttons.
+#. X-Ray is the word on that button.
 #: crates/glint-views/src/components/settings/appearance.rs
-msgid ""
-"X-Ray for one selected file, and Rename, Zip and Copy paths for several. The "
-"right-click menu has them too"
-msgstr ""
-"שיקוף (X-Ray) לקובץ נבחר אחד, וכן שינוי שם, דחיסה ל-zip והעתקת נתיבים לכמה "
-"קבצים. כל אלה נמצאים גם בתפריט הלחיצה הימנית"
+msgid "X-Ray for one selected file. The right-click menu has it too"
+msgstr "שיקוף (X-Ray) לקובץ נבחר אחד. הוא נמצא גם בתפריט הלחיצה הימנית"
 
 #: crates/glint-views/src/components/settings/appearance.rs
 msgid "More room for the files"
@@ -31450,6 +31446,13 @@ msgstr "אפשר…"
 #: crates/glint-views/src/plugins/showing.rs
 msgid "The plugin “{name}” needs {engine}, which runs its code."
 msgstr "התוסף \"{name}\" צריך את {engine}, שמריץ את הקוד שלו."
+
+#~ msgid ""
+#~ "X-Ray for one selected file, and Rename, Zip and Copy paths for several. "
+#~ "The right-click menu has them too"
+#~ msgstr ""
+#~ "שיקוף (X-Ray) לקובץ נבחר אחד, וכן שינוי שם, דחיסה ל-zip והעתקת נתיבים "
+#~ "לכמה קבצים. כל אלה נמצאים גם בתפריט הלחיצה הימנית"
 
 #~ msgid "The dark"
 #~ msgstr "מצב כהה"

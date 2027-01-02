@@ -158,10 +158,8 @@ impl SettingsView {
             Self::flag(
                 "hide-status-buttons",
                 t!("Hide the buttons in the status bar"),
-                // For translators: X-Ray, Rename, Zip and Copy paths are the words on those buttons.
-                Some(t!(
-                    "X-Ray for one selected file, and Rename, Zip and Copy paths for several. The right-click menu has them too"
-                )),
+                // For translators: X-Ray is the word on that button.
+                Some(t!("X-Ray for one selected file. The right-click menu has it too")),
                 s.status.hide_buttons,
                 |s, v| s.status.hide_buttons = v,
                 t,

@@ -660,7 +660,7 @@ pub const SEARCH: &[Entry] = &[
     entry(
         Page::Layout,
         glint_model::english!("Hide the buttons in the status bar"),
-        "bottom selection x-ray xray rename zip compress copy paths remove off space room",
+        "bottom selection x-ray xray remove off space room",
     ),
     entry(
         Page::Layout,

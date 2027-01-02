@@ -18736,11 +18736,9 @@ msgstr ""
 msgid "Hide the buttons in the status bar"
 msgstr ""
 
-#. X-Ray, Rename, Zip and Copy paths are the words on those buttons.
+#. X-Ray is the word on that button.
 #: crates/glint-views/src/components/settings/appearance.rs
-msgid ""
-"X-Ray for one selected file, and Rename, Zip and Copy paths for several. The "
-"right-click menu has them too"
+msgid "X-Ray for one selected file. The right-click menu has it too"
 msgstr ""
 
 #: crates/glint-views/src/components/settings/appearance.rs

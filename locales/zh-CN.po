@@ -18757,12 +18757,10 @@ msgstr "状态栏末尾显示的文件夹、缩略图和搜索用时。单击该
 msgid "Hide the buttons in the status bar"
 msgstr "隐藏状态栏中的按钮"
 
-#. X-Ray, Rename, Zip and Copy paths are the words on those buttons.
+#. X-Ray is the word on that button.
 #: crates/glint-views/src/components/settings/appearance.rs
-msgid ""
-"X-Ray for one selected file, and Rename, Zip and Copy paths for several. The "
-"right-click menu has them too"
-msgstr "选中一个文件时的“X-Ray”，以及选中多个文件时的“重命名”“压缩”和“复制路径”。右键菜单中也有这些命令"
+msgid "X-Ray for one selected file. The right-click menu has it too"
+msgstr "选中一个文件时的“X-Ray”。右键菜单中也有这个命令"
 
 #: crates/glint-views/src/components/settings/appearance.rs
 msgid "More room for the files"
@@ -29863,6 +29861,11 @@ msgstr "允许…"
 #: crates/glint-views/src/plugins/showing.rs
 msgid "The plugin “{name}” needs {engine}, which runs its code."
 msgstr "插件“{name}”需要 {engine} 来运行代码。"
+
+#~ msgid ""
+#~ "X-Ray for one selected file, and Rename, Zip and Copy paths for several. "
+#~ "The right-click menu has them too"
+#~ msgstr "选中一个文件时的“X-Ray”，以及选中多个文件时的“重命名”“压缩”和“复制路径”。右键菜单中也有这些命令"
 
 #~ msgid "The dark"
 #~ msgstr "深色"

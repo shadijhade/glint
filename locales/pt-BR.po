@@ -19305,14 +19305,12 @@ msgstr ""
 msgid "Hide the buttons in the status bar"
 msgstr "Ocultar os botões da barra de status"
 
-#. X-Ray, Rename, Zip and Copy paths are the words on those buttons.
+#. X-Ray is the word on that button.
 #: crates/glint-views/src/components/settings/appearance.rs
-msgid ""
-"X-Ray for one selected file, and Rename, Zip and Copy paths for several. The "
-"right-click menu has them too"
+msgid "X-Ray for one selected file. The right-click menu has it too"
 msgstr ""
-"“Raio X” para um arquivo selecionado, e “Renomear”, “Criar ZIP” e “Copiar "
-"caminhos” para vários. Eles também estão no menu do botão direito"
+"“Raio X” para um arquivo selecionado. Ele também está no menu do botão "
+"direito"
 
 #: crates/glint-views/src/components/settings/appearance.rs
 msgid "More room for the files"
@@ -30915,6 +30913,13 @@ msgstr "Permitir…"
 #: crates/glint-views/src/plugins/showing.rs
 msgid "The plugin “{name}” needs {engine}, which runs its code."
 msgstr "O plugin “{name}” precisa do {engine} para executar o código."
+
+#~ msgid ""
+#~ "X-Ray for one selected file, and Rename, Zip and Copy paths for several. "
+#~ "The right-click menu has them too"
+#~ msgstr ""
+#~ "“Raio X” para um arquivo selecionado, e “Renomear”, “Criar ZIP” e “Copiar "
+#~ "caminhos” para vários. Eles também estão no menu do botão direito"
 
 #~ msgid "The dark"
 #~ msgstr "Escuro"
