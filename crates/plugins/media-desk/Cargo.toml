@@ -1,0 +1,25 @@
+[package]
+name = "glint-media-desk"
+description = "Media Desk: a plugin of Glint's own makers whose code is this program, which has ffmpeg cut, shrink, convert and join videos and sound"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+# The program that the plugin's `plugin.json` names as its code (`"native"`).
+[[bin]]
+name = "glint-media-desk"
+path = "src/main.rs"
+
+[dependencies]
+glint-plugin = { path = "../../glint-plugin" }
+# The names of languages, which Windows has in each of them.
+glint-win = { path = "../../glint-win" }
+serde_json.workspace = true
+
+[dev-dependencies]
+glint-plugin = { path = "../../glint-plugin", features = ["test-support"] }

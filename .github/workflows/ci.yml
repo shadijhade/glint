@@ -93,7 +93,7 @@ jobs:
         run: cargo rustc -p glint-index --lib --profile check --locked -- --cfg fuzzing -D warnings
 
       - name: Tests (glint-model, glint-query, glint-num, glint-win, glint-core, glint-index, glint-plugin and the plugins)
-        run: cargo test -p glint-model -p glint-query -p glint-num -p glint-win -p glint-core -p glint-index -p glint-plugin -p glint-studio -p glint-data-peek -p glint-font-desk -p glint-git -p glint-models --locked --no-fail-fast
+        run: cargo test -p glint-model -p glint-query -p glint-num -p glint-win -p glint-core -p glint-index -p glint-plugin -p glint-studio -p glint-data-peek -p glint-font-desk -p glint-git -p glint-media-desk -p glint-models --locked --no-fail-fast
 
       # Glint gets the same version for its plugins: ENGINE in crates/glint-core/src/tools.rs.
       - name: Setup Deno

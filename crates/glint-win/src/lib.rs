@@ -29,6 +29,7 @@ pub mod icon;
 pub mod input;
 pub mod job_objects;
 pub mod jump_list;
+pub mod languages;
 pub mod locale;
 pub mod media;
 pub mod memory;

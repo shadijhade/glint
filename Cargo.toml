@@ -1,7 +1,7 @@
 # Glint: a file explorer for Windows, in Rust on GPUI.
 [workspace]
 resolver = "3"
-members = ["crates/glint-model", "crates/glint-query", "crates/glint-num", "crates/glint-win", "crates/glint-core", "crates/glint-kit", "crates/glint-explorer", "crates/glint-views", "crates/glint-ui", "crates/glint", "crates/glint-index", "crates/glint-plugin", "crates/glint-studio", "crates/plugins/data-peek", "crates/plugins/font-desk", "crates/plugins/git", "crates/plugins/models"]
+members = ["crates/glint-model", "crates/glint-query", "crates/glint-num", "crates/glint-win", "crates/glint-core", "crates/glint-kit", "crates/glint-explorer", "crates/glint-views", "crates/glint-ui", "crates/glint", "crates/glint-index", "crates/glint-plugin", "crates/glint-studio", "crates/plugins/data-peek", "crates/plugins/font-desk", "crates/plugins/git", "crates/plugins/media-desk", "crates/plugins/models"]
 exclude = ["vendor", "crates/glint-index/fuzz"]
 
 [workspace.package]
@@ -128,6 +128,9 @@ opt-level = "s"
 codegen-units = 1
 opt-level = "s"
 [profile.release.package.glint-git]
+codegen-units = 1
+opt-level = "s"
+[profile.release.package.glint-media-desk]
 codegen-units = 1
 opt-level = "s"
 # A model can have millions of triangles, and it is drawn for each step that somebody turns it: this one is built for speed.
