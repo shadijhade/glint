@@ -245,8 +245,19 @@ pub async fn tidy<T: 'static>(work: impl Future<Output = T> + 'static) -> T {
 /// Does `work` by itself, still for the call that the code which runs is for. Nobody waits for it, so what goes wrong in
 /// it is only in the log.
 pub fn goes_on(work: impl Future<Output = Done> + 'static) {
+    run::spawn(noted(work));
+}
+
+/// The same, and `work` has gone on already as far as it can by itself when this returns: what it changes at its beginning is
+/// on the page that whoever pressed something sees next.
+pub fn goes_on_at_once(work: impl Future<Output = Done> + 'static) {
+    run::spawn_at_once(noted(work));
+}
+
+/// Does `work` for the call that the code which runs is for, and notes what goes wrong in it.
+fn noted(work: impl Future<Output = Done> + 'static) -> Within<()> {
     let call = call().map(|call| (*call).clone()).unwrap_or_default();
-    run::spawn(within(call, async move {
+    within(call, async move {
         let fault = match run::caught(work).await {
             Ok(Ok(())) => return,
             Ok(Err(fault)) => fault,
@@ -256,7 +267,7 @@ pub fn goes_on(work: impl Future<Output = Done> + 'static) {
         if let Some(logs) = logs.filter(|_| fault != Fault::Stopped) {
             logs(&fault);
         }
-    }));
+    })
 }
 
 #[cfg(test)]

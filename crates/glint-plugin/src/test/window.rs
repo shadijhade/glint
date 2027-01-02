@@ -175,6 +175,15 @@ impl<L: Looks> Window<L> {
         self.opens("place", name, &[])
     }
 
+    /// Lets so many `parts` come of what the program says that was begun with this `command`, when [all of them are
+    /// held](super::Programs::are_held). Its end is the last part. Whether such a program waits: nobody may want it any more.
+    pub fn lets(&self, command: &str, parts: usize) -> bool {
+        let is_there = self.around.programs.borrow_mut().let_come(command, parts);
+        self.glint.reads_again(None);
+        self.glint.settle();
+        is_there
+    }
+
     /// The page of the command that is called `name`, on what is at `paths`.
     pub fn run(&self, name: &str, paths: &[&str]) -> Page<L> {
         let page = self.begin(name, paths);

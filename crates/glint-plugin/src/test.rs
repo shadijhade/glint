@@ -497,17 +497,21 @@ impl Glint {
         self.says(id, method, params, answer);
         // A program that hears something can have an answer for who waits for one, and one that is stopped never has.
         if matches!(method, "run.write" | "run.end" | "run.stop") {
-            let waits = |(_, method, _): &(u64, String, Json)| method == "run.read";
-            let waiting: Vec<_> = self.open.borrow_mut().extract_if(.., |open| waits(open)).collect();
-            for (id, read, params) in waiting {
-                let is_stopped = method == "run.stop" && params["run"] == run;
-                let answer = if is_stopped {
-                    Some(Err(Failure::Cancelled))
-                } else {
-                    (self.answers.borrow_mut())(&read, &params, &[])
-                };
-                self.says(id, &read, params, answer);
-            }
+            self.reads_again((method == "run.stop").then_some(&run));
+        }
+    }
+
+    /// Has each program that the plugin waits for say something, if it can now. The one with the number `stopped` never can.
+    fn reads_again(&self, stopped: Option<&Json>) {
+        let waits = |(_, method, _): &(u64, String, Json)| method == "run.read";
+        let waiting: Vec<_> = self.open.borrow_mut().extract_if(.., |open| waits(open)).collect();
+        for (id, read, params) in waiting {
+            let answer = if Some(&params["run"]) == stopped {
+                Some(Err(Failure::Cancelled))
+            } else {
+                (self.answers.borrow_mut())(&read, &params, &[])
+            };
+            self.says(id, &read, params, answer);
         }
     }
 

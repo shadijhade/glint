@@ -5,7 +5,10 @@ use crate::icu::{self, Found, Older};
 use std::ffi::{CString, c_char, c_void};
 use std::ptr::NonNull;
 use std::sync::LazyLock;
-use windows::Win32::Globalization::{UCOL_NORMALIZATION_MODE, UCOL_NUMERIC_COLLATION, UCOL_ON};
+use windows::Win32::Globalization::{
+    UCOL_NORMALIZATION_MODE, UCOL_NUMERIC_COLLATION, UCOL_ON, UCOL_PRIMARY, UCOL_STRENGTH, UColAttribute,
+    UColAttributeValue,
+};
 use windows::core::{PCSTR, s};
 
 type Open = unsafe extern "C" fn(*const c_char, *mut i32) -> *mut c_void;
@@ -75,12 +78,23 @@ impl Collator {
             functions,
         };
         for what in [UCOL_NUMERIC_COLLATION, UCOL_NORMALIZATION_MODE] {
-            // SAFETY: the collator is open, and nobody else has it. The call writes a number to a live local. After a fault it
-            // does nothing, and leaves that there.
-            unsafe { (functions.set)(this.collator.as_ptr(), what.0, UCOL_ON.0, &raw mut status) };
+            this.set(what, UCOL_ON, &mut status);
         }
         // Above 0 is a fault, and below it a warning: that there is nothing special about the language, say.
         (status <= 0).then_some(this)
+    }
+
+    /// The same by the letters alone: "a", "A" and "ä" have the same key, where they are one letter in the language.
+    #[must_use]
+    pub fn by_letters(self) -> Self {
+        self.set(UCOL_STRENGTH, UCOL_PRIMARY, &mut 0);
+        self
+    }
+
+    /// Sets one thing of it. After a fault that `status` tells of this does nothing, and leaves that there.
+    fn set(&self, what: UColAttribute, value: UColAttributeValue, status: &mut i32) {
+        // SAFETY: the collator is open, and only this thread has it. The call writes a number to a live local.
+        unsafe { (self.functions.set)(self.collator.as_ptr(), what.0, value.0, status) };
     }
 
     /// What a name goes by. Names are in the order of their keys, and two with the same key have no order.
@@ -147,6 +161,17 @@ mod tests {
         assert_eq!(in_order("zh-CN", &["中", "b", "阿"]), ["阿", "中", "b"]);
         // One that nobody speaks has that of all others.
         assert_eq!(in_order("qq-XX", &["b", "a"]), ["a", "b"]);
+    }
+
+    #[test]
+    fn by_letters_alone_marks_and_capitals_make_no_difference() {
+        let key = |language: &str, name: &str| Collator::numeric(language).unwrap().by_letters().key(name);
+        for (one, other) in [("resume", "Résumé"), ("a2", "A2"), ("ß", "ss")] {
+            assert_eq!(key("en", one), key("en", other), "{one}");
+        }
+        assert!(key("en", "a2") < key("en", "B1") && key("en", "a2") < key("en", "a10"));
+        // In Swedish that is a letter of its own, behind z.
+        assert!(key("sv", "ä") > key("sv", "z"));
     }
 
     #[test]

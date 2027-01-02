@@ -71,6 +71,19 @@ struct Runs {
     is_whole: bool,
     says: Option<(VecDeque<Vec<u8>>, Played)>,
     live: Option<Live>,
+    /// How many parts of what it says may come, when all of them are held.
+    let_come: usize,
+}
+
+impl Runs {
+    /// How it was begun, as somebody would type it: `winget list`.
+    fn command(&self) -> String {
+        let args = self.started.args.iter().map(String::as_str);
+        std::iter::once(self.program.as_str())
+            .chain(args)
+            .collect::<Vec<_>>()
+            .join(" ")
+    }
 }
 
 /// What answers in the place of a program, and what it has said and nobody has read yet.
@@ -87,6 +100,8 @@ pub struct Programs {
     last: u64,
     /// How each of them was started, in order, by its name.
     pub started: Vec<(String, Started)>,
+    /// Whether what they say waits until the test [lets it come](super::Window::lets).
+    pub are_held: bool,
 }
 
 impl Programs {
@@ -109,10 +124,18 @@ impl Programs {
     /// Whether there is nothing to read from the program that is asked for it, so that the plugin waits.
     pub(super) fn is_silent(&self, params: &Json) -> bool {
         let runs = params["run"].as_u64().and_then(|run| self.running.get(&run));
-        runs.is_some_and(|runs| {
-            let live = runs.live.as_ref();
-            live.is_some_and(|live| live.said.is_empty() && !runs.is_whole && live.answers.ended().is_none())
+        runs.is_some_and(|runs| match &runs.live {
+            Some(live) => live.said.is_empty() && !runs.is_whole && live.answers.ended().is_none(),
+            None => self.are_held && runs.let_come == 0,
         })
+    }
+
+    /// Lets so many parts come of what the first program says that was begun so and waits. Its end is one of them. Whether
+    /// there is such a program.
+    pub(super) fn let_come(&mut self, command: &str, parts: usize) -> bool {
+        let mut waiting = self.running.values_mut().filter(|runs| runs.let_come == 0);
+        let found = waiting.find(|runs| runs.command() == command);
+        found.map(|runs| runs.let_come = parts).is_some()
     }
 
     /// What the plugin asks for with `run.<what>`.
@@ -157,6 +180,7 @@ impl Programs {
                     is_whole: params["input"] != true,
                     says: None,
                     live,
+                    let_come: 0,
                 };
                 self.running.insert(self.last, runs);
                 plainly(json!(self.last))
@@ -202,6 +226,7 @@ impl Programs {
             let (errors, code) = live.answers.ended().unwrap_or_default();
             return (json!({ "out": 0, "code": code }), errors);
         }
+        runs.let_come = runs.let_come.saturating_sub(1);
         if !runs.is_whole {
             // It waits for what it has to read.
             self.running.insert(run, runs);
