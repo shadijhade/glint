@@ -241,6 +241,25 @@ fn a_folder_read_slowly_stays_shut_once_the_files_have_left_it(cx: &mut TestAppC
     assert_eq!(ui.path(), r"C:\g");
 }
 
+/// [#202](https://github.com/shadijhade/glint/issues/202)
+#[gpui_kit::test]
+fn folders_stay_shut_under_files_once_that_is_chosen_and_take_them_still(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let disk = deep_disk();
+    let mut ui = open(cx, &disk, r"C:\g");
+    ui.visual
+        .update(|_, cx| state::update(cx, |s| s.drag.opens_folders = false));
+    let answers = DropAnswers::default();
+    let at = ui.row_at(3).center();
+    ui.over(&answers, &HELD, at);
+    assert_eq!(ui.frame_of().opening, None);
+    held(&mut ui);
+    assert_eq!(ui.path(), r"C:\g");
+    assert_eq!((ui.lit().as_deref(), answers.get()), (Some("d03"), under("d03")));
+    ui.dropped(&answers, at);
+    assert_eq!(copied_to(&disk), Path::new(r"C:\g\d03"));
+}
+
 #[gpui_kit::test]
 fn files_dropped_on_a_folder_that_is_still_read_go_into_it_and_it_stays_shut(cx: &mut TestAppContext) {
     let _guard = testing::lock();

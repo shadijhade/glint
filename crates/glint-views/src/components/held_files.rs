@@ -6,15 +6,16 @@
 //! them now, and says again where they are, which is what the next step comes of. So the scrolling ends by itself where
 //! the content does, and once the files are over something else, dropped or gone.
 //!
-//! What they rest on where nothing scrolls opens after the time that a tab under them takes ([`wait`]). A drop goes into
-//! the folder that has opened, and not into what came up in it under the pointer ([`drops::opened_here`]). One that is
-//! still being read as the files move off it, are dropped or are gone doesn't open any more ([`drops::stay`]).
+//! What they rest on where nothing scrolls opens after the time that a tab under them takes ([`wait`]), unless somebody has
+//! turned that off. A drop goes into the folder that has opened, and not into what came up in it under the pointer
+//! ([`drops::opened_here`]). One that is still being read as the files move off it, are dropped or are gone doesn't open
+//! any more ([`drops::stay`]).
 
 use crate::components::{autoscroll, dragged_mark};
 use crate::explorer::{NavOptions, explorer, same_item};
 use crate::frames::{Frames, each_frame};
 use crate::kit::prelude::*;
-use crate::{drops, i18n};
+use crate::{drops, i18n, state};
 use glint_model::location::Location;
 use std::cell::Cell;
 use std::path::{Path, PathBuf};
@@ -117,10 +118,24 @@ fn step<V: HoldsFiles>(view: &mut V, since: Duration, window: &mut Window, cx: &
     });
 }
 
-/// The files `held` are over `folder` in the view of `pane`, or over none that takes them: when they stay there for
-/// [`SPRING_DELAY`], it opens in the pane's tab, unless it is one of them. It is read ahead meanwhile, unless they only
-/// pass over it.
+/// The files `held` are over `folder` in the view of `pane`, or over none that takes them: when they stay there, it opens
+/// ([`wait_anyway`]). Settings can have the folders stay shut
+/// ([#202](https://github.com/shadijhade/glint/issues/202)).
 pub(crate) fn wait<V: HoldsFiles>(
+    view: &mut V,
+    held: &[PathBuf],
+    folder: Option<&Path>,
+    pane: usize,
+    window: &Window,
+    cx: &mut Context<V>,
+) {
+    let folder = folder.filter(|_| state::settings(cx).drag.opens_folders);
+    wait_anyway(view, held, folder, pane, window, cx);
+}
+
+/// The same whatever Settings say, for a folder that nobody comes upon by accident. After [`SPRING_DELAY`] it opens in the
+/// pane's tab, unless it is one of the files. It is read ahead meanwhile, unless they only pass over it.
+pub(crate) fn wait_anyway<V: HoldsFiles>(
     view: &mut V,
     held: &[PathBuf],
     folder: Option<&Path>,

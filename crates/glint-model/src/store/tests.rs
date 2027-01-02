@@ -629,6 +629,7 @@ fn what_the_list_the_tiles_quick_look_properties_the_panes_and_this_pc_show_is_k
         "textsEdited",
         "panePaths",
         "thisPcFolders",
+        "dragOpensFolders",
         "keepRecent",
     ] {
         assert!(!json.contains(key), "{key} in {json}");
@@ -639,11 +640,12 @@ fn what_the_list_the_tiles_quick_look_properties_the_panes_and_this_pc_show_is_k
     (settings.quick_look.own_window, settings.texts.edited) = (true, true);
     settings.properties.own_window = false;
     (settings.panes.paths, settings.this_pc.folders) = (true, false);
-    settings.recent.keeps = false;
+    (settings.drag.opens_folders, settings.recent.keeps) = (false, false);
     let json = persisted_json(&state).unwrap();
     let kept = concat!(
         r#""tileNames":false,"listStripes":true,"quickLookPlays":false,"quickLookWindow":true,"ownProperties":false,"#,
-        r#""videoCovers":true,"textsEdited":true,"panePaths":true,"thisPcFolders":false,"keepRecent":false,"#
+        r#""videoCovers":true,"textsEdited":true,"panePaths":true,"thisPcFolders":false,"dragOpensFolders":false,"#,
+        r#""keepRecent":false,"#
     );
     assert!(json.contains(kept), "{json}");
     assert_eq!(load_persisted(&json), state);

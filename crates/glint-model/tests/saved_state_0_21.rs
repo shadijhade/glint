@@ -15,7 +15,7 @@ use glint_model::rank::Visit;
 use glint_model::shortcuts::Shortcuts;
 use glint_model::store::{
     Accent, AppSettings, AppState, ArchiveSettings, Backdrop, CleanupSettings, CloudSettings, ColumnWidths,
-    CompareSettings, FileOpSettings, FolderSettings, FolderView, FontSize, ForGoodSettings, GridSettings,
+    CompareSettings, DragSettings, FileOpSettings, FolderSettings, FolderView, FontSize, ForGoodSettings, GridSettings,
     HiddenSettings, HistoryItem, InstantSettings, InterfaceSize, ListSettings, MarkSettings, MatchOptions, Mode,
     NamingSettings, OrderedMap, PanesSettings, PinnedSettings, PreviewPlace, PreviewSettings, PropertiesSettings,
     QuickLookSettings, RailSettings, RecentSettings, RemoteConnection, RightClickSettings, SavedSearch, SearchOptions,
@@ -236,6 +236,7 @@ fn expected() -> AppState {
             panes: PanesSettings::default(),
             tabs: TabSettings::default(),
             this_pc: ThisPcSettings { folders: true },
+            drag: DragSettings { opens_folders: true },
             recent: RecentSettings { keeps: true },
             folder: FolderSettings {
                 per_folder_views: false,

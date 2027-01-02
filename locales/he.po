@@ -19858,16 +19858,6 @@ msgstr ""
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs
-msgid "Double-click an empty part to go up"
-msgstr "לחיצה כפולה על מקום ריק עולה תיקייה אחת"
-
-#. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
-#: crates/glint-views/src/components/settings/files.rs
-msgid "Beside the files, in the list and the grid. {0} does the same"
-msgstr "ליד הקבצים, ברשימה וברשת. {0} עושה אותו דבר"
-
-#: crates/glint-views/src/components/settings/files.rs
-#: crates/glint-views/src/components/settings/pages.rs
 msgid "A folder's README above the list"
 msgstr "ה-README של תיקייה מעל הרשימה"
 
@@ -19878,6 +19868,31 @@ msgstr "קובץ README.md שלה, מקופל לכותרת שלו עד שתפת�
 #: crates/glint-views/src/components/settings/files.rs
 msgid "The list"
 msgstr "הרשימה"
+
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Double-click an empty part to go up"
+msgstr "לחיצה כפולה על מקום ריק עולה תיקייה אחת"
+
+#. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
+#: crates/glint-views/src/components/settings/files.rs
+msgid "Beside the files, in the list and the grid. {0} does the same"
+msgstr "ליד הקבצים, ברשימה וברשת. {0} עושה אותו דבר"
+
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Open folders under dragged files"
+msgstr "פתח תיקיות מתחת לקבצים נגררים"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid ""
+"Files held over a folder for half a second open it, so you can drop them "
+"further in. Tabs, and folders in the sidebar and the address bar, open "
+"either way"
+msgstr ""
+"קבצים שמוחזקים מעל תיקייה במשך חצי שנייה פותחים אותה, כדי שאפשר יהיה לשחרר "
+"אותם בתיקייה שבתוכה. כרטיסיות, ותיקיות בסרגל הצד ובשורת הכתובת, נפתחות בכל "
+"מקרה"
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs

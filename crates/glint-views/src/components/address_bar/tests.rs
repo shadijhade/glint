@@ -2149,6 +2149,72 @@ fn files_dropped_on_a_crumb_go_into_its_folder_with_the_drag_words(cx: &mut Test
     );
 }
 
+/// [#202](https://github.com/shadijhade/glint/issues/202)
+#[gpui_kit::test]
+fn files_that_rest_on_a_folder_further_up_open_it_and_no_other(cx: &mut TestAppContext) {
+    use crate::explorer::FileOp;
+    use crate::platform::dragdrop::{DropAnswers, DropEffect, DropEvent};
+    let _guard = testing::lock();
+    let up = "C:\\Users\\me\\Documents";
+    // In a narrow bar the folders before it come out of the "…" as it opens, and another one is under the files.
+    for others_come in [true, false] {
+        let (mut width, below) = if others_come {
+            (700., "a long folder name that takes most of the bar")
+        } else {
+            (1400., "in")
+        };
+        let mut rig = rig(cx, false, width, up);
+        let deep = format!("{up}\\{below}");
+        rig.disk.folder(up, vec![folder(up, below)]);
+        rig.disk.folder(&deep, vec![]);
+        rig.go(&deep);
+        while !rig.has("Documents") {
+            width += 20.;
+            rig.resize(width);
+            rig.settle();
+        }
+        assert_eq!(rig.has("Folders above"), others_come, "{width}");
+        // Whether folders open in the list makes no difference here.
+        rig.visual
+            .update(|_, cx| crate::state::update(cx, |s| s.drag.opens_folders = others_come));
+        let answers = DropAnswers::default();
+        let paths = vec![PathBuf::from("D:\\new.txt")];
+        let (x, y) = rig.centre("Documents");
+        let enter = DropEvent::Enter {
+            paths: paths.clone(),
+            x,
+            y,
+        };
+        rig.drop_event(&answers, enter);
+        let rest = |rig: &mut Rig| {
+            rig.drop_event(&answers, DropEvent::Over { x, y });
+            rig.visual.executor().advance_clock(Duration::from_millis(500));
+            rig.settle();
+        };
+        assert_eq!(rig.path(), deep, "not at once");
+        rest(&mut rig);
+        assert_eq!(rig.path(), up, "{width}");
+        let is_under = rig
+            .element("Documents")
+            .is_some_and(|crumb| crumb.bounds().contains(&point(px(x), px(y))));
+        assert_eq!(is_under, !others_come, "{width}");
+        for _ in 0..3 {
+            rest(&mut rig);
+            assert_eq!(rig.path(), up, "{width}: it stays there");
+        }
+        let drop = DropEvent::Drop {
+            paths: paths.clone(),
+            x,
+            y,
+            drag: testing::drag_for(DropEffect::Copy),
+        };
+        rig.drop_event(&answers, drop);
+        let ops = rig.disk.ops();
+        let went = matches!(&ops[..], [FileOp::Copy { dest, .. }] if dest == up);
+        assert!(went, "{width}: {ops:?}");
+    }
+}
+
 #[gpui_kit::test]
 fn the_crumb_of_a_zip_takes_files_and_that_of_a_rar_does_not(cx: &mut TestAppContext) {
     use crate::platform::dragdrop::{Answer, DropAnswers, DropEffect, DropEvent};

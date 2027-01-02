@@ -19245,16 +19245,6 @@ msgstr "今天、昨天、本周早些时候，与文件资源管理器相同。
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs
-msgid "Double-click an empty part to go up"
-msgstr "双击空白处转到上级文件夹"
-
-#. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
-#: crates/glint-views/src/components/settings/files.rs
-msgid "Beside the files, in the list and the grid. {0} does the same"
-msgstr "在列表和网格中文件旁边的空白处。{0} 的作用相同"
-
-#: crates/glint-views/src/components/settings/files.rs
-#: crates/glint-views/src/components/settings/pages.rs
 msgid "A folder's README above the list"
 msgstr "文件夹的 README 显示在列表上方"
 
@@ -19265,6 +19255,28 @@ msgstr "其 README.md，折叠为标题，直到你打开"
 #: crates/glint-views/src/components/settings/files.rs
 msgid "The list"
 msgstr "列表"
+
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Double-click an empty part to go up"
+msgstr "双击空白处转到上级文件夹"
+
+#. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
+#: crates/glint-views/src/components/settings/files.rs
+msgid "Beside the files, in the list and the grid. {0} does the same"
+msgstr "在列表和网格中文件旁边的空白处。{0} 的作用相同"
+
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Open folders under dragged files"
+msgstr "拖动文件时打开其下方的文件夹"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid ""
+"Files held over a folder for half a second open it, so you can drop them "
+"further in. Tabs, and folders in the sidebar and the address bar, open "
+"either way"
+msgstr "拖着文件在文件夹上停留半秒，该文件夹就会打开，以便放到更里层。标签页以及侧边栏和地址栏中的文件夹始终会这样打开"
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs

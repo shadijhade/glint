@@ -145,6 +145,23 @@ impl SettingsView {
                 t,
             ),
             Self::keep_columns(s, t),
+        ];
+        rows.extend(Self::rows_of_the_mouse(s, t));
+        rows.extend(Self::rows_of_the_list(s, t));
+        rows.push(Self::flag(
+            "show-readme",
+            t!("A folder's README above the list"),
+            Some(t!("Its README.md, folded to its title until you open it")),
+            s.folder.show_readme,
+            |s, v| s.folder.show_readme = v,
+            t,
+        ));
+        widgets::section("listing", t!("The list"), None, rows, t)
+    }
+
+    /// What the mouse does to folders, with or without files in it.
+    fn rows_of_the_mouse(s: &Settings, t: &theme::Tokens) -> [AnyElement; 2] {
+        [
             Self::flag(
                 "double-click-up",
                 t!("Double-click an empty part to go up"),
@@ -156,17 +173,17 @@ impl SettingsView {
                 |s, v| s.list.double_click_up = v,
                 t,
             ),
-        ];
-        rows.extend(Self::rows_of_the_list(s, t));
-        rows.push(Self::flag(
-            "show-readme",
-            t!("A folder's README above the list"),
-            Some(t!("Its README.md, folded to its title until you open it")),
-            s.folder.show_readme,
-            |s, v| s.folder.show_readme = v,
-            t,
-        ));
-        widgets::section("listing", t!("The list"), None, rows, t)
+            Self::flag(
+                "drag-opens-folders",
+                t!("Open folders under dragged files"),
+                Some(t!(
+                    "Files held over a folder for half a second open it, so you can drop them further in. Tabs, and folders in the sidebar and the address bar, open either way"
+                )),
+                s.drag.opens_folders,
+                |s, v| s.drag.opens_folders = v,
+                t,
+            ),
+        ]
     }
 
     /// Whether the list scrolls sideways where its columns don't fit.

@@ -20687,16 +20687,6 @@ msgstr ""
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs
-msgid "Double-click an empty part to go up"
-msgstr "النقر المزدوج على مكان فارغ للانتقال إلى الأعلى"
-
-#. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
-#: crates/glint-views/src/components/settings/files.rs
-msgid "Beside the files, in the list and the grid. {0} does the same"
-msgstr "بجانب الملفات، في القائمة والشبكة. ويفعل {0} الشيء نفسه"
-
-#: crates/glint-views/src/components/settings/files.rs
-#: crates/glint-views/src/components/settings/pages.rs
 msgid "A folder's README above the list"
 msgstr "ملف README للمجلد فوق القائمة"
 
@@ -20707,6 +20697,31 @@ msgstr "ملف README.md الخاص به، مطويًا إلى عنوانه حت
 #: crates/glint-views/src/components/settings/files.rs
 msgid "The list"
 msgstr "القائمة"
+
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Double-click an empty part to go up"
+msgstr "النقر المزدوج على مكان فارغ للانتقال إلى الأعلى"
+
+#. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
+#: crates/glint-views/src/components/settings/files.rs
+msgid "Beside the files, in the list and the grid. {0} does the same"
+msgstr "بجانب الملفات، في القائمة والشبكة. ويفعل {0} الشيء نفسه"
+
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Open folders under dragged files"
+msgstr "فتح المجلدات تحت الملفات المسحوبة"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid ""
+"Files held over a folder for half a second open it, so you can drop them "
+"further in. Tabs, and folders in the sidebar and the address bar, open "
+"either way"
+msgstr ""
+"إذا أبقيت الملفات المسحوبة فوق مجلد لنصف ثانية فإنه يُفتح، لتتمكن من إفلاتها "
+"في مجلد بداخله. أما علامات التبويب ومجلدات الشريط الجانبي وشريط العناوين "
+"فتُفتح في كل الأحوال"
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs

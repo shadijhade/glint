@@ -1047,6 +1047,11 @@ pub const SEARCH: &[Entry] = &[
     ),
     entry(
         Page::Files,
+        glint_model::english!("Open folders under dragged files"),
+        "drag and drop hover hold spring loaded enter accidentally move mouse",
+    ),
+    entry(
+        Page::Files,
         glint_model::english!("Rename with a second click"),
         "slow double click twice single name edit f2 mouse pen file explorer",
     ),

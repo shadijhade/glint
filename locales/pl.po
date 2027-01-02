@@ -20206,16 +20206,6 @@ msgstr ""
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs
-msgid "Double-click an empty part to go up"
-msgstr "Dwukrotne kliknięcie pustego miejsca przechodzi w górę"
-
-#. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
-#: crates/glint-views/src/components/settings/files.rs
-msgid "Beside the files, in the list and the grid. {0} does the same"
-msgstr "Obok plików, na liście i w siatce. {0} robi to samo"
-
-#: crates/glint-views/src/components/settings/files.rs
-#: crates/glint-views/src/components/settings/pages.rs
 msgid "A folder's README above the list"
 msgstr "Plik README folderu nad listą"
 
@@ -20226,6 +20216,31 @@ msgstr "Jego plik README.md, zwinięty do tytułu, dopóki go nie rozwiniesz"
 #: crates/glint-views/src/components/settings/files.rs
 msgid "The list"
 msgstr "Lista"
+
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Double-click an empty part to go up"
+msgstr "Dwukrotne kliknięcie pustego miejsca przechodzi w górę"
+
+#. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
+#: crates/glint-views/src/components/settings/files.rs
+msgid "Beside the files, in the list and the grid. {0} does the same"
+msgstr "Obok plików, na liście i w siatce. {0} robi to samo"
+
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Open folders under dragged files"
+msgstr "Otwieraj foldery pod przeciąganymi plikami"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid ""
+"Files held over a folder for half a second open it, so you can drop them "
+"further in. Tabs, and folders in the sidebar and the address bar, open "
+"either way"
+msgstr ""
+"Pliki przytrzymane nad folderem przez pół sekundy otwierają go, aby można je "
+"było upuścić głębiej. Karty oraz foldery na pasku bocznym i na pasku adresu "
+"otwierają się w każdym przypadku"
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs

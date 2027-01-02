@@ -8,6 +8,7 @@ use super::{ListCancel, ListComplete, ListDown, ListUp};
 use crate::actions::{self, GoToCopied};
 use crate::components::cursor::{asks_for_menu, menu_under};
 use crate::components::file_list::pointer::start_drag;
+use crate::components::held_files::{self, HeldFiles, HoldsFiles, spring_bar};
 use crate::components::keyed::keyed;
 use crate::components::peek_card::{self, PeekHost};
 use crate::components::plugin_pages::about;
@@ -17,7 +18,7 @@ use crate::kit::prelude::*;
 use crate::platform::dragdrop::{self, DragEnd, DragError, Offer};
 use crate::theme::glass::{OnPane as _, Pane};
 use crate::theme::{self, Ground, Region};
-use crate::{i18n, t};
+use crate::{drops, i18n, t};
 use glint_model::location::Location;
 use glint_model::style::{Address, CrumbStyle};
 use gpui_kit::CornerShape;
@@ -43,6 +44,12 @@ fn on_edge(round: Pixels, color: Hsla) -> Div {
         // Its corners fade into what it is filled with.
         .bg(color.opacity(0.))
         .border_color(color)
+}
+
+impl HoldsFiles for AddressBar {
+    fn held(&mut self) -> &mut HeldFiles {
+        &mut self.held
+    }
 }
 
 impl AddressBar {
@@ -672,46 +679,64 @@ impl AddressBar {
             .children(below)
             // Files held over a folder crumb: a drop there goes into the folder, and the drag's words say so.
             // (One listener for the row, finding the crumb under the pointer from where they were painted.)
-            .on_drag_move(cx.listener(|this, event: &DragMoveEvent<ExternalPaths>, _, cx| {
-                let at = event.event.position;
-                let under = if crate::drops::are_over(event) {
-                    let m = this.measure.borrow();
-                    let shown = m.cells.iter().position(|cell| cell.contains(&at));
-                    shown.map(|shown| m.first + shown)
-                } else {
-                    None
-                };
-                let found = under.and_then(|i| {
-                    let crumb = this.seen.crumbs.get(i)?;
-                    let dest = crumb_dest(crumb, crate::drops::dragged(event), cx)?;
-                    Some((i, crate::drops::into_folder(crumb.name.clone(), &dest, cx)))
-                });
-                let under = found.as_ref().map(|(i, _)| *i);
-                if let Some((_, words)) = found {
-                    crate::drops::answer(cx, dragdrop::Answer::Accept(words));
-                }
-                if this.drop_over != under {
-                    this.drop_over = under;
-                    cx.notify();
-                }
+            .on_drag_move(cx.listener(|this, event: &DragMoveEvent<ExternalPaths>, window, cx| {
+                this.files_over(event, window, cx);
             }))
-            .on_drop(cx.listener(|this, drop: &ExternalPaths, _, cx| {
-                let Some(i) = this.drop_over.take() else {
-                    return;
-                };
-                cx.notify();
-                let paths = drop.paths().to_vec();
-                let crumb = this.seen.crumbs.get(i);
-                let Some(dest) = crumb.and_then(|crumb| crumb_dest(crumb, &paths, cx)) else {
-                    return;
-                };
-                let Some(action) = crate::drops::action(&paths, &dest, cx) else {
-                    return;
-                };
-                this.explorer.update(cx, |_, cx| {
-                    Explorer::drop_files(paths, &dest, action, cx).detach();
-                });
-            }))
+            .on_drop(cx.listener(|this, drop: &ExternalPaths, _, cx| this.files_dropped(drop.paths(), cx)))
+    }
+
+    /// Dragged files moved, maybe over the path: the folder there lights, and says what a drop does. One further up opens
+    /// once they rest on it, which is the way back for a drag ([#202](https://github.com/shadijhade/glint/issues/202)).
+    fn files_over(&mut self, event: &DragMoveEvent<ExternalPaths>, window: &Window, cx: &mut Context<Self>) {
+        let (at, files) = (event.event.position, drops::dragged(event));
+        let pane = self.explorer.read(cx).active_pane();
+        let last = self.seen.crumbs.len().checked_sub(1);
+        let under = if !drops::are_over(event) {
+            None
+        } else if drops::opened_here(pane, cx) {
+            // It has just opened under them: whatever has come up there since was not what they were held over.
+            last
+        } else {
+            let m = self.measure.borrow();
+            let shown = m.cells.iter().position(|cell| cell.contains(&at));
+            shown.map(|shown| m.first + shown)
+        };
+        let crumb = under.and_then(|i| self.seen.crumbs.get(i));
+        let found = crumb.and_then(|crumb| {
+            let dest = crumb_dest(crumb, files, cx)?;
+            Some(drops::into_folder(crumb.name.clone(), &dest, cx))
+        });
+        let opens = crumb.filter(|_| under != last).and_then(crumb_folder);
+        let opens = opens.map(Path::to_path_buf);
+        held_files::wait_anyway(self, files, opens.as_deref(), pane, window, cx);
+        let under = under.filter(|_| found.is_some());
+        if let Some(words) = found {
+            drops::answer(cx, dragdrop::Answer::Accept(words));
+        }
+        if self.drop_over != under {
+            self.drop_over = under;
+            cx.notify();
+        }
+    }
+
+    /// Files were dropped on the path: they go into the folder that is lit.
+    fn files_dropped(&mut self, files: &[PathBuf], cx: &mut Context<Self>) {
+        held_files::gone(self, cx);
+        let Some(i) = self.drop_over.take() else {
+            return;
+        };
+        cx.notify();
+        let crumb = self.seen.crumbs.get(i);
+        let Some(dest) = crumb.and_then(|crumb| crumb_dest(crumb, files, cx)) else {
+            return;
+        };
+        let Some(action) = drops::action(files, &dest, cx) else {
+            return;
+        };
+        let files = files.to_vec();
+        self.explorer.update(cx, |_, cx| {
+            Explorer::drop_files(files, &dest, action, cx).detach();
+        });
     }
 
     /// The folder `i` places further down than the nearest that the tab came out of: dimmed, and a click goes there.
@@ -896,6 +921,7 @@ impl AddressBar {
         // the Gallery.
         let folder: Option<PathBuf> = crumb_folder(crumb).map(Path::to_path_buf);
         let writable = folder.is_some();
+        let opens = writable && self.held.waits_for() == folder.as_deref();
         let button = div()
             .id(("address-crumb", i))
             .role(Role::Button)
@@ -934,10 +960,12 @@ impl AddressBar {
             .when(peek.is_none(), |b| b.tooltip(tip(title)))
             .when_some(peek, |b, target| peek_card::hover(b, &self.peek, target, cx))
             .when(writable && self.drop_over == Some(i) && cx.has_active_drag(), |b| {
-                b.bg(t.primary.opacity(0.2))
+                b.relative()
+                    .bg(t.primary.opacity(0.2))
                     .text_color(t.primary)
                     .border_1()
                     .border_color(t.primary)
+                    .when(opens, |b| b.child(spring_bar("address-crumb-spring", t.primary)))
             })
             .when_some(folder, |b, folder| Self::drag_crumb_out(b, &folder, cx))
             .on_click(cx.listener(move |this, _, window, cx| {

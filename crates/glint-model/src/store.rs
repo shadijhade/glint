@@ -37,12 +37,12 @@ pub use session::{
 };
 pub use settings::{
     Accent, AppSettings, ArchiveSettings, Backdrop, CleanupSettings, CloudSettings, Column, ColumnWidths,
-    CompareSettings, FileOpSettings, FolderSettings, FontSize, ForGoodSettings, GridSettings, HiddenSettings,
-    InstantSettings, InterfaceSize, ListSettings, MarkSettings, NamingSettings, NewTabAt, PanesSettings,
-    PinnedSettings, PreviewPlace, PreviewSettings, PropertiesSettings, QuickLookSettings, RailSettings, RecentSettings,
-    RightClickSettings, Settings, SidebarSettings, StartFolder, StartupSettings, StatusDates, StatusSettings,
-    StripSettings, TabSettings, TextSearchSettings, TextSettings, TextWeight, Theme, ThisPcSettings, ThumbnailSettings,
-    TitleBarSettings, TransferSettings, TraySettings, TreeSettings, VideoSettings, WindowsIcons,
+    CompareSettings, DragSettings, FileOpSettings, FolderSettings, FontSize, ForGoodSettings, GridSettings,
+    HiddenSettings, InstantSettings, InterfaceSize, ListSettings, MarkSettings, NamingSettings, NewTabAt,
+    PanesSettings, PinnedSettings, PreviewPlace, PreviewSettings, PropertiesSettings, QuickLookSettings, RailSettings,
+    RecentSettings, RightClickSettings, Settings, SidebarSettings, StartFolder, StartupSettings, StatusDates,
+    StatusSettings, StripSettings, TabSettings, TextSearchSettings, TextSettings, TextWeight, Theme, ThisPcSettings,
+    ThumbnailSettings, TitleBarSettings, TransferSettings, TraySettings, TreeSettings, VideoSettings, WindowsIcons,
 };
 pub use theme_memory::{Brought, Sent, ThemeMemory, Worn};
 pub use travel::{Anchors, Travel, Volume};

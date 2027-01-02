@@ -19214,6 +19214,19 @@ msgstr ""
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs
+msgid "A folder's README above the list"
+msgstr ""
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid "Its README.md, folded to its title until you open it"
+msgstr ""
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid "The list"
+msgstr ""
+
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
 msgid "Double-click an empty part to go up"
 msgstr ""
 
@@ -19224,15 +19237,14 @@ msgstr ""
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs
-msgid "A folder's README above the list"
+msgid "Open folders under dragged files"
 msgstr ""
 
 #: crates/glint-views/src/components/settings/files.rs
-msgid "Its README.md, folded to its title until you open it"
-msgstr ""
-
-#: crates/glint-views/src/components/settings/files.rs
-msgid "The list"
+msgid ""
+"Files held over a folder for half a second open it, so you can drop them "
+"further in. Tabs, and folders in the sidebar and the address bar, open "
+"either way"
 msgstr ""
 
 #: crates/glint-views/src/components/settings/files.rs

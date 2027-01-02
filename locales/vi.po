@@ -19745,16 +19745,6 @@ msgstr ""
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs
-msgid "Double-click an empty part to go up"
-msgstr "Bấm đúp vào chỗ trống để đi lên"
-
-#. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
-#: crates/glint-views/src/components/settings/files.rs
-msgid "Beside the files, in the list and the grid. {0} does the same"
-msgstr "Bên cạnh các tệp, trong danh sách và lưới. {0} cũng làm như vậy"
-
-#: crates/glint-views/src/components/settings/files.rs
-#: crates/glint-views/src/components/settings/pages.rs
 msgid "A folder's README above the list"
 msgstr "README của thư mục phía trên danh sách"
 
@@ -19765,6 +19755,31 @@ msgstr "README.md của thư mục, thu gọn còn tiêu đề cho đến khi b�
 #: crates/glint-views/src/components/settings/files.rs
 msgid "The list"
 msgstr "Danh sách"
+
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Double-click an empty part to go up"
+msgstr "Bấm đúp vào chỗ trống để đi lên"
+
+#. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
+#: crates/glint-views/src/components/settings/files.rs
+msgid "Beside the files, in the list and the grid. {0} does the same"
+msgstr "Bên cạnh các tệp, trong danh sách và lưới. {0} cũng làm như vậy"
+
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Open folders under dragged files"
+msgstr "Mở thư mục bên dưới các tệp đang kéo"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid ""
+"Files held over a folder for half a second open it, so you can drop them "
+"further in. Tabs, and folders in the sidebar and the address bar, open "
+"either way"
+msgstr ""
+"Giữ các tệp trên một thư mục trong nửa giây thì thư mục đó mở ra, để bạn thả "
+"chúng vào sâu hơn. Tab, cùng với thư mục trong thanh bên và thanh địa chỉ, "
+"luôn mở theo cách này"
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs

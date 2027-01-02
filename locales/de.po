@@ -20014,16 +20014,6 @@ msgstr ""
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs
-msgid "Double-click an empty part to go up"
-msgstr "Mit einem Doppelklick auf eine leere Stelle nach oben"
-
-#. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
-#: crates/glint-views/src/components/settings/files.rs
-msgid "Beside the files, in the list and the grid. {0} does the same"
-msgstr "Neben den Dateien, in der Liste und im Raster. {0} tut dasselbe"
-
-#: crates/glint-views/src/components/settings/files.rs
-#: crates/glint-views/src/components/settings/pages.rs
 msgid "A folder's README above the list"
 msgstr "README eines Ordners über der Liste"
 
@@ -20034,6 +20024,31 @@ msgstr "Seine README.md, auf den Titel eingeklappt, bis Sie sie öffnen"
 #: crates/glint-views/src/components/settings/files.rs
 msgid "The list"
 msgstr "Die Liste"
+
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Double-click an empty part to go up"
+msgstr "Mit einem Doppelklick auf eine leere Stelle nach oben"
+
+#. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
+#: crates/glint-views/src/components/settings/files.rs
+msgid "Beside the files, in the list and the grid. {0} does the same"
+msgstr "Neben den Dateien, in der Liste und im Raster. {0} tut dasselbe"
+
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Open folders under dragged files"
+msgstr "Ordner unter gezogenen Dateien öffnen"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid ""
+"Files held over a folder for half a second open it, so you can drop them "
+"further in. Tabs, and folders in the sidebar and the address bar, open "
+"either way"
+msgstr ""
+"Dateien, die eine halbe Sekunde über einen Ordner gehalten werden, öffnen "
+"ihn, damit Sie sie weiter innen ablegen können. Registerkarten sowie Ordner "
+"in der Seitenleiste und der Adressleiste öffnen sich in jedem Fall"
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs

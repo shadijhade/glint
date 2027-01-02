@@ -414,6 +414,8 @@ pub struct Settings {
     pub tabs: TabSettings,
     /// What This PC shows.
     pub this_pc: ThisPcSettings,
+    /// What dragged files do to the folders under them.
+    pub drag: DragSettings,
     /// What Recent lists.
     pub recent: RecentSettings,
     /// How Glint starts and stays.
@@ -679,6 +681,13 @@ pub struct TabSettings {
     pub opens_at: NewTabAt,
     /// The folder of [`NewTabAt::Picked`], empty until one is picked.
     pub folder: PathBuf,
+}
+
+/// What happens while files are dragged over the folders.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct DragSettings {
+    /// Whether a folder in the list, the grid or the columns opens once files rest on it, on by default.
+    pub opens_folders: bool,
 }
 
 /// What This PC shows.
@@ -1136,6 +1145,7 @@ impl Default for Settings {
             panes: PanesSettings::default(),
             tabs: TabSettings::default(),
             this_pc: ThisPcSettings { folders: true },
+            drag: DragSettings { opens_folders: true },
             recent: RecentSettings { keeps: true },
             startup: StartupSettings::default(),
             tray: TraySettings::default(),
@@ -1294,6 +1304,7 @@ impl Settings {
             is_chosen(&self.tabs.folder),
             is_chosen(&self.picked_start_folder),
             !self.this_pc.folders,
+            !self.drag.opens_folders,
             !self.recent.keeps,
             !self.for_good.confirm,
             self.list.double_click_up,
@@ -1433,6 +1444,7 @@ impl Serialize for Settings {
             out.serialize_field("newTabFolder", &PathOut(&self.tabs.folder))?;
         }
         write_switched_off(&mut out, "thisPcFolders", self.this_pc.folders)?;
+        write_switched_off(&mut out, "dragOpensFolders", self.drag.opens_folders)?;
         write_switched_off(&mut out, "keepRecent", self.recent.keeps)?;
         out.serialize_field("confirmDelete", &self.file_ops.confirm_delete)?;
         write_switched_off(&mut out, "confirmDeleteForGood", self.for_good.confirm)?;
@@ -1622,6 +1634,7 @@ lenient_deserialize!(Settings {
     "newTabsOpen" => tabs.opens_at,
     "newTabFolder" => tabs.folder with path_json::deserialize,
     "thisPcFolders" => this_pc.folders,
+    "dragOpensFolders" => drag.opens_folders,
     "keepRecent" => recent.keeps,
     "confirmDelete" => file_ops.confirm_delete,
     "confirmDeleteForGood" => for_good.confirm,
