@@ -633,7 +633,9 @@ fn a_large_file_goes_to_s3_in_parts_which_are_thrown_away_after_a_stop() {
     assert_eq!(asked.take().pop(), Some(("DELETE uploadId=an%20upload".into(), 0)));
     assert_eq!(left(&window), Json::Null);
     page.press("Try the rest again");
-    let asked = asked.take();
+    let mut asked = asked.take();
+    // Several are on their way at once, so any of them can be there first.
+    asked.get_mut(1..4).expect("three parts").sort_unstable();
     let whole = "<CompleteMultipartUpload><Part><PartNumber>1</PartNumber><ETag>\"8388608\"</ETag></Part><Part><PartNumber>2\
                  </PartNumber><ETag>\"8388608\"</ETag></Part><Part><PartNumber>3</PartNumber><ETag>\"5\"</ETag></Part>\
                  </CompleteMultipartUpload>";
