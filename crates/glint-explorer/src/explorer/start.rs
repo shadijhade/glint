@@ -303,6 +303,8 @@ impl Explorer {
         self.folder_icons.look_again();
         self.reload_recycle_bins(cx);
         self.reload_recents(cx);
+        // Measuring stopped while the window was put away.
+        self.size_network_folders(cx);
     }
 
     fn watch_shown(&mut self, again: bool) {

@@ -18,7 +18,7 @@ use super::types::{ExplorerEvent, NavOptions, TabId};
 use glint_model::location::Location;
 use glint_model::paths::into_text;
 use gpui_kit::{AsyncApp, Context, Task, WeakEntity};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::fmt::Display;
 use std::io;
 use std::path::{Path, PathBuf};
@@ -30,6 +30,9 @@ pub(super) struct ActionState {
     pub sizes: HashMap<String, SizeRun>,
     /// Counts runs and sizes' versions; never reused.
     pub run_seq: u64,
+    /// Folders, as in `sizes`, that aren't measured by themselves until they are opened again: somebody stopped it, or it
+    /// failed.
+    pub left_unmeasured: HashSet<String>,
 }
 
 impl Explorer {

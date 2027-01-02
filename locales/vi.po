@@ -19842,6 +19842,20 @@ msgstr ""
 "một cách sắp xếp và một lựa chọn trong bản đồ Dung lượng đĩa. Tệp được nén "
 "và tệp trên đám mây có thể chiếm ít hơn"
 
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Folder sizes on the network"
+msgstr "Kích thước thư mục trên mạng"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid ""
+"Measured as you open a folder on another computer or a network drive. Glint "
+"reads everything in it for that, which can take a while. Leaving the folder "
+"stops it"
+msgstr ""
+"Được đo khi bạn mở một thư mục trên máy tính khác hoặc ổ đĩa mạng. Glint đọc "
+"mọi thứ trong đó để đo, có thể mất một lúc. Rời khỏi thư mục sẽ dừng việc đo"
+
 #. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
 #: crates/glint-views/src/components/settings/files.rs
 msgid ""

@@ -201,7 +201,7 @@ impl SettingsView {
     }
 
     /// What the list's rows show besides the names.
-    fn rows_of_the_list(s: &Settings, t: &theme::Tokens) -> [AnyElement; 3] {
+    fn rows_of_the_list(s: &Settings, t: &theme::Tokens) -> [AnyElement; 4] {
         [
             Self::flag(
                 "list-thumbnails",
@@ -230,6 +230,16 @@ impl SettingsView {
                 )),
                 s.list.on_disk,
                 Settings::say_on_disk,
+                t,
+            ),
+            Self::flag(
+                "network-sizes",
+                t!("Folder sizes on the network"),
+                Some(t!(
+                    "Measured as you open a folder on another computer or a network drive. Glint reads everything in it for that, which can take a while. Leaving the folder stops it"
+                )),
+                s.list.network_sizes,
+                |s, v| s.list.network_sizes = v,
                 t,
             ),
         ]

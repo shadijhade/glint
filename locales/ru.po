@@ -20470,6 +20470,21 @@ msgstr ""
 "столбец, сортировка и выбор на карте использования диска. Сжатые файлы и "
 "файлы в облаке могут занимать меньше"
 
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Folder sizes on the network"
+msgstr "Размеры папок в сети"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid ""
+"Measured as you open a folder on another computer or a network drive. Glint "
+"reads everything in it for that, which can take a while. Leaving the folder "
+"stops it"
+msgstr ""
+"Измеряются, когда вы открываете папку на другом компьютере или сетевом "
+"диске. Для этого Glint читает всё, что в ней есть, и это может занять время. "
+"Если выйти из папки, измерение прекратится"
+
 #. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
 #: crates/glint-views/src/components/settings/files.rs
 msgid ""

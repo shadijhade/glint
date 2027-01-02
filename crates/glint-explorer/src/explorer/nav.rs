@@ -745,7 +745,7 @@ impl Explorer {
         self.tab_changed(id, cx);
         // In an archive every folder's size comes with the listing; with the index, every folder shows its
         // subfolders' sizes as it opens (and after each refresh).
-        self.sizes_for_listing(id, cx);
+        self.sizes_for_listing(id, same, cx);
         // A read of this same folder that waited for the navigation is done now (the listing may be from before
         // the change); one of the folder left behind is forgotten.
         self.reload_if_waiting(id, same, cx);

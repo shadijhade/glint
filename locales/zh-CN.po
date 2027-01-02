@@ -19332,6 +19332,18 @@ msgid ""
 "can take up less"
 msgstr "在大小旁显示文件和文件夹实际占用的空间：一列、一种排序方式，以及磁盘使用情况图中的一个选项。压缩文件和云端文件占用的空间可能更小"
 
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Folder sizes on the network"
+msgstr "网络文件夹的大小"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid ""
+"Measured as you open a folder on another computer or a network drive. Glint "
+"reads everything in it for that, which can take a while. Leaving the folder "
+"stops it"
+msgstr "打开其他电脑或网络驱动器上的文件夹时自动计算。为此 Glint 会读取其中的所有内容，可能需要一些时间。离开该文件夹就会停止"
+
 #. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
 #: crates/glint-views/src/components/settings/files.rs
 msgid ""

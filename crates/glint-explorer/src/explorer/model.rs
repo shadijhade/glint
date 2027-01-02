@@ -304,6 +304,8 @@ pub struct Explorer {
     pub(super) recent_kept: Option<bool>,
     /// Whether the source was last told to say what is taken up on the disk ([`Explorer::follow_on_disk_setting`]).
     pub(super) on_disk_wanted: Option<bool>,
+    /// Settings want the folders on other computers measured by themselves.
+    pub(super) network_sizes: bool,
     /// What Everything answers for, while Settings wants it asked.
     pub(super) everything: super::everything::Asked,
     /// Settings' tile size, as the tabs follow it ([`Explorer::follow_tile_setting`]).
@@ -406,6 +408,7 @@ impl Explorer {
             gallery_sent: None,
             recent_kept: None,
             on_disk_wanted: None,
+            network_sizes: Prefs::one(cx, |settings| settings.list.network_sizes),
             everything: super::everything::Asked::default(),
             tile_setting: Prefs::one(cx, |settings| settings.tile_size),
             grid_rooms: HashMap::new(),
@@ -835,6 +838,7 @@ impl Explorer {
         self.push_gallery_folders(cx);
         self.follow_recent_setting(cx);
         self.follow_on_disk_setting(cx);
+        self.follow_network_setting(cx);
         self.follow_everything_setting(cx);
         self.follow_tile_setting(cx);
         self.follow_view_setting(cx);

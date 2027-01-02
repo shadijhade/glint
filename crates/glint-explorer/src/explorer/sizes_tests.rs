@@ -363,6 +363,188 @@ fn a_run_that_was_replaced_by_a_newer_one_does_not_undo_it(cx: &mut TestAppConte
 }
 
 /// What measuring `C:\a` gives while Settings wants to know what is taken up on the disk.
+/// A share with a folder of 700 bytes and one in that.
+const SHARE: &str = r"\\nas\media";
+const FILMS: &str = r"\\nas\media\films";
+
+/// [`harness`] with that share, and with a folder on a network drive.
+fn on_the_network(cx: &mut TestAppContext) -> Harness {
+    let h = harness(cx);
+    h.disk
+        .folder(SHARE, vec![folder(SHARE, "films"), file(SHARE, "list.txt", 5, 1)]);
+    h.disk
+        .folder(FILMS, vec![folder(FILMS, "old"), file(FILMS, "new.mkv", 500, 1)]);
+    let old = format!(r"{FILMS}\old");
+    h.disk.folder(&old, vec![file(&old, "first.mkv", 200, 1)]);
+    h.disk.folder(r"Z:\", vec![folder(r"Z:\", "songs")]);
+    h.disk.folder(r"Z:\songs", vec![file(r"Z:\songs", "a.mp3", 90, 1)]);
+    h
+}
+
+fn want_network_sizes(cx: &mut TestAppContext, on: bool) {
+    cx.update(|cx| crate::state::update(cx, |settings| settings.list.network_sizes = on));
+    cx.run_until_parked();
+}
+
+impl Harness {
+    /// The folders measured so far, in order.
+    fn measured(&self) -> Vec<String> {
+        let calls = self.disk.size_calls();
+        assert!(calls.iter().all(|call| !call.index_only), "{calls:?}");
+        calls.into_iter().map(|call| call.path).collect()
+    }
+
+    /// F5.
+    fn refresh(&self, cx: &mut TestAppContext) {
+        self.run(cx, |e, cx| match e.refresh(cx) {
+            Refresh::Folder(task) => task.detach(),
+            Refresh::Search { .. } => panic!("it is a folder"),
+        });
+    }
+
+    fn size_in(&self, cx: &mut TestAppContext, folder: &str, name: &str) -> Option<u64> {
+        self.read(cx, |e| e.folder_size(&Location::parse(folder), name))
+    }
+}
+
+/// [#211](https://github.com/shadijhade/glint/issues/211)
+#[gpui_kit::test]
+fn folders_on_other_computers_are_measured_as_they_open_once_settings_want_that(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let h = on_the_network(cx);
+    assert!(h.go(cx, SHARE));
+    assert_eq!(h.disk.size_calls(), []);
+    // What is on screen is measured at once.
+    want_network_sizes(cx, true);
+    assert_eq!(h.measured(), [SHARE]);
+    assert_eq!(h.size_in(cx, SHARE, "films"), Some(700));
+    // A change in the folder, and somebody back at the window, measure nothing again. F5 does.
+    h.run(cx, |e, cx| e.reload_folder(SHARE, cx));
+    h.run(cx, Explorer::look_again);
+    assert_eq!(h.measured(), [SHARE]);
+    h.refresh(cx);
+    assert_eq!(h.measured(), [SHARE, SHARE]);
+    // So does opening another folder there, and coming back.
+    assert!(h.go(cx, FILMS));
+    assert_eq!(h.size_in(cx, FILMS, "old"), Some(200));
+    assert!(h.go(cx, SHARE));
+    assert_eq!(h.measured(), [SHARE, SHARE, FILMS, SHARE]);
+    // This PC's own folders are left to the index, and a server has shares and no folders.
+    h.disk.folder(r"\\nas", vec![folder(r"\\nas", "media")]);
+    assert!(h.go(cx, "C:\\a") && h.go(cx, r"\\nas"));
+    // Nor is there anything to measure where files alone are.
+    assert!(h.go(cx, &format!(r"{FILMS}\old")));
+    assert_eq!(h.measured().len(), 4);
+    assert_eq!(h.said(), []);
+}
+
+#[gpui_kit::test]
+fn a_network_drive_is_on_another_computer_once_windows_has_said_so(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let h = on_the_network(cx);
+    want_network_sizes(cx, true);
+    // At the start a folder can be there before the drives are.
+    assert!(h.go(cx, r"z:\"));
+    assert_eq!(h.disk.size_calls(), []);
+    let drive = |path: &str, kind| Drive {
+        path: path.into(),
+        label: String::new(),
+        kind,
+        fs: "NTFS".into(),
+        total: 100,
+        free: 50,
+    };
+    h.disk
+        .set_drives(vec![drive("C:\\", DriveKind::Fixed), drive("Z:\\", DriveKind::Network)]);
+    h.run(cx, |e, cx| e.refresh_drives(cx).detach());
+    assert_eq!(h.size_in(cx, "Z:\\", "songs"), Some(90));
+    assert!(h.go(cx, "C:\\a"));
+    assert_eq!(h.measured().len(), 1);
+}
+
+#[gpui_kit::test]
+fn stop_holds_until_the_folder_on_the_network_is_opened_again(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let h = on_the_network(cx);
+    want_network_sizes(cx, true);
+    let gate = h.disk.hold_sizes();
+    assert!(h.go(cx, SHARE));
+    assert!(h.read(cx, Explorer::is_sizing), "the command bar says Stop");
+    h.run(cx, |e, _| e.stop_sizes());
+    assert_eq!(h.disk.sizes_stopped().len(), 1);
+    gate.close();
+    cx.run_until_parked();
+    assert!(!h.read(cx, Explorer::is_sizing));
+    h.run(cx, |e, cx| e.reload_folder(SHARE, cx));
+    h.run(cx, Explorer::look_again);
+    assert_eq!(h.measured(), [SHARE]);
+    assert!(h.go(cx, "C:\\b") && h.go(cx, SHARE));
+    assert_eq!(h.measured(), [SHARE, SHARE]);
+    assert_eq!(h.size_in(cx, SHARE, "films"), Some(700));
+}
+
+/// The window was put away, which stops all measuring, and is back.
+#[gpui_kit::test]
+fn a_folder_on_the_network_is_measured_when_the_window_is_back(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let h = on_the_network(cx);
+    want_network_sizes(cx, true);
+    let gate = h.disk.hold_sizes();
+    assert!(h.go(cx, SHARE));
+    h.run(cx, |e, _| e.stop_all_sizes());
+    gate.close();
+    cx.run_until_parked();
+    assert_eq!(h.size_in(cx, SHARE, "films"), None);
+    h.run(cx, Explorer::look_again);
+    assert_eq!(h.size_in(cx, SHARE, "films"), Some(700));
+}
+
+/// Nobody asked for it: that it failed isn't said, and it isn't tried again and again.
+#[gpui_kit::test]
+fn a_folder_on_the_network_that_cannot_be_measured_is_left_without_a_word(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let h = on_the_network(cx);
+    want_network_sizes(cx, true);
+    h.disk.fail_action("sizes", "the server is gone");
+    assert!(h.go(cx, SHARE));
+    h.run(cx, Explorer::look_again);
+    assert_eq!((h.measured().len(), h.said()), (1, vec![]));
+    assert!(!h.read(cx, Explorer::is_sizing));
+    // Whoever asks is told.
+    h.disk.fail_action("sizes", "the server is gone");
+    h.run(cx, Explorer::calc_sizes);
+    assert_eq!(h.said().len(), 1);
+}
+
+#[gpui_kit::test]
+fn what_is_measured_on_the_network_stops_once_settings_no_longer_want_it(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let h = on_the_network(cx);
+    want_network_sizes(cx, true);
+    let _gate = h.disk.hold_sizes();
+    assert!(h.go(cx, SHARE));
+    want_network_sizes(cx, false);
+    assert_eq!(h.disk.sizes_stopped().len(), 1);
+    assert!(h.go(cx, FILMS));
+    assert_eq!(h.measured(), [SHARE]);
+}
+
+/// Two panes with one folder: it is measured once, and both show it.
+#[gpui_kit::test]
+fn a_folder_on_the_network_that_is_measured_already_is_not_measured_twice(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let h = on_the_network(cx);
+    want_network_sizes(cx, true);
+    let gate = h.disk.hold_sizes();
+    assert!(h.go(cx, SHARE));
+    h.run(cx, |e, cx| e.new_tab(Some(Location::parse(SHARE)), cx));
+    h.refresh(cx);
+    assert_eq!(h.measured(), [SHARE]);
+    gate.close();
+    cx.run_until_parked();
+    assert_eq!(h.size_in(cx, SHARE, "films"), Some(700));
+}
+
 fn measured_on_disk(engine: &str, on_disk: SizesOnDisk) -> Measured {
     Measured {
         total: 300,

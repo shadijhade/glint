@@ -20536,6 +20536,21 @@ msgstr ""
 "стовпець, сортування та вибір на карті використання диска. Стиснуті файли й "
 "файли в хмарі можуть займати менше"
 
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Folder sizes on the network"
+msgstr "Розміри папок у мережі"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid ""
+"Measured as you open a folder on another computer or a network drive. Glint "
+"reads everything in it for that, which can take a while. Leaving the folder "
+"stops it"
+msgstr ""
+"Вимірюються, коли ви відкриваєте папку на іншому комп’ютері або мережевому "
+"диску. Для цього Glint читає все, що в ній є, і це може тривати довго. Якщо "
+"вийти з папки, вимірювання припиниться"
+
 #. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
 #: crates/glint-views/src/components/settings/files.rs
 msgid ""

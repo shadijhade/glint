@@ -6,6 +6,9 @@
 //!   command bar says Stop, folders have "…") until it ends; Stop ends it with nothing said.
 //! - With the index ready for a folder's drive, every folder shows its subfolders' sizes as it opens and after
 //!   each refresh, quietly: from the index alone, and nothing happens when it can't answer.
+//! - No index has the folders of another computer. While Settings wants that, such a folder is measured as the person opens
+//!   it and with F5, not with each change in it, and so it is once nothing is known of it. It shows as running, Stop ends
+//!   it until the folder is opened again, and nothing is said where it fails.
 //! - A folder in an archive has every size in its listing, so its run is made from the listing itself.
 //! - A closed tab stops what it was measuring, and a folder is measured only as long as a tab shows it.
 //! - While Settings wants to know what is taken up on the disk, every answer says that too ([`TakenUp`]). The index has to
@@ -19,16 +22,17 @@
 
 use super::actions_types::{ActionFailure, ActionNotice, Measured, SizeRun, TakenUp};
 use super::errors::SizesError;
-use super::model::Explorer;
+use super::model::{Explorer, Prefs};
 use super::rows::RowSizes;
 use super::tab::Tab;
-use super::types::{ExplorerEvent, TabId};
+use super::types::{DriveKind, ExplorerEvent, TabId};
 use glint_core::sizes::SizesOnDisk;
 use glint_model::entries::SortKey;
 use glint_model::groups::GroupBy;
 use glint_model::location::Location;
+use glint_model::paths::is_network_path;
 use gpui_kit::Context;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -52,10 +56,19 @@ struct Began {
 enum Asks {
     /// The person wants its sizes.
     Person,
+    /// It is on another computer, and Settings want those measured.
+    Network,
     /// It was listed, and the index has its drive.
     Listing,
     /// The index still read what is taken up on the disk when it was asked last.
     Again,
+}
+
+impl Asks {
+    /// Whether the index alone is asked: nothing is measured, and nothing shows until it has answered.
+    const fn is_quick(self) -> bool {
+        matches!(self, Self::Listing | Self::Again)
+    }
 }
 
 impl Explorer {
@@ -89,6 +102,8 @@ impl Explorer {
     /// or a server's list of shares. A failure says `Couldn't calculate folder sizes`.
     pub fn calc_sizes(&mut self, cx: &mut Context<Self>) {
         let tab = self.active_tab_id();
+        let key = self.current_location().fold_key();
+        self.actions.left_unmeasured.remove(&key);
         self.size_folder(tab, Asks::Person, cx);
     }
 
@@ -99,8 +114,17 @@ impl Explorer {
             .filter(|run| run.running)
             .map(|run| run.lane);
         if let Some(lane) = lane {
+            self.leave_unmeasured(self.current_location().fold_key());
             self.source.cancel_folder_sizes(&lane.to_string());
         }
+    }
+
+    /// Has the folder `key` measured only when somebody asks for that or opens it again.
+    fn leave_unmeasured(&mut self, key: String) {
+        let shown: HashSet<String> = self.tabs.values().map(|tab| tab.location.fold_key()).collect();
+        let left = &mut self.actions.left_unmeasured;
+        left.retain(|key| shown.contains(key));
+        left.insert(key);
     }
 
     /// Stops measuring for nobody: folders that no tab shows any more, and what the tab `closed` was measuring.
@@ -141,9 +165,9 @@ impl Explorer {
         })
     }
 
-    /// The listing of `tab` was just shown: in an archive its sizes come with it, and where the index has the
-    /// folder's drive they are read quietly from the index.
-    pub(super) fn sizes_for_listing(&mut self, tab: TabId, cx: &mut Context<Self>) {
+    /// The listing of `tab` was just shown, of the `same` folder as before or of another: in an archive its sizes come with
+    /// it, and where the index has the folder's drive they are read quietly from the index.
+    pub(super) fn sizes_for_listing(&mut self, tab: TabId, same: bool, cx: &mut Context<Self>) {
         let _span = crate::perf::span("sizes for listing");
         let Some(shown) = self.tabs.get(&tab) else {
             return;
@@ -181,6 +205,8 @@ impl Explorer {
         } else {
             if self.sized_at_once(&shown.location) {
                 self.size_folder(tab, Asks::Listing, cx);
+            } else {
+                self.size_network_folder(tab, !same, cx);
             }
             self.look_at_everything_again(cx);
         }
@@ -190,6 +216,75 @@ impl Explorer {
     /// knows them.
     fn sized_at_once(&self, location: &Location) -> bool {
         self.indexed_location(location) || self.everything_sizes(&location.text())
+    }
+
+    /// Whether `location` is on another computer: in one of its shares, or on a drive that stands for one.
+    fn is_on_network(&self, location: &Location) -> bool {
+        // The drives are told by their letters, which the text keeps.
+        let text = location.text();
+        let letter = text.get(..2);
+        let is_its_drive = |path: &str| {
+            path.get(..2)
+                .zip(letter)
+                .is_some_and(|(of, at)| of.eq_ignore_ascii_case(at))
+        };
+        is_network_path(&text)
+            || self
+                .drives
+                .iter()
+                .any(|drive| drive.kind == DriveKind::Network && is_its_drive(&drive.path))
+    }
+
+    /// Measures what `tab` shows where that is on another computer and Settings want those measured by themselves. `anew`:
+    /// somebody opened it or asked for it again. Else only while nothing is known of it, and never again once it was
+    /// stopped or failed: a folder in which something changes all the time would be read all the time. One with files alone
+    /// has nothing to measure.
+    pub(super) fn size_network_folder(&mut self, tab: TabId, anew: bool, cx: &mut Context<Self>) {
+        let has_folders = |tab: &&Tab| tab.find.is_none() && tab.entries().iter().any(|entry| entry.dir);
+        let shown = self.tabs.get(&tab).filter(has_folders);
+        let Some(location) = shown.map(|tab| tab.location.clone()) else {
+            return;
+        };
+        if !self.network_sizes || !self.is_on_network(&location) || self.sized_at_once(&location) {
+            return;
+        }
+        let key = location.fold_key();
+        if anew {
+            self.actions.left_unmeasured.remove(&key);
+        }
+        let is_due = match self.size_run(&location) {
+            Some(run) => anew && !run.running,
+            None => !self.actions.left_unmeasured.contains(&key),
+        };
+        if is_due {
+            self.size_folder(tab, Asks::Network, cx);
+        }
+    }
+
+    /// [`Explorer::size_network_folder`] for all that is on screen and of which nothing is known.
+    pub(super) fn size_network_folders(&mut self, cx: &mut Context<Self>) {
+        if self.network_sizes {
+            for tab in self.visible_tabs() {
+                self.size_network_folder(tab, false, cx);
+            }
+        }
+    }
+
+    /// Settings may want the folders on other computers measured, or no longer: what is measured of them stops then.
+    pub(super) fn follow_network_setting(&mut self, cx: &mut Context<Self>) {
+        let wanted = Prefs::one(cx, |settings| settings.list.network_sizes);
+        if std::mem::replace(&mut self.network_sizes, wanted) == wanted {
+            return;
+        }
+        if wanted {
+            self.size_network_folders(cx);
+            return;
+        }
+        let on_network = self.tabs.values().filter(|tab| self.is_on_network(&tab.location));
+        let runs = on_network.filter_map(|tab| self.size_run(&tab.location));
+        for run in runs.filter(|run| run.running) {
+            self.source.cancel_folder_sizes(&run.lane.to_string());
+        }
     }
 
     /// The folders on screen and whether each one's sizes are there without measuring: taken before that changes, to tell
@@ -215,8 +310,8 @@ impl Explorer {
         }
     }
 
-    /// Measures `tab`'s folder. Only for a person does it show as running and say why it failed: else the index alone is
-    /// asked, and nothing is said if it can't answer.
+    /// Measures `tab`'s folder, which shows as running meanwhile, or asks the index alone for its sizes, which doesn't. Only a
+    /// person who asked for it is told why it failed.
     fn size_folder(&mut self, tab: TabId, asks: Asks, cx: &mut Context<Self>) {
         let Some(location) = self
             .tabs
@@ -229,7 +324,7 @@ impl Explorer {
         let previous = self.size_run(&location).cloned();
         self.actions.run_seq += 1;
         let run = self.actions.run_seq;
-        let index_only = asks != Asks::Person;
+        let index_only = asks.is_quick();
         if !index_only {
             // The index answers in a millisecond or two: no "calculating…" flash for it.
             let started = match &previous {
@@ -312,7 +407,7 @@ impl Explorer {
                     cx,
                 );
             }
-            Err(_) if asks != Asks::Person => {}
+            Err(_) if asks.is_quick() => {}
             Err(error) => {
                 // Only the newest run puts back what was there before it (an older, stopped run must not undo a
                 // newer one's "running").
@@ -323,11 +418,13 @@ impl Explorer {
                     });
                     self.save_sizes(&location, restored, cx);
                 }
-                if !matches!(error, SizesError::Cancelled) {
-                    cx.emit(ExplorerEvent::Action(ActionNotice::Failed {
+                match asks {
+                    _ if matches!(error, SizesError::Cancelled) => {}
+                    Asks::Person => cx.emit(ExplorerEvent::Action(ActionNotice::Failed {
                         what: ActionFailure::FolderSizes,
                         message: error.to_string(),
-                    }));
+                    })),
+                    _ => self.leave_unmeasured(location.fold_key()),
                 }
             }
         }

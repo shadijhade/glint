@@ -20303,6 +20303,21 @@ msgstr ""
 "sortowanie i wybór na mapie użycia dysku. Pliki skompresowane i pliki w "
 "chmurze mogą zajmować mniej"
 
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Folder sizes on the network"
+msgstr "Rozmiary folderów w sieci"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid ""
+"Measured as you open a folder on another computer or a network drive. Glint "
+"reads everything in it for that, which can take a while. Leaving the folder "
+"stops it"
+msgstr ""
+"Mierzone po otwarciu folderu na innym komputerze lub dysku sieciowym. Glint "
+"czyta w tym celu całą jego zawartość, co może chwilę potrwać. Opuszczenie "
+"folderu przerywa pomiar"
+
 #. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
 #: crates/glint-views/src/components/settings/files.rs
 msgid ""

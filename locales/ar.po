@@ -20783,6 +20783,20 @@ msgstr ""
 "ما تشغله الملفات والمجلدات فعلًا إلى جانب حجمها: عمود وترتيب وخيار في خريطة "
 "استخدام القرص. وقد تشغل الملفات المضغوطة والملفات السحابية مساحة أقل"
 
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Folder sizes on the network"
+msgstr "أحجام المجلدات على الشبكة"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid ""
+"Measured as you open a folder on another computer or a network drive. Glint "
+"reads everything in it for that, which can take a while. Leaving the folder "
+"stops it"
+msgstr ""
+"تُقاس عند فتح مجلد على كمبيوتر آخر أو على محرك أقراص شبكة. يقرأ Glint لذلك "
+"كل ما بداخله، وقد يستغرق هذا بعض الوقت. ومغادرة المجلد توقف القياس"
+
 #. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
 #: crates/glint-views/src/components/settings/files.rs
 msgid ""

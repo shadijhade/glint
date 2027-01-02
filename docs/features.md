@@ -184,7 +184,7 @@ The service only runs once you opt in, with every privilege removed except the t
 
 ## Sizes and space
 
--   **Folder sizes.** With instant search on, every folder shows its size as it opens, and search results show folder totals too. Otherwise one click measures them with pdu. A bar behind each size shows how it compares with the biggest in the folder.
+-   **Folder sizes.** With instant search on, every folder shows its size as it opens, and search results show folder totals too. Otherwise one click measures them with pdu. No index has the folders of another computer: with **Settings → Files → Folder sizes on the network** they are measured as you open a folder in a share or on a network drive, and again with `F5`. That is off at first, as everything in the folder is read over the network for it. Leaving the folder ends it, and so does **Stop**. A bar behind each size shows how it compares with the biggest in the folder.
 -   **Size on disk.** Off until you turn it on in **Settings → Files**. Files and folders then also say what they really take up on the disk: a column of the list beside Size, something to sort by in every view, a row in the preview, and **On disk** above the [disk usage map](#disk-usage-map), whose blocks are then as big as the space taken. A compressed or sparse file takes up less than its size, a file kept only in the cloud nothing (and it isn't downloaded to find out), nor does a tiny one that the drive keeps in its own table of files, and a file with several names in a folder is counted there once. A folder's comes with its size: from instant search, which reads it from the drive the first time it is asked, or from Glint going through the folder itself.
 -   **Clean up** is in [Tools](#tools).
 

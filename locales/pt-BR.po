@@ -19945,6 +19945,21 @@ msgstr ""
 "coluna, uma ordenação e uma opção no mapa de uso do disco. Arquivos "
 "compactados e arquivos na nuvem podem ocupar menos"
 
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Folder sizes on the network"
+msgstr "Tamanho das pastas na rede"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid ""
+"Measured as you open a folder on another computer or a network drive. Glint "
+"reads everything in it for that, which can take a while. Leaving the folder "
+"stops it"
+msgstr ""
+"Medido quando você abre uma pasta em outro computador ou em uma unidade de "
+"rede. Para isso, o Glint lê tudo o que há nela, o que pode demorar. Sair da "
+"pasta interrompe a medição"
+
 #. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
 #: crates/glint-views/src/components/settings/files.rs
 msgid ""

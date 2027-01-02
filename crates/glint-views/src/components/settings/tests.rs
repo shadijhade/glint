@@ -824,6 +824,17 @@ fn the_size_on_disk_is_off_and_brings_its_column_when_it_is_switched_on(cx: &mut
     assert_eq!(settings(&mut visual).list_columns, before.list_columns);
 }
 
+/// [#211](https://github.com/shadijhade/glint/issues/211)
+#[gpui_kit::test]
+fn folders_on_the_network_are_measured_by_themselves_once_that_is_switched_on(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (mut visual, _) = open_settings(cx, &Arc::new(Fake::new()), None);
+    go_to(&mut visual, "files");
+    assert!(!settings(&mut visual).list.network_sizes);
+    click(&mut visual, "settings-switch-network-sizes");
+    assert!(settings(&mut visual).list.network_sizes);
+}
+
 #[gpui_kit::test]
 fn a_segmented_choice_marks_the_chosen_option_and_writes_the_setting(cx: &mut TestAppContext) {
     let _guard = testing::lock();

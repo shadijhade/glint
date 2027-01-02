@@ -19953,6 +19953,20 @@ msgstr ""
 "המקום שקבצים ותיקיות תופסים בפועל, לצד גודלם: עמודה, מיון ובחירה במפת השימוש "
 "בדיסק. קבצים דחוסים וקבצים בענן עשויים לתפוס פחות"
 
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Folder sizes on the network"
+msgstr "גודלי תיקיות ברשת"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid ""
+"Measured as you open a folder on another computer or a network drive. Glint "
+"reads everything in it for that, which can take a while. Leaving the folder "
+"stops it"
+msgstr ""
+"נמדדים כשפותחים תיקייה במחשב אחר או בכונן רשת. לשם כך Glint קורא את כל מה "
+"שבתוכה, וזה עשוי לקחת זמן. יציאה מהתיקייה עוצרת זאת"
+
 #. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
 #: crates/glint-views/src/components/settings/files.rs
 msgid ""

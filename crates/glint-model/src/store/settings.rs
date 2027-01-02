@@ -574,6 +574,9 @@ pub struct ListSettings {
     /// Whether files and folders also say what they take up on the disk, off by default: in a column beside the size, as a
     /// sort, and in the Disk usage map.
     pub on_disk: bool,
+    /// Whether the folders in one on another computer are measured as that opens, off by default: no index has their
+    /// sizes, and all that is in them is read over the network for it.
+    pub network_sizes: bool,
     /// Whether Downloads is grouped by date where nothing else was chosen for it, off by default.
     pub group_downloads: bool,
     /// Whether the list keeps all of its columns where they don't fit and scrolls sideways, off by default: columns are left
@@ -1309,6 +1312,7 @@ impl Settings {
             !self.for_good.confirm,
             self.list.double_click_up,
             self.list.on_disk,
+            self.list.network_sizes,
             self.list.group_downloads,
             self.list.keep_columns,
             self.instant.everything,
@@ -1371,6 +1375,7 @@ impl Settings {
     {
         write_chosen(out, "doubleClickUp", &self.list.double_click_up)?;
         write_chosen(out, "sizeOnDisk", &self.list.on_disk)?;
+        write_chosen(out, "networkFolderSizes", &self.list.network_sizes)?;
         write_chosen(out, "groupDownloads", &self.list.group_downloads)?;
         write_chosen(out, "keepColumns", &self.list.keep_columns)?;
         write_chosen(out, "hideExtensions", &self.naming.hides_extensions)?;
@@ -1663,6 +1668,7 @@ lenient_deserialize!(Settings {
     "readmeOpen" => folder.readme_open,
     "doubleClickUp" => list.double_click_up,
     "sizeOnDisk" => list.on_disk,
+    "networkFolderSizes" => list.network_sizes,
     "groupDownloads" => list.group_downloads,
     "keepColumns" => list.keep_columns,
     "hideExtensions" => naming.hides_extensions,

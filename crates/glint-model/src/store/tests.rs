@@ -458,6 +458,17 @@ fn sizes_on_disk_are_off_and_kept_with_their_column_once_they_were_chosen() {
     assert_eq!(load_persisted(&json), state);
 }
 
+/// [#211](https://github.com/shadijhade/glint/issues/211)
+#[test]
+fn folders_on_the_network_are_measured_by_themselves_only_once_that_was_chosen() {
+    let mut state = AppState::default();
+    assert!(!persisted_json(&state).unwrap().contains("networkFolderSizes"));
+    state.settings.list.network_sizes = true;
+    let json = persisted_json(&state).unwrap();
+    assert!(json.contains(r#""networkFolderSizes":true"#), "{json}");
+    assert_eq!(load_persisted(&json), state);
+}
+
 #[test]
 fn thumbnails_are_without_their_types_icon_until_it_is_chosen_and_that_is_kept() {
     let mut state = AppState::default();

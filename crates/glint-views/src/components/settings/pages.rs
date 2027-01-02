@@ -1092,6 +1092,11 @@ pub const SEARCH: &[Entry] = &[
     ),
     entry(
         Page::Files,
+        glint_model::english!("Folder sizes on the network"),
+        "measure calculate automatically by itself lan nas smb share server mapped drive unc directory",
+    ),
+    entry(
+        Page::Files,
         glint_model::english!("Names in the grid"),
         "hide file names tiles thumbnails pictures icons labels",
     ),
