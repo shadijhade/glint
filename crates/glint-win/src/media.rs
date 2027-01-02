@@ -19,10 +19,10 @@ use windows::Win32::Foundation::{E_POINTER, ERROR_MOD_NOT_FOUND};
 use windows::Win32::Media::MediaFoundation::{
     CODECAPI_AVDecVideoThumbnailGenerationMode, IMFAttributes, IMFByteStream, IMFDXGIDeviceManager, IMFMediaType,
     IMFSample, IMFSourceReader, IMFTransform, MF_FILE_ACCESSMODE, MF_FILE_FLAGS, MF_FILE_OPENMODE, MF_MT_MAJOR_TYPE,
-    MF_MT_SUBTYPE, MF_PD_DURATION, MF_SOURCE_READER_ALL_STREAMS, MF_SOURCE_READER_ANY_STREAM,
-    MF_SOURCE_READER_MEDIASOURCE, MF_VERSION, MFMediaType_Audio, MFMediaType_Video, MFSTARTUP_FULL, MFSTARTUP_LITE,
-    MFVideoFormat_AV1, MFVideoFormat_H264, MFVideoFormat_H264_ES, MFVideoFormat_HEVC, MFVideoFormat_HEVC_ES,
-    MFVideoFormat_MP4V, MFVideoFormat_VP90,
+    MF_MT_MINIMUM_DISPLAY_APERTURE, MF_MT_SUBTYPE, MF_PD_DURATION, MF_SOURCE_READER_ALL_STREAMS,
+    MF_SOURCE_READER_ANY_STREAM, MF_SOURCE_READER_MEDIASOURCE, MF_VERSION, MFMediaType_Audio, MFMediaType_Video,
+    MFSTARTUP_FULL, MFSTARTUP_LITE, MFVideoArea, MFVideoFormat_AV1, MFVideoFormat_H264, MFVideoFormat_H264_ES,
+    MFVideoFormat_HEVC, MFVideoFormat_HEVC_ES, MFVideoFormat_MP4V, MFVideoFormat_VP90,
 };
 use windows::Win32::System::Com::StructuredStorage::PROPVARIANT;
 use windows::Win32::System::LibraryLoader::{GetProcAddress, LOAD_LIBRARY_SEARCH_SYSTEM32, LoadLibraryExW};
@@ -315,6 +315,37 @@ fn guid_of(attributes: &IMFAttributes, key: &GUID) -> Result<GUID, CallError> {
     unsafe { attributes.GetGUID(key) }.named("IMFAttributes::GetGUID")
 }
 
+/// A part of a video's frames, in pixels from their top left corner.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Area {
+    /// How far it is from the left edge.
+    pub left: u32,
+    /// How far it is from the top edge.
+    pub top: u32,
+    /// Its width.
+    pub width: u32,
+    /// Its height.
+    pub height: u32,
+}
+
+/// The part of its frames that is to be seen of a video of this type (`MF_MT_MINIMUM_DISPLAY_APERTURE`). What lies around
+/// it is there for the codec alone. `None` when the type names no part.
+#[must_use]
+pub fn shown_of(kind: &IMFMediaType) -> Option<Area> {
+    let mut area = MFVideoArea::default();
+    // SAFETY: the slice is over `area`, a local that nothing else uses meanwhile. It is made of numbers alone, without gaps
+    // between them, so its bytes can be read and any bytes may be written there.
+    let bytes = unsafe { std::slice::from_raw_parts_mut((&raw mut area).cast::<u8>(), size_of::<MFVideoArea>()) };
+    // SAFETY: the type is live, and the key and the buffer are references.
+    unsafe { kind.GetBlob(&MF_MT_MINIMUM_DISPLAY_APERTURE, bytes, None) }.ok()?;
+    Some(Area {
+        left: area.OffsetX.value.try_into().ok()?,
+        top: area.OffsetY.value.try_into().ok()?,
+        width: area.Area.cx.try_into().ok()?,
+        height: area.Area.cy.try_into().ok()?,
+    })
+}
+
 /// A source reader, which reads a file's streams and decodes them. It holds a Media Foundation start as long as
 /// it lives, so it can't outlive the platform.
 #[derive(Debug)]
@@ -592,6 +623,30 @@ mod tests {
         assert!(SourceReader::open(missing, Some(&attributes)).is_err());
         drop((kind, attributes));
         drop(running);
+    }
+
+    #[test]
+    fn a_type_says_which_part_of_its_frames_is_to_be_seen() {
+        let _running = start(Startup::Lite).unwrap();
+        let kind = create_media_type().unwrap();
+        assert_eq!(shown_of(&kind), None, "a type that says nothing of it");
+        let says = |left: i16, top: i16, width: i32, height: i32| {
+            // Each offset has a fraction before its whole pixels.
+            let [left, top] = [left, top].map(|at| [[0, 0x80], at.to_le_bytes()].concat());
+            let size = [width, height].map(i32::to_le_bytes).concat();
+            // SAFETY: the type is live, and the key and the bytes are references.
+            unsafe { kind.SetBlob(&MF_MT_MINIMUM_DISPLAY_APERTURE, &[left, top, size].concat()) }.unwrap();
+            shown_of(&kind)
+        };
+        let shown = Area {
+            left: 32,
+            top: 18,
+            width: 362,
+            height: 222,
+        };
+        assert_eq!(says(32, 18, 362, 222), Some(shown));
+        assert_eq!(says(-1, 0, 362, 222), None);
+        assert_eq!(says(0, 0, -362, 222), None);
     }
 
     /// A WAV file Windows ships, if this Windows has one.

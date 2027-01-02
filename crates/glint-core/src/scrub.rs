@@ -11,14 +11,12 @@ use crate::host::ipc::Channel;
 use crate::shell::WindowsError;
 use crate::thumbs::Pixels;
 use glint_model::num::{nearest_f32, nearest_f64, saturating_i64, saturating_usize};
-use glint_win::media::{self, Sample, SourceReader, Startup};
+use glint_win::media::{self, Area, Sample, SourceReader, Startup};
 use std::path::{Path, PathBuf};
 use std::sync::Weak;
 use std::sync::atomic::{AtomicU32, Ordering};
 use tokio::sync::Semaphore;
-use windows::Win32::Media::MediaFoundation::{
-    IMFMediaType, MF_SOURCE_READER_FIRST_VIDEO_STREAM, MF_SOURCE_READERF_ENDOFSTREAM,
-};
+use windows::Win32::Media::MediaFoundation::{MF_SOURCE_READER_FIRST_VIDEO_STREAM, MF_SOURCE_READERF_ENDOFSTREAM};
 
 /// One of a video's evenly spaced frames for scrubbing: `width` x `height` pixels of opaque BGRA rows.
 pub struct VideoFrame {
@@ -167,8 +165,7 @@ pub(crate) fn moment(path: &Path, second: Option<f64>, wanted: impl Fn() -> bool
     glint_win::com::mta();
     media::keep_started();
     let _running = media::start(Startup::Lite).map_err(failed("Media Foundation didn't start"))?;
-    let (reader, current) = open_reader(path)?;
-    let (src_w, src_h, stride) = shape(&current)?;
+    let reader = open_reader(path)?;
     let duration = nearest_f64(reader.duration().unwrap_or(0));
     let at = second.map_or_else(|| (duration / 10.0).min(10.0 * SECOND), |second| second * SECOND);
     let at = saturating_i64(at.clamp(0.0, duration));
@@ -186,35 +183,56 @@ pub(crate) fn moment(path: &Path, second: Option<f64>, wanted: impl Fn() -> bool
             }
         }
     }
-    let geometry = Geometry {
-        src_w,
-        src_h,
-        stride,
-        out_w: src_w,
-        out_h: src_h,
-    };
+    let shape = shape(&reader)?;
     let stream = MF_SOURCE_READER_FIRST_VIDEO_STREAM.0.cast_unsigned();
     let native = reader.native_media_type(stream);
     // How far the camera was turned to the left.
     let degrees = native.and_then(|native| media::u32_of(&native, &MF_MT_VIDEO_ROTATION));
     Ok(Moment {
         pixels: Pixels {
-            width: u32::try_from(src_w).unwrap_or(u32::MAX),
-            height: u32::try_from(src_h).unwrap_or(u32::MAX),
-            bgra: sample_pixels(&sample, geometry)?,
+            width: u32::try_from(shape.width).unwrap_or(u32::MAX),
+            height: u32::try_from(shape.height).unwrap_or(u32::MAX),
+            bgra: sample_pixels(&sample, shape, (shape.width, shape.height))?,
         },
         turn: u8::try_from(degrees.unwrap_or(0) / 90 % 4).unwrap_or(0),
     })
 }
 
-/// What `scale` needs to know of the frames: the source's size and stride, and the size they become.
-#[derive(Clone, Copy)]
-struct Geometry {
-    src_w: usize,
-    src_h: usize,
+/// Where the picture is in a frame that a decoder gave. The frame can be larger than it, as codecs work in blocks: 426 pixels
+/// are 432 in H.264, and 1,080 lines are 1,088.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct Shape {
+    /// How many pixels of each row come before it.
+    left: usize,
+    /// How many rows are above it.
+    top: usize,
+    /// Its width in pixels.
+    width: usize,
+    /// Its height in pixels.
+    height: usize,
+    /// How many rows the whole frame has.
+    rows: usize,
+    /// How many bytes there are from one row to the next: less than none when the rows come bottom up.
     stride: i32,
-    out_w: usize,
-    out_h: usize,
+}
+
+impl Shape {
+    /// That of a frame of so many pixels and rows, of which `shown` is to be seen: all of it without one, or when that isn't
+    /// within the frame.
+    fn new((width, rows): (usize, usize), stride: i32, shown: Option<Area>) -> Self {
+        let part = shown.map(|area| [area.left, area.top, area.width, area.height].map(|pixels| pixels as usize));
+        let within =
+            part.filter(|[left, top, wide, high]| *wide > 0 && *high > 0 && left + wide <= width && top + high <= rows);
+        let [left, top, width, height] = within.unwrap_or([0, 0, width, rows]);
+        Self {
+            left,
+            top,
+            width,
+            height,
+            rows,
+            stride,
+        }
+    }
 }
 
 /// How many units of Media Foundation's a second has.
@@ -255,20 +273,11 @@ fn read_video(mut strip: Strip, frames: &Channel<VideoFrame>) -> Result<(), Erro
     media::keep_started();
     // Media Foundation stays started until this is dropped, after all that is made below.
     let _running = media::start(Startup::Lite).map_err(failed("Media Foundation didn't start"))?;
-    let (reader, current) = open_reader(&strip.path)?;
+    let reader = open_reader(&strip.path)?;
     // A decoder that can't be told gives the same frames, and takes longer.
     let _ = reader.decode_single_pictures(MF_SOURCE_READER_FIRST_VIDEO_STREAM.0.cast_unsigned());
-    let (src_w, src_h, stride) = shape(&current)?;
     let duration = nearest_f64(reader.duration().unwrap_or(0));
     let width = strip.width.clamp(32, 512);
-    let (out_w, out_h) = output_size(width, src_w, src_h)?;
-    let geometry = Geometry {
-        src_w,
-        src_h,
-        stride,
-        out_w,
-        out_h,
-    };
     while let Some(place) = strip.next() {
         strip.there[place] = true;
         // The middle of each stretch, so the first frame isn't a black lead-in.
@@ -281,12 +290,14 @@ fn read_video(mut strip: Strip, frames: &Channel<VideoFrame>) -> Result<(), Erro
         let Some(sample) = next_sample(&reader) else {
             continue;
         };
+        let shape = shape(&reader)?;
+        let size = output_size(width, shape.width, shape.height)?;
         let frame = VideoFrame {
             place,
             width,
-            height: u32::try_from(out_h).unwrap_or(u32::MAX),
+            height: u32::try_from(size.1).unwrap_or(u32::MAX),
             seconds: duration / SECOND,
-            bgra: sample_pixels(&sample, geometry)?,
+            bgra: sample_pixels(&sample, shape, size)?,
         };
         if frames.send(frame).is_err() {
             break;
@@ -295,33 +306,35 @@ fn read_video(mut strip: Strip, frames: &Channel<VideoFrame>) -> Result<(), Erro
     Ok(())
 }
 
-/// How wide and high the frames of a video of this type are, and how many bytes there are from one row to the next: less
-/// than none when the rows come bottom up.
+/// Where the picture is in the frame that `reader` gave last. It can't be asked before there is one: the decoder finds out how
+/// large its frames are, and what is to be seen of them, when it comes to the first. Until then the reader tells what the file
+/// says, which can be the size of either.
 ///
 /// # Errors
 ///
 /// When it has no picture.
-fn shape(of: &IMFMediaType) -> Result<(usize, usize, i32), Error> {
+fn shape(reader: &SourceReader) -> Result<Shape, Error> {
     use windows::Win32::Media::MediaFoundation::{MF_MT_DEFAULT_STRIDE, MF_MT_FRAME_SIZE};
 
-    let size = media::u64_of(of, &MF_MT_FRAME_SIZE).map_err(failed("Media Foundation"))?;
-    let (width, height) = ((size >> 32) as usize, (size & 0xFFFF_FFFF) as usize);
+    let stream = MF_SOURCE_READER_FIRST_VIDEO_STREAM.0.cast_unsigned();
+    let kind = reader.media_type(stream).map_err(failed("Media Foundation"))?;
+    let size = media::u64_of(&kind, &MF_MT_FRAME_SIZE).map_err(failed("Media Foundation"))?;
+    let (width, rows) = ((size >> 32) as usize, (size & 0xFFFF_FFFF) as usize);
     match i32::try_from(width * 4) {
-        Ok(row) if width > 0 && height > 0 => {
-            let stride = media::u32_of(of, &MF_MT_DEFAULT_STRIDE).map_or(row, u32::cast_signed);
-            Ok((width, height, stride))
+        Ok(row) if width > 0 && rows > 0 => {
+            let stride = media::u32_of(&kind, &MF_MT_DEFAULT_STRIDE).map_or(row, u32::cast_signed);
+            Ok(Shape::new((width, rows), stride, media::shown_of(&kind)))
         }
         _ => Err(Error::NoPicture),
     }
 }
 
-/// A reader of the video's first stream, decoded straight to RGB whatever the video's own format, and the
-/// media type it gives.
+/// A reader of the video's first stream, decoded straight to RGB whatever the video's own format.
 ///
 /// # Errors
 ///
 /// When the video can't be opened or decoded to RGB.
-fn open_reader(path: &Path) -> Result<(SourceReader, IMFMediaType), Error> {
+fn open_reader(path: &Path) -> Result<SourceReader, Error> {
     use windows::Win32::Media::MediaFoundation::{
         MF_MT_MAJOR_TYPE, MF_MT_SUBTYPE, MF_SOURCE_READER_ENABLE_VIDEO_PROCESSING, MFMediaType_Video,
         MFVideoFormat_RGB32,
@@ -337,8 +350,7 @@ fn open_reader(path: &Path) -> Result<(SourceReader, IMFMediaType), Error> {
     reader
         .set_media_type(stream, &wanted)
         .map_err(failed("Windows can't decode this video"))?;
-    let current = reader.media_type(stream).map_err(failed("Media Foundation"))?;
-    Ok((reader, current))
+    Ok(reader)
 }
 
 /// The next frame the reader gives, trying a few times; None past the end of what can be read.
@@ -358,29 +370,34 @@ fn next_sample(reader: &SourceReader) -> Option<Sample> {
     None
 }
 
-/// The frame's pixels, scaled to the size of the tile.
+/// The pixels of the picture in a frame of this `shape`, scaled to `size`.
 ///
 /// # Errors
 ///
 /// When the frame can't be read or locked.
-fn sample_pixels(sample: &Sample, geometry: Geometry) -> Result<Vec<u8>, Error> {
+fn sample_pixels(sample: &Sample, shape: Shape, size: (usize, usize)) -> Result<Vec<u8>, Error> {
     sample
-        .read_bytes(|bytes| scale(bytes, geometry))
+        .read_bytes(|bytes| scale(bytes, shape, size))
         .map_err(failed("Media Foundation"))
 }
 
-/// BGRX rows (`stride` bytes apart, bottom up when negative) to `out_w`×`out_h` opaque BGRA, each pixel the
-/// average of the source pixels it covers (a box filter: smooth, and quick at these sizes).
-fn scale(src: &[u8], geometry: Geometry) -> Vec<u8> {
-    let Geometry {
-        src_w,
-        src_h,
+/// The picture in the BGRX rows of a frame of this `shape` to `out_w`×`out_h` opaque BGRA, each pixel the average of the
+/// source pixels it covers (a box filter: smooth, and quick at these sizes).
+fn scale(src: &[u8], shape: Shape, (out_w, out_h): (usize, usize)) -> Vec<u8> {
+    let Shape {
+        left,
+        top,
+        width: src_w,
+        height: src_h,
+        rows,
         stride,
-        out_w,
-        out_h,
-    } = geometry;
+    } = shape;
     let pitch = stride.unsigned_abs() as usize;
-    let row = |y: usize| -> usize { if stride < 0 { (src_h - 1 - y) * pitch } else { y * pitch } };
+    // Where the picture's row `y` begins.
+    let row = |y: usize| -> usize {
+        let y = if stride < 0 { rows - 1 - (top + y) } else { top + y };
+        y * pitch + left * 4
+    };
     let mut out = vec![0u8; out_w * out_h * 4];
     for oy in 0..out_h {
         let (y0, y1) = (
@@ -437,28 +454,127 @@ mod tests {
     fn scales_bgrx_to_opaque_bgra_either_way_up() {
         // 2×2: top row blue, bottom row red (BGRX).
         let top_down = [255, 0, 0, 0, 255, 0, 0, 0, 0, 0, 255, 0, 0, 0, 255, 0];
-        let out = scale(
-            &top_down,
-            Geometry {
-                src_w: 2,
-                src_h: 2,
-                stride: 8,
-                out_w: 1,
-                out_h: 2,
-            },
-        );
+        let out = scale(&top_down, Shape::new((2, 2), 8, None), (1, 2));
         assert_eq!(out, [255, 0, 0, 255, 0, 0, 255, 255], "blue then red, as BGRA");
-        let out = scale(
-            &top_down,
-            Geometry {
-                src_w: 2,
-                src_h: 2,
-                stride: -8,
-                out_w: 1,
-                out_h: 2,
-            },
-        );
+        let out = scale(&top_down, Shape::new((2, 2), -8, None), (1, 2));
         assert_eq!(out, [0, 0, 255, 255, 255, 0, 0, 255], "bottom up: red first");
+    }
+
+    #[test]
+    fn only_what_is_to_be_seen_of_a_frame_is_scaled() {
+        // 4×3 pixels, each with its number for its blue, and a fifth after each row that is no pixel.
+        let frame: Vec<u8> = [[1, 2, 3, 4, 99], [5, 6, 7, 8, 99], [9, 10, 11, 12, 99]]
+            .iter()
+            .flatten()
+            .flat_map(|blue| [*blue, 0, 0, 0])
+            .collect();
+        let blues = |stride, left, top, width: u32, height: u32| {
+            let shown = Area {
+                left,
+                top,
+                width,
+                height,
+            };
+            let shape = Shape::new((4, 3), stride, Some(shown));
+            let out = scale(&frame, shape, (shape.width, shape.height));
+            out.iter().step_by(4).copied().collect::<Vec<_>>()
+        };
+        assert_eq!(blues(20, 1, 1, 2, 2), [6, 7, 10, 11]);
+        assert_eq!(blues(-20, 1, 1, 2, 2), [6, 7, 2, 3], "bottom up");
+        assert_eq!(blues(20, 0, 0, 3, 1), [1, 2, 3]);
+        let whole = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
+        for (left, top, width, height) in [(0, 0, 4, 3), (3, 0, 2, 3), (0, 0, 4, 4), (0, 0, 0, 3)] {
+            assert_eq!(
+                blues(20, left, top, width, height),
+                whole,
+                "{left}, {top}: {width} x {height}"
+            );
+        }
+    }
+
+    /// Where a picture `width` pixels wide isn't red, and blue from its column `split` on. What is beside an edge isn't looked
+    /// at, as colors run into each other there.
+    fn wrong_color(bgra: &[u8], width: usize, split: usize) -> Option<(usize, usize, [u8; 3])> {
+        const BESIDE: usize = 3;
+        let height = bgra.len() / 4 / width;
+        let inner = |at: usize, end: usize| (BESIDE..end - BESIDE).contains(&at);
+        let (pixels, _) = bgra.as_chunks();
+        pixels.iter().enumerate().find_map(|(at, &[blue, green, red, _])| {
+            let (x, y) = (at % width, at / width);
+            let (wanted, other) = if x < split { (red, blue) } else { (blue, red) };
+            let is_right = wanted > 200 && other < 60 && green < 60;
+            let is_beside = !inner(x, width) || !inner(y, height) || x.abs_diff(split) <= BESIDE;
+            (!is_right && !is_beside).then_some((x, y, [red, green, blue]))
+        })
+    }
+
+    /// Checks that a moment of the video and the frames over its tile are red on the left and blue on the right, that the
+    /// moment is `width`×`height` and that the frames have that shape. One that Windows has no decoder for is skipped.
+    fn is_red_and_blue(video: &Path, (width, height): (u32, u32), split: usize) {
+        let moment = match moment(video, Some(0.04), || true) {
+            Err(Error::Windows {
+                what: "Windows can't decode this video",
+                ..
+            }) => {
+                eprintln!("Windows has no decoder for {}: skipped", video.display());
+                return;
+            }
+            moment => moment.expect("a frame").pixels,
+        };
+        assert_eq!((moment.width, moment.height), (width, height), "{}", video.display());
+        let wrong = wrong_color(&moment.bgra, width as usize, split);
+        assert_eq!(wrong, None, "{}", video.display());
+        let pointer = Arc::new(Pointer::default());
+        let frames = read(video, vec![false; 2], &pointer).expect("the video's frames");
+        assert!(!frames.is_empty(), "{}", video.display());
+        for frame in frames {
+            assert_eq!(
+                (frame.width, frame.height),
+                (64, 64 * height / width),
+                "{}",
+                video.display()
+            );
+            let wrong = wrong_color(&frame.bgra, 64, 64 * split / width as usize);
+            assert_eq!(wrong, None, "over its tile, {}", video.display());
+        }
+    }
+
+    /// Three frames of H.264. Each has 432×240 pixels, of which 362×222 are to be seen: red ones, and blue ones from the
+    /// 192nd on. Right of them and below them is green.
+    const PART_OF_A_FRAME: &[u8] = include_bytes!("scrub/fixtures/part-of-a-frame.mp4");
+
+    #[test]
+    fn nothing_is_seen_of_what_a_codec_has_around_the_picture() {
+        let scratch = crate::testing::Scratch::new("scrub-part");
+        let video = scratch.path().join("part.mp4");
+        std::fs::write(&video, PART_OF_A_FRAME).expect("a test video");
+        is_red_and_blue(&video, (362, 222), 192);
+    }
+
+    #[test]
+    #[ignore = "needs FFmpeg on the PATH to make test videos"]
+    fn a_video_of_a_size_that_its_codec_doesnt_work_with_is_shown_as_it_is() {
+        let scratch = crate::testing::Scratch::new("scrub-sizes");
+        let (low, full) = ((426, 240), (1920, 1080));
+        let kinds = [
+            ("h264.mp4", "libx264", low),
+            ("h264 full.mp4", "libx264", full),
+            ("h265.mp4", "libx265", low),
+            ("h265 full.mp4", "libx265", full),
+            ("vp9.webm", "libvpx-vp9", low),
+        ];
+        for (name, codec, (width, height)) in kinds {
+            let video = scratch.path().join(name);
+            let half = width / 2;
+            let picture = format!(
+                "color=red:size={width}x{height}:duration=1:rate=10,drawbox=x={half}:w={half}:h={height}:color=blue:t=fill"
+            );
+            let args = ["-f", "lavfi", "-i", &picture, "-pix_fmt", "yuv420p", "-c:v", codec];
+            if !makes(&video, &args) {
+                return;
+            }
+            is_red_and_blue(&video, (width, height), half as usize);
+        }
     }
 
     #[test]
