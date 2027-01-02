@@ -338,6 +338,7 @@ mod tests {
                 Language::PtBr,
                 Language::He,
                 Language::Vi,
+                Language::Uk,
                 Language::Ar,
                 Language::ZhHans,
             ] {

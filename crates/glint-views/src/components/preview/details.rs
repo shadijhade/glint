@@ -358,6 +358,7 @@ mod tests {
             Language::PtBr,
             Language::He,
             Language::Vi,
+            Language::Uk,
         ] {
             let said = speaking(language, || brief(&entry));
             let place = said.place.expect("it is in a folder");
@@ -431,6 +432,7 @@ mod tests {
             Language::PtBr,
             Language::He,
             Language::Vi,
+            Language::Uk,
         ] {
             let rows = speaking(language, || rows(&photo, Some(&media), false));
             let keys: Vec<_> = rows.iter().map(|row| row.key).collect();
@@ -481,6 +483,7 @@ mod tests {
             Language::PtBr,
             Language::He,
             Language::Vi,
+            Language::Uk,
         ] {
             for label in labels {
                 // German writes these two as English does, and Polish and Vietnamese write "Album" the same way.

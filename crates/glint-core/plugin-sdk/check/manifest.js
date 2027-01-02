@@ -9,7 +9,7 @@ import { hiddenIn, inOneLine, linesOf, readJson } from "./text.js";
 export const CATEGORIES = ["pictures", "documents", "media", "developer", "places", "order", "looks"];
 
 /** The languages of Glint. */
-export const LANGUAGES = ["ar", "de", "en", "es", "he", "pl", "pt", "pt-BR", "ru", "tr", "vi", "zh-CN"];
+export const LANGUAGES = ["ar", "de", "en", "es", "he", "pl", "pt", "pt-BR", "ru", "tr", "uk", "vi", "zh-CN"];
 
 /** Licenses that let anybody read, change and pass on the code. */
 export const LICENSES = [

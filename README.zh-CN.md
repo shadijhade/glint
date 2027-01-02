@@ -25,7 +25,7 @@
 >
 > **1.1** 带来了照片视图、自定义快捷键和功能完整的便携版（[发行说明](https://github.com/shadijhade/glint/releases/tag/v1.1.0)，英文）。**如果你从 1.0 或更早的版本升级：** 用 Glint 创建过的带密码的 7z 文件，请用新版本重新创建，旧文件的密码比应有的更容易被猜出；便携版请最后手动更新一次：退出 Glint，把新的 zip 解压到原来的文件夹并覆盖，你的数据会保留。
 >
-> **1.0** 带来了覆盖整个窗口的**主题**（[118 款](https://shadijhade.github.io/glint-themes/)，也可以只选用其中一部分外观）、**插件市场**（现有 [17 款插件](https://shadijhade.github.io/glint-plugins/)：Git、3D 模型、PDF 页面整理、照片编辑、SFTP/S3、字体预览、主题工坊等），以及在快速预览中整理照片。Glint 的界面共有 11 种语言。
+> **1.0** 带来了覆盖整个窗口的**主题**（[118 款](https://shadijhade.github.io/glint-themes/)，也可以只选用其中一部分外观）、**插件市场**（现有 [17 款插件](https://shadijhade.github.io/glint-plugins/)：Git、3D 模型、PDF 页面整理、照片编辑、SFTP/S3、字体预览、主题工坊等），以及在快速预览中整理照片。Glint 的界面共有 12 种语言。
 
 ## 为什么用 Glint
 

@@ -59,10 +59,23 @@ fn with_its_unit(text: String, language: Language) -> String {
         (" s", " с"),
         (" fps", " кадр/с"),
     ];
-    if language != Language::Ru {
-        return text;
-    }
-    let own = RUSSIAN.iter().find_map(|(latin, own)| {
+    const UKRAINIAN: [(&str, &str); 9] = [
+        (" B", " Б"),
+        (" KB", " КБ"),
+        (" MB", " МБ"),
+        (" GB", " ГБ"),
+        (" TB", " ТБ"),
+        (" PB", " ПБ"),
+        (" ms", " мс"),
+        (" s", " с"),
+        (" fps", " кадр/с"),
+    ];
+    let units = match language {
+        Language::Ru => &RUSSIAN,
+        Language::Uk => &UKRAINIAN,
+        _ => return text,
+    };
+    let own = units.iter().find_map(|(latin, own)| {
         let number = text.strip_suffix(latin)?;
         Some(format!("{number}{own}"))
     });

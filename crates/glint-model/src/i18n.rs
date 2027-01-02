@@ -58,12 +58,14 @@ pub enum Language {
     He = 10,
     /// Vietnamese, from locales/vi.po.
     Vi = 11,
+    /// Ukrainian, from locales/uk.po: like Russian, with "one" and "few" forms for counts.
+    Uk = 12,
 }
 
 impl Language {
     /// The languages Settings offers: all but the pseudo-language, in the order of their own names ([`Self::own_name`]),
     /// the Latin ones first.
-    pub const OFFERED: [Language; 11] = [
+    pub const OFFERED: [Language; 12] = [
         Language::De,
         Language::En,
         Language::Es,
@@ -72,6 +74,7 @@ impl Language {
         Language::Vi,
         Language::Tr,
         Language::Ru,
+        Language::Uk,
         Language::He,
         Language::Ar,
         Language::ZhHans,
@@ -93,11 +96,12 @@ impl Language {
             Language::PtBr => "Português (Brasil)",
             Language::He => "עברית",
             Language::Vi => "Tiếng Việt",
+            Language::Uk => "Українська",
         }
     }
 
     /// The language's code, as `GLINT_LANGUAGE` and its catalog's file name have it: "en", "zh-CN", "de", "ar",
-    /// "ru", "es", "tr", "pl", "pt-BR", "he", "vi", "qps-ploc".
+    /// "ru", "es", "tr", "pl", "pt-BR", "he", "vi", "uk", "qps-ploc".
     #[must_use]
     pub fn code(self) -> &'static str {
         match self {
@@ -113,6 +117,7 @@ impl Language {
             Language::PtBr => "pt-BR",
             Language::He => "he",
             Language::Vi => "vi",
+            Language::Uk => "uk",
         }
     }
 
@@ -128,7 +133,7 @@ impl Language {
     /// The language a code names: `GLINT_LANGUAGE`, or one of Windows' language names. English for "en" and "en-…",
     /// Turkish for "tr" and "tr-…", Vietnamese for "vi" and "vi-…", Brazilian Portuguese for "pt" and "pt-BR",
     /// German for "de" and "de-…" (Germany, Austria, Switzerland…), Arabic for "ar" and "ar-…", Russian for "ru" and
-    /// "ru-…", Spanish for "es" and "es-…" (Spain, Mexico, Argentina…), Polish for "pl" and "pl-…", Hebrew for "he"
+    /// "ru-…", Ukrainian for "uk" and "uk-…", Spanish for "es" and "es-…" (Spain, Mexico, Argentina…), Polish for "pl" and "pl-…", Hebrew for "he"
     /// and "he-…"; Chinese (Simplified) for "zh", "zh-CN", "zh-SG", "zh-Hans-…" and any other Chinese but these:
     /// "zh-TW", "zh-HK", "zh-MO" and "zh-Hant-…" are Traditional, which has no catalog yet, and `None` lets them fall
     /// through to the next language (English, not Simplified). The pseudo-language for "qps-ploc".
@@ -147,6 +152,7 @@ impl Language {
             "pt" if matches!(parts.next(), None | Some("br")) => Some(Language::PtBr),
             "he" => Some(Language::He),
             "vi" => Some(Language::Vi),
+            "uk" => Some(Language::Uk),
             "qps" if code == "qps-ploc" => Some(Language::Pseudo),
             "zh" => {
                 let rest: Vec<&str> = parts.collect();
@@ -225,6 +231,7 @@ fn from_byte(byte: u8) -> Language {
         9 => Language::PtBr,
         10 => Language::He,
         11 => Language::Vi,
+        12 => Language::Uk,
         _ => Language::En,
     }
 }
@@ -249,7 +256,8 @@ pub fn is_rtl(language: Language) -> bool {
         | Language::Tr
         | Language::Pl
         | Language::PtBr
-        | Language::Vi => false,
+        | Language::Vi
+        | Language::Uk => false,
     }
 }
 
@@ -257,12 +265,14 @@ pub fn is_rtl(language: Language) -> bool {
 /// - Arabic's "zero", "two", "few" (3 to 10, and 103 to 110…) and "many" (11 to 99, and 111 to 199…);
 /// - Russian's "one" for the counts after 1 that end in 1 (21, 101, but not 11 or 111), and "few" for those that end
 ///   in 2, 3 or 4 (2, 23, 104, but not 12 to 14);
+/// - Ukrainian's "one" for counts after 1 that end in 1 (21, 101, but not 11 or 111), and "few" for those that end
+///   in 2, 3 or 4 (2, 23, 104, but not 12 to 14);
 /// - Polish's "few" for counts that end in 2, 3 or 4 (2, 23, 104, but not 12 to 14);
 /// - Hebrew's "two" for 2.
 ///
 /// `None` for 1 and for every other count, which take the two texts every language has ("{n} file" and "{n} files").
-/// Russian's and Polish's "{n} files" is what CLDR calls their "many": 0, 5 to 20, 25 to 30… (and 21, 31, 101… in
-/// Polish).
+/// Russian's and Ukrainian's "{n} files" is what CLDR calls their "many": 0, 5 to 20, 25 to 30…; Polish's also has
+/// 21, 31, 101… in this form.
 #[must_use]
 pub fn count_form(language: Language, n: usize) -> Option<&'static str> {
     match language {
@@ -277,6 +287,12 @@ pub fn count_form(language: Language, n: usize) -> Option<&'static str> {
             (1, _, _) | (_, 11..=14, _) => None,
             (_, _, 1) => Some("one"),
             (_, _, 2..=4) => Some("few"),
+            _ => None,
+        },
+        Language::Uk => match (n % 100, n % 10) {
+            (11..=14, _) => None,
+            (_, 1) if n != 1 => Some("one"),
+            (_, 2..=4) => Some("few"),
             _ => None,
         },
         Language::Pl => match (n % 100, n % 10) {
@@ -354,6 +370,7 @@ fn catalog(language: Language) -> &'static [(&'static str, &'static str)] {
         Language::PtBr => catalogs::PT_BR,
         Language::He => catalogs::HE,
         Language::Vi => catalogs::VI,
+        Language::Uk => catalogs::UK,
     }
 }
 
@@ -1145,7 +1162,8 @@ mod tests {
         assert_eq!(language_of(&["ar-SA", "en-US"]), Language::Ar);
         assert_eq!(language_of(&["ar-EG"]), Language::Ar);
         assert_eq!(language_of(&["ru-RU", "en-US"]), Language::Ru);
-        assert_eq!(language_of(&["uk-UA", "ru-UA"]), Language::Ru);
+        assert_eq!(language_of(&["uk-UA", "ru-UA"]), Language::Uk);
+        assert_eq!(language_of(&["uk-UA", "en-US"]), Language::Uk);
         assert_eq!(language_of(&["es-ES", "en-US"]), Language::Es);
         assert_eq!(language_of(&["es-419"]), Language::Es);
         assert_eq!(language_of(&["tr-TR", "en-US"]), Language::Tr);
@@ -1191,7 +1209,7 @@ mod tests {
                 "Türkçe"
             ]
         );
-        assert_eq!(names[7..], ["Русский", "עברית", "العربية", "简体中文"]);
+        assert_eq!(names[7..], ["Русский", "Українська", "עברית", "العربية", "简体中文"]);
         for language in Language::OFFERED {
             assert_eq!(language.own_name().contains(is_rtl_letter), is_rtl(language));
         }
@@ -1212,6 +1230,7 @@ mod tests {
             Language::PtBr,
             Language::He,
             Language::Vi,
+            Language::Uk,
         ] {
             assert_eq!(Language::from_code(language.code()), Some(language));
             // The language in use is kept as one byte: each must come back as itself.
@@ -1228,6 +1247,8 @@ mod tests {
         assert_eq!(Language::from_code("pl-PL"), Some(Language::Pl));
         assert_eq!(Language::from_code("he-IL"), Some(Language::He));
         assert_eq!(Language::from_code("vi-VN"), Some(Language::Vi));
+        assert_eq!(Language::from_code("uk-UA"), Some(Language::Uk));
+        assert_eq!(Language::from_code("uk_UA"), Some(Language::Uk));
         assert_eq!(Language::from_code("zh-MO"), None);
         assert_eq!(Language::from_code("qps"), None);
         assert_eq!(Language::from_code(""), None);
@@ -1239,6 +1260,7 @@ mod tests {
         assert!(!is_rtl(Language::Pl));
         assert!(!is_rtl(Language::PtBr));
         assert!(!is_rtl(Language::Vi));
+        assert!(!is_rtl(Language::Uk));
         assert!(is_rtl(Language::Ar));
         assert!(is_rtl(Language::He));
     }
@@ -1302,6 +1324,19 @@ mod tests {
                 0, 1, 5, 10, 11, 12, 14, 15, 20, 21, 25, 31, 100, 101, 111, 112, 114, 1000,
             ],
         );
+    }
+
+    #[test]
+    fn ukrainian_counts_go_by_their_last_digits() {
+        let takes = |form: Option<&str>, counts: &[usize]| {
+            for &n in counts {
+                assert_eq!(count_form(Language::Uk, n), form, "{n}");
+            }
+        };
+        takes(Some("one"), &[21, 31, 101, 121, 1001]);
+        takes(Some("few"), &[2, 3, 4, 22, 24, 102, 1004]);
+        // 1 uses the singular source string; other counts use the base plural string.
+        takes(None, &[0, 1, 5, 10, 11, 12, 14, 15, 20, 25, 100, 111, 112, 114, 1000]);
     }
 
     #[test]
