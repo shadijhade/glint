@@ -230,6 +230,15 @@ pub fn from_and_to(folder: &Path) -> (PathBuf, PathBuf) {
     (folder.join("from here"), folder.join("to there"))
 }
 
+/// Whether `title`, which Windows wrote, has each of `names`. Its words are only known for a Windows in English: in another
+/// language the title is taken as it is, as long as there is one.
+#[must_use]
+pub fn is_titled(title: &str, names: &[&str]) -> bool {
+    let is_english =
+        crate::locale::user_languages().is_ok_and(|all| all.first().is_some_and(|name| name.starts_with("en")));
+    !title.is_empty() && (!is_english || names.iter().all(|name| title.contains(name)))
+}
+
 /// Has Windows do `work` with `files` new files in `folder`, waiting for as long as `each` before each of them. Says
 /// whether it did all of it, which it didn't when someone cancelled. Its window and its questions are on the desktop that
 /// this process was started on, so this is for one that [`unseen`](crate::desktop::unseen) runs.

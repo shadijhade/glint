@@ -9,7 +9,7 @@ use glint_win::desktop::unseen;
 use glint_win::file_dialog::testing::wait;
 use glint_win::message::{AppMessage, Procedure, Window, send_close};
 use glint_win::operation_window::testing::{
-    Work, done, done_as_before, from_and_to, keep_a_window, let_go, window_where,
+    Work, done, done_as_before, from_and_to, is_titled, keep_a_window, let_go, window_where,
 };
 use std::process::{Child, Command, Stdio};
 use std::sync::atomic::{AtomicBool, AtomicIsize, AtomicU8, Ordering};
@@ -425,8 +425,7 @@ fn a_copy_is_shown_held_and_cancelled_and_its_window_never_seen() {
     assert_eq!(theirs.program, std::env::current_exe().ok());
     assert_ne!(theirs.called, "");
     let title = &theirs.title;
-    // Windows localizes its progress title to this PC's display language.
-    assert!(!title.is_empty(), "{title}");
+    assert!(is_titled(title, &["from here", "to there"]), "{title}");
     assert_eq!(one.progress.points.1, 1000);
 
     // Someone switches it off and on again.

@@ -1,7 +1,7 @@
 //! Windows' window for a slow copy, read, hidden, paused, cancelled and answered from another thread, on a desktop that
 //! nobody sees.
 
-use super::testing::{Work, done, done_as_before, from_and_to, let_go, window_where};
+use super::testing::{Work, done, done_as_before, from_and_to, is_titled, let_go, window_where};
 use super::*;
 use crate::desktop::unseen;
 use crate::file_dialog::testing::wait;
@@ -233,8 +233,7 @@ fn a_slow_copy_is_read_while_hidden_and_paused_and_cancelled() {
             panic!("one tile with an operation: {said:?}")
         };
         let what = tile.title.to_str().expect("text");
-        // Windows localizes its progress title to this PC's display language.
-        assert!(!what.is_empty(), "{what}");
+        assert!(is_titled(what, &["from here", "to there"]), "{what}");
         // It goes on, and says so.
         let on = || only_bar(window).expect("its bar").done.0;
         let before = on();
@@ -296,7 +295,7 @@ fn taken_names_are_answered_in_a_hidden_window() {
             assert_eq!(titled(window), Titled::Question);
             let question = the_question(&tiles, window);
             assert!(words(&question.text).contains("file 004"), "{question:?}");
-            assert!(!question.title.is_empty(), "{question:?}");
+            assert!(is_titled(words(&question.title), &["to there"]), "{question:?}");
             assert_eq!(question.answers, [Answer::Replace, Answer::Skip, Answer::Compare]);
             let bar = only_bar(window).expect("its bar");
             assert!(!bar.drawn);

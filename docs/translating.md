@@ -15,7 +15,7 @@ Glint's interface is written in English, and each language's translation is a ge
 | `pt-BR.po` | Portuguese (Brazil), translated by PortgasDev ([#30](https://github.com/shadijhade/glint/issues/30)) |
 | `he.po` | Hebrew, written right to left as Arabic is, translated by Amlaach ([#65](https://github.com/shadijhade/glint/issues/65)) |
 | `vi.po` | Vietnamese, asked for by congcaoca ([#68](https://github.com/shadijhade/glint/issues/68)) |
-| `uk.po` | Ukrainian |
+| `uk.po` | Ukrainian, translated by VoronUA1 ([#227](https://github.com/shadijhade/glint/pull/227)) |
 
 Glint shows a language when Windows' display language is that language, or when it's chosen in **Settings →
 Appearance → Interface language**. Any text a catalog hasn't translated yet shows in English, so a catalog can be
