@@ -585,6 +585,10 @@ pub struct ListSettings {
     pub network_sizes: bool,
     /// Whether Downloads is grouped by date where nothing else was chosen for it, off by default.
     pub group_downloads: bool,
+    /// How the titles of groups look, in the list and in the grid.
+    pub group_titles: GroupTitles,
+    /// Whether the left button held down on a file or a folder for a second opens it, off by default: a double-click does.
+    pub hold_opens: bool,
     /// Whether the list keeps all of its columns where they don't fit and scrolls sideways, off by default: columns are left
     /// out.
     pub keep_columns: bool,
@@ -820,6 +824,20 @@ pub struct StatusSettings {
     /// Whether the list and the grid have a button each at its end, off by default.
     pub view_buttons: bool,
 }
+
+/// How the titles of groups stand out among the files.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum GroupTitles {
+    /// In small letters, over a quiet line.
+    #[default]
+    Small,
+    /// As large as the files' names and in the accent color, over a line of that.
+    Accent,
+    /// As large as the files' names, on a band of the accent color.
+    Band,
+}
+
 /// How the bar under the files counts the items.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -1354,6 +1372,8 @@ impl Settings {
             self.list.on_disk,
             self.list.network_sizes,
             self.list.group_downloads,
+            is_chosen(&self.list.group_titles),
+            self.list.hold_opens,
             self.list.keep_columns,
             self.instant.everything,
             self.naming.hides_extensions,
@@ -1418,6 +1438,8 @@ impl Settings {
         write_chosen(out, "sizeOnDisk", &self.list.on_disk)?;
         write_chosen(out, "networkFolderSizes", &self.list.network_sizes)?;
         write_chosen(out, "groupDownloads", &self.list.group_downloads)?;
+        write_chosen(out, "groupTitles", &self.list.group_titles)?;
+        write_chosen(out, "holdOpens", &self.list.hold_opens)?;
         write_chosen(out, "keepColumns", &self.list.keep_columns)?;
         write_chosen(out, "hideExtensions", &self.naming.hides_extensions)?;
         write_switched_off(out, "nameNewArchives", self.naming.new_archives)?;
@@ -1718,6 +1740,8 @@ lenient_deserialize!(Settings {
     "sizeOnDisk" => list.on_disk,
     "networkFolderSizes" => list.network_sizes,
     "groupDownloads" => list.group_downloads,
+    "groupTitles" => list.group_titles,
+    "holdOpens" => list.hold_opens,
     "keepColumns" => list.keep_columns,
     "hideExtensions" => naming.hides_extensions,
     "nameNewArchives" => naming.new_archives,

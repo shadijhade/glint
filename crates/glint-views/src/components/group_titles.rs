@@ -9,8 +9,9 @@ use crate::components::menus::{Entry, MenuViewEvent, Node, OpenMenu, Opens, tool
 use crate::explorer::{Explorer, Rows, Selection};
 use crate::kit::prelude::*;
 use crate::theme::Tokens;
-use crate::{i18n, t, theme};
+use crate::{i18n, state, t, theme};
 use glint_model::groups::GroupHeader;
+use glint_model::store::GroupTitles;
 
 /// A view that shows the items of its pane in groups.
 pub(crate) trait Grouped: Sized + 'static {
@@ -80,40 +81,59 @@ impl TitleState {
     }
 }
 
-/// The title `header` of the group `index`, drawn as `state` says, with `pad` beside it.
+/// The line of a title, as Settings say that titles look ([issue 231](https://github.com/shadijhade/glint/issues/231)).
+fn lined<E: Styled>(title: E, look: GroupTitles, t: &Tokens) -> E {
+    match look {
+        GroupTitles::Small => title
+            .items_end()
+            .pb(space(1.))
+            .border_b_1()
+            .border_color(t.border.opacity(0.7))
+            .text_size(theme::size::XS),
+        GroupTitles::Accent => title
+            .items_end()
+            .pb(space(0.5))
+            .border_b_1()
+            .border_color(t.primary.opacity(0.5))
+            .text_size(theme::size::SM),
+        GroupTitles::Band => title
+            .items_center()
+            .rounded(theme::size::RADIUS_ROW)
+            .bg(t.primary.opacity(0.12))
+            .text_size(theme::size::SM),
+    }
+}
+
+/// The title `header` of the group `index`, drawn as `seen` says, with `pad` beside it.
 pub(crate) fn title<V: Grouped>(
     header: &GroupHeader,
     index: usize,
-    state: TitleState,
+    seen: TitleState,
     pad: Rems,
     t: &Tokens,
     cx: &mut Context<V>,
 ) -> AnyElement {
+    let look = state::settings(cx).list.group_titles;
     let counted = header_count(header.count, (header.size > 0).then_some(header.size));
-    let is_current = state.focused && !state.inactive;
-    let mark = state.marked.then(|| theme::selected_mark(state.inactive, cx).fill);
+    let is_current = seen.focused && !seen.inactive;
+    let mark = seen.marked.then(|| theme::selected_mark(seen.inactive, cx).fill);
     let edge = if is_current {
         t.primary.opacity(0.7)
     } else {
         transparent_black()
     };
     // Named groups, so a screen reader hears which kind the rows after one belong to.
-    row_start()
+    lined(row_start(), look, t)
         .id(("file-group", index))
         .role(Role::Group)
         .aria_label(header.label.clone())
         .aria_description(counted.clone())
         .when(header.folded, |title| title.aria_expanded(false))
-        .when(state.focused, StatefulInteractiveElement::aria_active_descendant)
+        .when(seen.focused, StatefulInteractiveElement::aria_active_descendant)
         .w_full()
         .h(ROW_HEIGHT)
         .flex_none()
-        .items_end()
         .px(pad)
-        .pb(space(1.))
-        .border_b_1()
-        .border_color(t.border.opacity(0.7))
-        .text_size(theme::size::XS)
         .on_mouse_down(
             MouseButton::Right,
             cx.listener({
@@ -136,7 +156,7 @@ pub(crate) fn title<V: Grouped>(
                 .border_color(edge)
                 .when_some(mark, Styled::bg)
                 .children((!header.key.is_empty()).then(|| arrow(header, index, t, cx)))
-                .child(words(header, index, counted, t, cx)),
+                .child(words(header, index, counted, look, t, cx)),
         )
         .test_support()
         .into_any_element()
@@ -184,10 +204,16 @@ fn words<V: Grouped>(
     header: &GroupHeader,
     index: usize,
     counted: String,
+    look: GroupTitles,
     t: &Tokens,
     cx: &mut Context<V>,
 ) -> impl IntoElement + use<V> {
     let (first, over) = (header.first, t.accent);
+    let ink = if look == GroupTitles::Accent {
+        t.primary
+    } else {
+        t.foreground
+    };
     row_start()
         .id(("file-group-title", index))
         .role(Role::Button)
@@ -209,10 +235,15 @@ fn words<V: Grouped>(
         .child(
             div()
                 .font_weight(FontWeight::SEMIBOLD)
-                .text_color(t.foreground)
+                .text_color(ink)
                 .child(isolate(header.label.clone())),
         )
-        .child(div().text_color(t.muted_foreground).child(counted))
+        .child(
+            div()
+                .text_size(theme::size::XS)
+                .text_color(t.muted_foreground)
+                .child(counted),
+        )
         .test_support()
 }
 

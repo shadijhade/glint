@@ -4084,6 +4084,7 @@ msgid "Yesterday {time}"
 msgstr "Ontem às {time}"
 
 #: crates/glint-model/src/grid.rs crates/glint-model/src/style.rs
+#: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/text.rs
 msgid "Small"
 msgstr "Pequeno"
@@ -19924,6 +19925,20 @@ msgstr "Lista"
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs
+msgid "Hold the button to open"
+msgstr "Manter pressionado para abrir"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid ""
+"Keep the left mouse button down on a file or folder for a second. Handy "
+"where double-clicks don't always work, which still open it too"
+msgstr ""
+"Mantenha o botão esquerdo do mouse pressionado sobre um arquivo ou uma pasta "
+"por um segundo. Útil quando o clique duplo nem sempre funciona, e ele também "
+"continua abrindo"
+
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
 msgid "Double-click an empty part to go up"
 msgstr "Clicar duas vezes em uma área vazia para subir um nível"
 
@@ -19946,6 +19961,27 @@ msgstr ""
 "Arquivos mantidos sobre uma pasta por meio segundo a abrem, para você "
 "soltá-los mais adentro. As guias e as pastas da barra lateral e da barra de "
 "endereços se abrem de qualquer forma"
+
+#. how the titles over groups of files look, such as “Today” or “Images”.
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Group titles"
+msgstr "Títulos dos grupos"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid "How the titles over groups of files stand out, such as Today or Images"
+msgstr ""
+"Como os títulos sobre os grupos de arquivos se destacam, como Hoje ou Imagens"
+
+#. how a title is drawn: its words have the accent color.
+#: crates/glint-views/src/components/settings/files.rs
+msgid "In color"
+msgstr "Em cores"
+
+#. how a title is drawn: on a strip of color.
+#: crates/glint-views/src/components/settings/files.rs
+msgid "On a band"
+msgstr "Em uma faixa"
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs

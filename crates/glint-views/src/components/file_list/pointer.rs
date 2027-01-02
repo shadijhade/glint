@@ -149,7 +149,8 @@ impl FileList {
     /// eye), the pointer at `at`. It changes how the folder is laid out, never which folder it is: a notch in is
     /// the grid at its smallest tiles ([`FileListEvent::ZoomIn`]), with the item under the pointer where it was.
     /// The list is as far out as the zoom goes, and columns have one size: there the pane's stage gives a
-    /// little, once a spin ([`FileListEvent::Limit`]). Nothing while a name is being typed.
+    /// little, once a spin ([`FileListEvent::Limit`]), as it does at once for whoever keeps the view. Nothing while a
+    /// name is being typed.
     pub(super) fn zoom_by(&mut self, delta: f32, at: Point<Pixels>, window: &Window, cx: &mut Context<Self>) {
         let turn = self.wheel.turn(delta, Instant::now());
         if turn.steps == 0 {
@@ -162,7 +163,8 @@ impl FileList {
         if tab.renaming.is_some() {
             return;
         }
-        if inward && tab.view == crate::explorer::ViewMode::List {
+        let leaves = !crate::state::settings(cx).grid.zoom_keeps_view;
+        if inward && leaves && tab.view == crate::explorer::ViewMode::List {
             let anchor = self.anchor_at(Some(at), window);
             cx.emit(FileListEvent::ZoomIn { anchor });
         } else if self.wheel.first_bump() {
@@ -212,11 +214,13 @@ impl FileList {
     }
 
     /// A press on an item may turn into a drag: remembered with where it began (`press.current`).
-    pub(super) fn begin_press(&mut self, narrow_to: Option<PathBuf>, at: Point<Pixels>) {
+    /// What opens the item when the button stays down on it goes with the press.
+    pub(super) fn begin_press(&mut self, narrow_to: Option<PathBuf>, at: Point<Pixels>, opens: Option<Task<()>>) {
         self.press = Some(Press {
             narrow_to,
             at,
             sweeps: None,
+            _opens: opens,
         });
         self.tracking.set(true);
     }

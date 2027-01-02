@@ -393,6 +393,41 @@ fn a_double_click_that_goes_up_is_off_and_kept_once_it_was_chosen() {
     assert_eq!(load_persisted(&json), state);
 }
 
+/// [#219](https://github.com/shadijhade/glint/issues/219), [#231](https://github.com/shadijhade/glint/issues/231) and
+/// [#232](https://github.com/shadijhade/glint/issues/232)
+#[test]
+fn what_drives_titles_and_the_wheel_do_is_kept_once_it_was_chosen() {
+    let mut state = AppState::default();
+    let json = persisted_json(&state).unwrap();
+    for name in [
+        "thisPcTiles",
+        "networkTiles",
+        "groupTitles",
+        "holdOpens",
+        "zoomKeepsView",
+    ] {
+        assert!(!json.contains(name), "{name} in {json}");
+    }
+    state.settings.drive_tiles = DriveTileSettings {
+        this_pc: true,
+        network: true,
+    };
+    state.settings.list.group_titles = GroupTitles::Band;
+    state.settings.list.hold_opens = true;
+    state.settings.grid.zoom_keeps_view = true;
+    let json = persisted_json(&state).unwrap();
+    for kept in [
+        r#""thisPcTiles":true"#,
+        r#""networkTiles":true"#,
+        r#""groupTitles":"band""#,
+        r#""holdOpens":true"#,
+        r#""zoomKeepsView":true"#,
+    ] {
+        assert!(json.contains(kept), "{kept} in {json}");
+    }
+    assert_eq!(load_persisted(&json), state);
+}
+
 #[test]
 fn downloads_by_date_is_off_and_kept_once_it_was_chosen() {
     let mut state = AppState::default();

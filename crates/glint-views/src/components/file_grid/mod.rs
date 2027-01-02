@@ -119,6 +119,8 @@ struct Press {
     /// Pressing an item of a multi-selection keeps the selection until release, so all of it can be dragged;
     /// released without dragging, the selection narrows to this item.
     narrow_to: Option<PathBuf>,
+    /// What opens the item once the button has been down on it for long.
+    _opens: Option<Task<()>>,
 }
 
 /// A marquee being dragged out over the empty part.

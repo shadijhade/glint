@@ -3892,6 +3892,7 @@ msgid "Yesterday {time}"
 msgstr "昨天 {time}"
 
 #: crates/glint-model/src/grid.rs crates/glint-model/src/style.rs
+#: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/text.rs
 msgid "Small"
 msgstr "小"
@@ -19318,6 +19319,17 @@ msgstr "列表"
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs
+msgid "Hold the button to open"
+msgstr "按住鼠标键打开"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid ""
+"Keep the left mouse button down on a file or folder for a second. Handy "
+"where double-clicks don't always work, which still open it too"
+msgstr "在文件或文件夹上按住鼠标左键一秒。适合双击有时失灵的情况；双击仍然可以打开"
+
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
 msgid "Double-click an empty part to go up"
 msgstr "双击空白处转到上级文件夹"
 
@@ -19337,6 +19349,26 @@ msgid ""
 "further in. Tabs, and folders in the sidebar and the address bar, open "
 "either way"
 msgstr "拖着文件在文件夹上停留半秒，该文件夹就会打开，以便放到更里层。标签页以及侧边栏和地址栏中的文件夹始终会这样打开"
+
+#. how the titles over groups of files look, such as “Today” or “Images”.
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Group titles"
+msgstr "分组标题"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid "How the titles over groups of files stand out, such as Today or Images"
+msgstr "文件分组上方的标题（如“今天”或“图片”）如何突出显示"
+
+#. how a title is drawn: its words have the accent color.
+#: crates/glint-views/src/components/settings/files.rs
+msgid "In color"
+msgstr "彩色"
+
+#. how a title is drawn: on a strip of color.
+#: crates/glint-views/src/components/settings/files.rs
+msgid "On a band"
+msgstr "带色条"
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs

@@ -4174,6 +4174,7 @@ msgid "Yesterday {time}"
 msgstr "Вчера {time}"
 
 #: crates/glint-model/src/grid.rs crates/glint-model/src/style.rs
+#: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/text.rs
 msgid "Small"
 msgstr "Маленький"
@@ -20447,6 +20448,19 @@ msgstr "Список"
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs
+msgid "Hold the button to open"
+msgstr "Удерживать, чтобы открыть"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid ""
+"Keep the left mouse button down on a file or folder for a second. Handy "
+"where double-clicks don't always work, which still open it too"
+msgstr ""
+"Удерживайте левую кнопку мыши на файле или папке одну секунду. Удобно, когда "
+"двойной щелчок срабатывает не всегда; он тоже по-прежнему открывает"
+
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
 msgid "Double-click an empty part to go up"
 msgstr "Вверх двойным щелчком по пустому месту"
 
@@ -20469,6 +20483,28 @@ msgstr ""
 "Если задержать файлы над папкой на полсекунды, она откроется, и их можно "
 "будет отпустить глубже. Вкладки, а также папки на боковой панели и в "
 "адресной строке открываются в любом случае"
+
+#. how the titles over groups of files look, such as “Today” or “Images”.
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Group titles"
+msgstr "Заголовки групп"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid "How the titles over groups of files stand out, such as Today or Images"
+msgstr ""
+"Как выделяются заголовки над группами файлов, например «Сегодня» или "
+"«Изображения»"
+
+#. how a title is drawn: its words have the accent color.
+#: crates/glint-views/src/components/settings/files.rs
+msgid "In color"
+msgstr "Цветом"
+
+#. how a title is drawn: on a strip of color.
+#: crates/glint-views/src/components/settings/files.rs
+msgid "On a band"
+msgstr "На полосе"
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs

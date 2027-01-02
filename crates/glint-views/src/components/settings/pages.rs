@@ -1097,6 +1097,16 @@ pub const SEARCH: &[Entry] = &[
     ),
     entry(
         Page::Files,
+        glint_model::english!("Hold the button to open"),
+        "long press double-click mouse broken left button second accessibility hand tremor",
+    ),
+    entry(
+        Page::Files,
+        glint_model::english!("Group titles"),
+        "group by header heading section color accent size bigger larger background band bold date kind",
+    ),
+    entry(
+        Page::Files,
         glint_model::english!("Size on disk"),
         "allocated allocation space taken compressed sparse cluster column sort real actual onedrive",
     ),

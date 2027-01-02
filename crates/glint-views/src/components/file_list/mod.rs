@@ -33,7 +33,7 @@ mod titles;
 
 pub(crate) use cells::{FLASH, flash_strength, header_count, link_words};
 pub use cells::{ROW_HEIGHT, drop_path};
-pub(crate) use press::{goes_up, open_pressed};
+pub(crate) use press::{goes_up, open_pressed, opens_once_held};
 pub use rename::{
     BOX_CONTEXT as RENAME_CONTEXT, INVALID_NAME_CHARS, RenameNext, RenamePrevious,
     ensure_bound as ensure_rename_keys_bound, next_part as next_name_part, selection_end,
@@ -191,6 +191,8 @@ struct Press {
     at: Point<Pixels>,
     /// The drag draws a rectangle that selects, and this stays selected with it. Otherwise it moves the items.
     sweeps: Option<Selection>,
+    /// What opens the item once the button has been down on it for long ([`press::opens_once_held`]).
+    _opens: Option<Task<()>>,
 }
 
 /// Where a track of the row is and how wide.

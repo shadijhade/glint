@@ -4177,6 +4177,7 @@ msgid "Yesterday {time}"
 msgstr "Wczoraj {time}"
 
 #: crates/glint-model/src/grid.rs crates/glint-model/src/style.rs
+#: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/text.rs
 msgid "Small"
 msgstr "Mały"
@@ -20279,6 +20280,19 @@ msgstr "Lista"
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs
+msgid "Hold the button to open"
+msgstr "Przytrzymaj, aby otworzyć"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid ""
+"Keep the left mouse button down on a file or folder for a second. Handy "
+"where double-clicks don't always work, which still open it too"
+msgstr ""
+"Przytrzymaj lewy przycisk myszy na pliku lub folderze przez sekundę. "
+"Przydatne, gdy dwukrotne kliknięcie nie zawsze działa; ono też nadal otwiera"
+
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
 msgid "Double-click an empty part to go up"
 msgstr "Dwukrotne kliknięcie pustego miejsca przechodzi w górę"
 
@@ -20301,6 +20315,27 @@ msgstr ""
 "Pliki przytrzymane nad folderem przez pół sekundy otwierają go, aby można je "
 "było upuścić głębiej. Karty oraz foldery na pasku bocznym i na pasku adresu "
 "otwierają się w każdym przypadku"
+
+#. how the titles over groups of files look, such as “Today” or “Images”.
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Group titles"
+msgstr "Tytuły grup"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid "How the titles over groups of files stand out, such as Today or Images"
+msgstr ""
+"Jak wyróżniają się tytuły nad grupami plików, takie jak Dzisiaj lub Obrazy"
+
+#. how a title is drawn: its words have the accent color.
+#: crates/glint-views/src/components/settings/files.rs
+msgid "In color"
+msgstr "W kolorze"
+
+#. how a title is drawn: on a strip of color.
+#: crates/glint-views/src/components/settings/files.rs
+msgid "On a band"
+msgstr "Na pasku"
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs

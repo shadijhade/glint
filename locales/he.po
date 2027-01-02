@@ -4033,6 +4033,7 @@ msgid "Yesterday {time}"
 msgstr "אתמול {time}"
 
 #: crates/glint-model/src/grid.rs crates/glint-model/src/style.rs
+#: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/text.rs
 msgid "Small"
 msgstr "קטן"
@@ -19931,6 +19932,19 @@ msgstr "הרשימה"
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs
+msgid "Hold the button to open"
+msgstr "לחיצה ממושכת לפתיחה"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid ""
+"Keep the left mouse button down on a file or folder for a second. Handy "
+"where double-clicks don't always work, which still open it too"
+msgstr ""
+"החזיקו את לחצן העכבר השמאלי לחוץ על קובץ או תיקייה למשך שנייה. שימושי "
+"כשלחיצה כפולה לא תמיד מצליחה, והיא עדיין פותחת אותם"
+
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
 msgid "Double-click an empty part to go up"
 msgstr "לחיצה כפולה על מקום ריק עולה תיקייה אחת"
 
@@ -19953,6 +19967,26 @@ msgstr ""
 "קבצים שמוחזקים מעל תיקייה במשך חצי שנייה פותחים אותה, כדי שאפשר יהיה לשחרר "
 "אותם בתיקייה שבתוכה. כרטיסיות, ותיקיות בסרגל הצד ובשורת הכתובת, נפתחות בכל "
 "מקרה"
+
+#. how the titles over groups of files look, such as “Today” or “Images”.
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Group titles"
+msgstr "כותרות הקבוצות"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid "How the titles over groups of files stand out, such as Today or Images"
+msgstr "איך בולטות הכותרות מעל קבוצות של קבצים, כמו היום או תמונות"
+
+#. how a title is drawn: its words have the accent color.
+#: crates/glint-views/src/components/settings/files.rs
+msgid "In color"
+msgstr "בצבע"
+
+#. how a title is drawn: on a strip of color.
+#: crates/glint-views/src/components/settings/files.rs
+msgid "On a band"
+msgstr "על רצועה"
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs

@@ -507,6 +507,34 @@ impl Ui {
     }
 }
 
+/// Somebody's mouse doesn't double-click any more ([#222](https://github.com/shadijhade/glint/issues/222)).
+#[gpui_kit::test]
+fn the_button_held_down_on_an_item_opens_it_once_settings_say_so(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut ui = open(cx, &small_disk(), "C:\\x");
+    let held = |ui: &mut Ui, dragged: bool, time: u64| {
+        let at = ui.middle_of(0);
+        ui.visual
+            .simulate_mouse_down(at, MouseButton::Left, Modifiers::default());
+        if dragged {
+            let to = at + point(px(30.), px(0.));
+            ui.visual
+                .simulate_mouse_move(to, MouseButton::Left, Modifiers::default());
+        }
+        ui.visual.executor().advance_clock(Duration::from_millis(time));
+        ui.visual.run_until_parked();
+        ui.visual.simulate_mouse_up(at, MouseButton::Left, Modifiers::default());
+        ui.frame();
+        ui.path()
+    };
+    assert_eq!(held(&mut ui, false, 1500), "C:\\x", "a press is a press");
+    ui.visual
+        .update(|_, cx| state::update(cx, |s| s.list.hold_opens = true));
+    assert_eq!(held(&mut ui, false, 600), "C:\\x", "too short");
+    assert_eq!(held(&mut ui, true, 1500), "C:\\x", "it was dragged");
+    assert_eq!(held(&mut ui, false, 1100), "C:\\x\\docs");
+}
+
 #[gpui_kit::test]
 fn a_double_click_that_begins_on_a_dialogs_button_opens_nothing_under_it(cx: &mut TestAppContext) {
     let _guard = testing::lock();

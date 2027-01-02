@@ -12,7 +12,7 @@ use crate::{actions, core_bridge, i18n, state, t, theme};
 use glint_model::entries::FoldersAt;
 use glint_model::grid::TILE_SIZES;
 use glint_model::location::Location;
-use glint_model::store::{NewTabAt, PreviewPlace, Settings, StartFolder, ViewMode};
+use glint_model::store::{GroupTitles, NewTabAt, PreviewPlace, Settings, StartFolder, ViewMode};
 use std::path::{Path, PathBuf};
 
 impl SettingsView {
@@ -144,6 +144,7 @@ impl SettingsView {
                 |s, v| s.list.group_downloads = v,
                 t,
             ),
+            Self::group_titles(s, t, cx),
             Self::keep_columns(s, t),
         ];
         rows.extend(Self::rows_of_the_mouse(s, t));
@@ -160,8 +161,18 @@ impl SettingsView {
     }
 
     /// What the mouse does to folders, with or without files in it.
-    fn rows_of_the_mouse(s: &Settings, t: &theme::Tokens) -> [AnyElement; 2] {
+    fn rows_of_the_mouse(s: &Settings, t: &theme::Tokens) -> [AnyElement; 3] {
         [
+            Self::flag(
+                "hold-opens",
+                t!("Hold the button to open"),
+                Some(t!(
+                    "Keep the left mouse button down on a file or folder for a second. Handy where double-clicks don't always work, which still open it too"
+                )),
+                s.list.hold_opens,
+                |s, v| s.list.hold_opens = v,
+                t,
+            ),
             Self::flag(
                 "double-click-up",
                 t!("Double-click an empty part to go up"),
@@ -184,6 +195,31 @@ impl SettingsView {
                 t,
             ),
         ]
+    }
+
+    /// How the titles over groups of files look.
+    fn group_titles(s: &Settings, t: &theme::Tokens, cx: &App) -> AnyElement {
+        Self::choice(
+            named(
+                "group-titles",
+                // For translators: how the titles over groups of files look, such as “Today” or “Images”.
+                t!("Group titles"),
+                Some(t!(
+                    "How the titles over groups of files stand out, such as Today or Images"
+                )),
+            ),
+            &s.list.group_titles,
+            vec![
+                (GroupTitles::Small, t!("Small")),
+                // For translators: how a title is drawn: its words have the accent color.
+                (GroupTitles::Accent, t!("In color")),
+                // For translators: how a title is drawn: on a strip of color.
+                (GroupTitles::Band, t!("On a band")),
+            ],
+            |s, v| s.list.group_titles = v,
+            t,
+            cx,
+        )
     }
 
     /// Whether the list scrolls sideways where its columns don't fit.

@@ -4065,6 +4065,7 @@ msgid "Yesterday {time}"
 msgstr "Dün {time}"
 
 #: crates/glint-model/src/grid.rs crates/glint-model/src/style.rs
+#: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/text.rs
 msgid "Small"
 msgstr "Küçük"
@@ -19890,6 +19891,20 @@ msgstr "Liste"
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs
+msgid "Hold the button to open"
+msgstr "Açmak için basılı tut"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid ""
+"Keep the left mouse button down on a file or folder for a second. Handy "
+"where double-clicks don't always work, which still open it too"
+msgstr ""
+"Bir dosya veya klasörün üzerinde farenin sol düğmesini bir saniye basılı "
+"tut. Çift tıklamanın her zaman çalışmadığı durumlarda kullanışlıdır; çift "
+"tıklama da açmaya devam eder"
+
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
 msgid "Double-click an empty part to go up"
 msgstr "Yukarı çıkmak için boş bir yere çift tıkla"
 
@@ -19912,6 +19927,28 @@ msgstr ""
 "Dosyalar bir klasörün üzerinde yarım saniye tutulunca klasör açılır; böylece "
 "onları daha içeride bırakabilirsiniz. Sekmeler ile kenar çubuğundaki ve "
 "adres çubuğundaki klasörler her durumda açılır"
+
+#. how the titles over groups of files look, such as “Today” or “Images”.
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Group titles"
+msgstr "Grup başlıkları"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid "How the titles over groups of files stand out, such as Today or Images"
+msgstr ""
+"Bugün veya Resimler gibi dosya gruplarının üzerindeki başlıkların nasıl öne "
+"çıktığı"
+
+#. how a title is drawn: its words have the accent color.
+#: crates/glint-views/src/components/settings/files.rs
+msgid "In color"
+msgstr "Renkli"
+
+#. how a title is drawn: on a strip of color.
+#: crates/glint-views/src/components/settings/files.rs
+msgid "On a band"
+msgstr "Bir şerit üzerinde"
 
 #: crates/glint-views/src/components/settings/files.rs
 #: crates/glint-views/src/components/settings/pages.rs

@@ -195,11 +195,21 @@ impl FileList {
                         explorer.select_only(Some(entry.path.as_path()), cx);
                     }
                 });
-                self.begin_press(keep.then(|| entry.path.clone()), event.position);
                 if window.clicks_on(into_text(&entry.path), event.click_count) == 2 {
                     self.press = None;
+                    self.tracking.set(true);
                     open_pressed(&self.explorer, &entry, event.modifiers, window, cx);
+                    return;
                 }
+                let opens = if (self.by_hand)() {
+                    None
+                } else {
+                    opens_once_held(entry.clone(), event.modifiers, window, cx, |list, entry, window, cx| {
+                        list.press = None;
+                        open_pressed(&list.explorer, entry, Modifiers::default(), window, cx);
+                    })
+                };
+                self.begin_press(keep.then_some(entry.path), event.position, opens);
             }
             MouseButton::Navigate(_) => {}
         }
@@ -242,6 +252,30 @@ impl FileList {
         }
         self.name_click.update(cx, |click, cx| click.release(window, cx));
     }
+}
+
+/// How long the left button has to be down on an item to open it.
+const HELD_FOR: Duration = Duration::from_secs(1);
+
+/// What `opens` the item `entry`, on which the left button went down with the keys `held`, once it has been down for
+/// [`HELD_FOR`]: for whoever has a mouse or a hand that a double-click doesn't work with
+/// ([issue 222](https://github.com/shadijhade/glint/issues/222)). The press keeps it, so it ends with that, when the button is
+/// let go or the item is dragged. None unless Settings say so.
+pub(crate) fn opens_once_held<V: 'static>(
+    entry: FileEntry,
+    held: Modifiers,
+    window: &Window,
+    cx: &Context<V>,
+    opens: fn(&mut V, &FileEntry, &mut Window, &mut Context<V>),
+) -> Option<Task<()>> {
+    if held.modified() || !state::settings(cx).list.hold_opens {
+        return None;
+    }
+    Some(cx.spawn_in(window, async move |view, cx| {
+        cx.background_executor().timer(HELD_FOR).await;
+        view.update_in(cx, |view, window, cx| opens(view, &entry, window, cx))
+            .ok();
+    }))
 }
 
 /// Opens `entry`, which was pressed twice with the keys `held`, as File Explorer does: with Ctrl a folder in a new tab,

@@ -5,7 +5,7 @@ use super::{Page, pages, widgets};
 use crate::kit::prelude::*;
 use crate::state;
 use crate::testing;
-use glint_model::store::{Settings, StatusCounts, Theme};
+use glint_model::store::{GroupTitles, Settings, StatusCounts, Theme};
 use glint_model::style::{
     BarAlign, BarEdge, BarPart, BarShape, BarWords, Color, Corners, Density, GlowFrom, Head, HeadSize, Palette,
     SidebarAt, Style, TabsAt, ThemeFile,
@@ -151,6 +151,20 @@ fn the_views_buttons_and_what_the_wheel_changes_can_be_chosen(cx: &mut TestAppCo
     for (answer, keeps) in [("Only the size", true), ("The size, then the view", false)] {
         testing::click_label(&mut visual, answer);
         assert_eq!(settings(&mut visual).grid.zoom_keeps_view, keeps);
+    }
+}
+
+/// Issues #222 and #231.
+#[gpui_kit::test]
+fn the_titles_of_groups_can_stand_out_and_a_button_held_down_open(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (mut visual, _) = open_settings(cx, &Arc::new(Fake::new()), None);
+    go_to(&mut visual, "listing");
+    click(&mut visual, "settings-switch-hold-opens");
+    assert!(settings(&mut visual).list.hold_opens);
+    for (answer, look) in [("In color", GroupTitles::Accent), ("On a band", GroupTitles::Band)] {
+        testing::click_label(&mut visual, answer);
+        assert_eq!(settings(&mut visual).list.group_titles, look);
     }
 }
 

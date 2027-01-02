@@ -7,9 +7,10 @@ use super::{
     Press, ScrollEvent, Window, is_archive_file, is_archived, is_recycled, scrub,
 };
 use crate::components::file_list::pointer::EDGE_ROWS;
-use crate::components::file_list::{goes_up, open_pressed};
+use crate::components::file_list::{goes_up, open_pressed, opens_once_held};
 use crate::frames::each_frame;
 use glint_model::paths::into_text;
+use gpui_kit::Modifiers;
 use std::time::Duration;
 
 impl FileGrid {
@@ -72,12 +73,23 @@ impl FileGrid {
                         explorer.select_only(Some(entry.path.as_path()), cx);
                     }
                 });
+                let opens_twice = window.clicks_on(into_text(&entry.path), event.click_count) == 2;
+                let opens = if opens_twice || glint_win::input::by_pen_or_finger() {
+                    None
+                } else {
+                    opens_once_held(entry.clone(), event.modifiers, window, cx, |grid, entry, window, cx| {
+                        grid.press = None;
+                        grid.sync_busy();
+                        open_pressed(&grid.explorer, entry, Modifiers::default(), window, cx);
+                    })
+                };
                 self.press = Some(Press {
                     at: event.position,
                     narrow_to: keep.then(|| entry.path.clone()),
+                    _opens: opens,
                 });
                 self.sync_busy();
-                if window.clicks_on(into_text(&entry.path), event.click_count) == 2 {
+                if opens_twice {
                     open_pressed(&self.explorer, &entry, event.modifiers, window, cx);
                 }
             }
